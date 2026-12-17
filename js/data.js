@@ -24,8 +24,8 @@
           name: 'Forest Green',
           hex: '#31402f',
           images: [
-            'assets/images/product-oversized-graphic-tee.jpg',
-            'assets/images/detail-graphic-tee.jpg'
+            'product-oversized-graphic-tee.jpg',
+            'detail-graphic-tee.jpg'
           ]
         }
       ],
@@ -55,8 +55,8 @@
           name: 'Jet Black',
           hex: '#151515',
           images: [
-            'assets/images/product-essential-black-tee.jpg',
-            'assets/images/product-black-tee-flat.jpg'
+            'product-essential-black-tee.jpg',
+            'product-black-tee-flat.jpg'
           ]
         }
       ],
@@ -86,8 +86,8 @@
           name: 'Optical White',
           hex: '#f4f1ea',
           images: [
-            'assets/images/product-minimal-white-tee.jpg',
-            'assets/images/product-white-tee-flat.jpg'
+            'product-minimal-white-tee.jpg',
+            'product-white-tee-flat.jpg'
           ]
         }
       ],
@@ -117,8 +117,8 @@
           name: 'Charcoal Navy',
           hex: '#2a323c',
           images: [
-            'assets/images/product-casual-shirt-navy.jpg',
-            'assets/images/detail-casual-shirt.jpg'
+            'product-casual-shirt-navy.jpg',
+            'detail-casual-shirt.jpg'
           ]
         }
       ],
@@ -148,8 +148,8 @@
           name: 'Chalk White',
           hex: '#f4f0e7',
           images: [
-            'assets/images/product-printed-shirt.jpg',
-            'assets/images/detail-printed-shirt.jpg'
+            'product-printed-shirt.jpg',
+            'detail-printed-shirt.jpg'
           ]
         }
       ],
@@ -179,8 +179,8 @@
           name: 'Washed Olive',
           hex: '#777a63',
           images: [
-            'assets/images/product-utility-overshirt.jpg',
-            'assets/images/detail-overshirt.jpg'
+            'product-utility-overshirt.jpg',
+            'detail-overshirt.jpg'
           ]
         }
       ],
@@ -210,15 +210,15 @@
           name: 'Olive',
           hex: '#59614a',
           images: [
-            'assets/images/product-cargo-pants.jpg',
-            'assets/images/detail-cargo.jpg'
+            'product-cargo-pants.jpg',
+            'detail-cargo.jpg'
           ]
         },
         {
           name: 'Black',
           hex: '#171717',
           images: [
-            'assets/images/product-cargo-pants-black.jpg'
+            'product-cargo-pants-black.jpg'
           ]
         }
       ],
@@ -248,8 +248,8 @@
           name: 'Washed Grey',
           hex: '#828287',
           images: [
-            'assets/images/detail-jeans.jpg',
-            'assets/images/product-utility-jeans-detail.jpg'
+            'detail-jeans.jpg',
+            'product-utility-jeans-detail.jpg'
           ]
         }
       ],
@@ -279,8 +279,8 @@
           name: 'Graphite',
           hex: '#46494e',
           images: [
-            'assets/images/product-wide-leg-trousers.jpg',
-            'assets/images/detail-wide-leg-trousers.jpg'
+            'product-wide-leg-trousers.jpg',
+            'detail-wide-leg-trousers.jpg'
           ]
         }
       ],

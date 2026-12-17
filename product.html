@@ -12,18 +12,18 @@
   <meta property="og:site_name" content="Ashcollection">
   <meta property="og:title" content="Product — Ashcollection">
   <meta property="og:description" content="Relaxed tees, casual shirts and modern bottomwear designed in India, priced ₹399–₹799.">
-  <meta property="og:image" content="assets/images/og-ashcollection.png">
+  <meta property="og:image" content="og-ashcollection.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ashcollection — Style that defines you">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Product — Ashcollection">
   <meta name="twitter:description" content="Relaxed tees, casual shirts and modern bottomwear designed in India.">
-  <meta name="twitter:image" content="assets/images/og-ashcollection.png">
-  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/manrope-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="twitter:image" content="og-ashcollection.png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     (function () {
       var bases = {
@@ -39,20 +39,17 @@
       };
       var base = bases[new URLSearchParams(location.search).get('id')];
       if (!base) return;
-      var dir = 'assets/images/opt/' + base + '-';
       var link = document.createElement('link');
       link.rel = 'preload';
       link.as = 'image';
-      link.type = 'image/webp';
-      link.setAttribute('imagesrcset', dir + '320.webp 320w, ' + dir + '640.webp 640w, ' + dir + '960.webp 960w');
-      link.setAttribute('imagesizes', '(min-width: 900px) 50vw, 100vw');
+      link.href = base + '.jpg';
       link.setAttribute('fetchpriority', 'high');
       document.head.appendChild(link);
     })();
   </script>
-  <link rel="stylesheet" href="assets/css/base.css">
-  <link rel="stylesheet" href="assets/css/components.css">
-  <link rel="stylesheet" href="assets/css/shop.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/shop.css">
 </head>
 <body data-page="product">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -225,10 +222,10 @@
     </div>
   </footer>
 
-  <script src="assets/js/data.js"></script>
-  <script src="assets/js/app.js"></script>
-  <script src="assets/js/store.js"></script>
-  <script src="assets/js/ui.js"></script>
-  <script src="assets/js/shell.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/shell.js"></script>
 </body>
 </html>

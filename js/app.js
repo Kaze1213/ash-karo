@@ -17,7 +17,7 @@
     lastOrder: 'ash.lastOrder.v1'
   };
 
-  /* Responsive image derivatives (assets/images/opt) — [width, height] per source. */
+  /* Intrinsic image dimensions - [width, height] per source. Images live at the repository root. */
   const IMAGE_META = {
     'detail-cargo': [[320, 376], [640, 753], [960, 1129]],
     'detail-casual-shirt': [[320, 403], [640, 805], [960, 1208]],
@@ -160,23 +160,16 @@
     const base = imageBase(src);
     const meta = IMAGE_META[base];
     const alt = opts.alt == null ? '' : String(opts.alt);
-    const sizes = opts.sizes || '100vw';
     const loading = opts.eager ? 'eager' : 'lazy';
     const decoding = opts.eager ? 'sync' : 'async';
     const fetchPriority = opts.fetchPriority ? ' fetchpriority="' + escapeHtml(opts.fetchPriority) + '"' : '';
     const className = opts.className ? ' class="' + escapeHtml(opts.className) + '"' : '';
-    if (!meta || !meta.length) {
-      return '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt) + '"' + className + ' loading="' + loading + '" decoding="' + decoding + '"' + fetchPriority + '>';
-    }
-    const dir = 'assets/images/opt/' + base + '-';
-    const webpSet = meta.map(function (pair) { return dir + pair[0] + '.webp ' + pair[0] + 'w'; }).join(', ');
-    const jpgSet = meta.map(function (pair) { return dir + pair[0] + '.jpg ' + pair[0] + 'w'; }).join(', ');
-    const fallback = meta.length > 1 ? meta[1] : meta[0];
-    const largest = meta[meta.length - 1];
+    /* Originals live at the repository root; <picture> is kept as the styling wrapper. */
+    const file = meta && meta.length ? base + '.jpg' : String(src);
+    const size = meta && meta.length ? ' width="' + meta[meta.length - 1][0] + '" height="' + meta[meta.length - 1][1] + '"' : '';
     return [
       '<picture>',
-      '<source type="image/webp" srcset="' + webpSet + '" sizes="' + escapeHtml(sizes) + '">',
-      '<img src="' + dir + fallback[0] + '.jpg" srcset="' + jpgSet + '" sizes="' + escapeHtml(sizes) + '" alt="' + escapeHtml(alt) + '" width="' + largest[0] + '" height="' + largest[1] + '"' + className + ' loading="' + loading + '" decoding="' + decoding + '"' + fetchPriority + '>',
+      '<img src="' + escapeHtml(file) + '" alt="' + escapeHtml(alt) + '"' + size + className + ' loading="' + loading + '" decoding="' + decoding + '"' + fetchPriority + '>',
       '</picture>'
     ].join('');
   }
