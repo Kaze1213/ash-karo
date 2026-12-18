@@ -1,0 +1,11 @@
+{
+  "categories": [
+    { "id": "tshirts", "label": "T-Shirts" },
+    { "id": "oversized", "label": "Oversized T-Shirts" },
+    { "id": "shirts", "label": "Casual Shirts" },
+    { "id": "jeans", "label": "Jeans" },
+    { "id": "cargo", "label": "Cargo Pants" },
+    { "id": "bottomwear", "label": "Bottomwear" }
+  ],
+  "products": []
+}
