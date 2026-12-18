@@ -39,6 +39,7 @@
   }
   async function saveCatalogue() {
     await writeFile('data/catalogue.json', JSON.stringify(catalogue, null, 2) + '\n');
+    document.dispatchEvent(new CustomEvent('ash:catalogue-updated', { detail: catalogue }));
   }
   function productList() {
     const select = $('products');
@@ -156,6 +157,7 @@
       root = await window.showDirectoryPicker({ mode: 'readwrite' });
       const handle = await fileHandle('data/catalogue.json', false);
       catalogue = JSON.parse(await (await handle.getFile()).text());
+      document.dispatchEvent(new CustomEvent('ash:catalogue-updated', { detail: catalogue }));
       $('workspace').hidden = false;
       loadProduct(-1);
       renderCategories();

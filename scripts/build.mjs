@@ -33,3 +33,7 @@ try {
   if (error.code !== 'ENOENT') throw error;
 }
 console.log('Storefront preview built in dist/');
+
+await cp('admin', path.join(output, 'admin'), { recursive: true });
+await mkdir(path.join(output, 'tools'), { recursive: true });
+await cp('tools/catalogue-editor.js', path.join(output, 'tools/catalogue-editor.js'));
