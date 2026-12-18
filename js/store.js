@@ -10,15 +10,20 @@
   function initHome() {
     const newGrid = $('[data-home-new]');
     if (newGrid) {
-      const picks = (A.homeNewArrivals || []).map(A.getProduct).filter(Boolean);
+      const picks = (A.homeNewArrivals || []).map(A.getProduct).filter(Boolean).slice(0, 4);
       A.renderProductGrid(newGrid, picks);
     }
 
     const bestGrid = $('[data-home-best]');
     if (bestGrid) {
-      const best = A.products.slice().sort(function (a, b) { return a.bestRank - b.bestRank; }).slice(0, 4);
+      const best = A.products.filter(function (p) { return p.featured; }).slice(0, 4);
       A.renderProductGrid(bestGrid, best);
     }
+    [newGrid, bestGrid].filter(Boolean).forEach(function (grid) {
+      if (!grid.children.length) {
+        grid.innerHTML = '<p class="catalogue-empty">The collection is being prepared. Check back for published pieces.</p>';
+      }
+    });
   }
 
   function initShop() {
@@ -29,17 +34,51 @@
     const emptyState = $('#shopEmpty');
     const sortSelect = $('#sortSelect');
     const priceSelect = $('#priceFilter');
+    const categoryGroup = $('.shop-filters');
+    if (categoryGroup) {
+      categoryGroup.replaceChildren();
+      [['all', 'All pieces']].concat(Object.entries(A.categories).map(function (entry) {
+        return [entry[0], entry[1].label];
+      })).forEach(function (entry) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'filter-chip';
+        button.dataset.categoryFilter = entry[0];
+        button.textContent = entry[1];
+        categoryGroup.append(button);
+      });
+    }
     const categoryButtons = $$('[data-category-filter]');
     const params = new URLSearchParams(window.location.search);
     const validCategories = ['all'].concat(Object.keys(A.categories));
     const validPrices = ['all', 'under-500', '500-699', '700-plus'];
-    const validSorts = ['featured', 'newest', 'best', 'price-asc', 'price-desc'];
+    const validSorts = ['featured', 'newest', 'price-asc', 'price-desc'];
     const state = {
       category: validCategories.indexOf(params.get('category')) > -1 ? params.get('category') : 'all',
       price: validPrices.indexOf(params.get('price')) > -1 ? params.get('price') : 'all',
       sort: validSorts.indexOf(params.get('sort')) > -1 ? params.get('sort') : 'featured',
-      q: (params.get('q') || '').trim()
+      q: (params.get('q') || '').trim(),
+      size: params.get('size') || '',
+      color: params.get('color') || ''
     };
+
+    const filterBar = document.createElement('div');
+    filterBar.className = 'catalogue-filters container';
+    const sizeSelect = document.createElement('select');
+    const colorSelect = document.createElement('select');
+    function addFilter(label, select, values, selected) {
+      const wrapper = document.createElement('label');
+      wrapper.append(document.createTextNode(label + ' '), select);
+      select.append(new Option('All', ''));
+      values.forEach(function (value) { select.append(new Option(value, value)); });
+      select.value = values.includes(selected) ? selected : '';
+      filterBar.append(wrapper);
+    }
+    addFilter('Size', sizeSelect, Array.from(new Set(A.products.flatMap(function (p) { return p.sizes; }))).sort(), state.size);
+    addFilter('Colour', colorSelect, Array.from(new Set(A.products.flatMap(function (p) { return p.colors.map(function (c) { return c.name; }); }))).sort(), state.color);
+    grid.parentElement.insertBefore(filterBar, grid);
+    sizeSelect.onchange = function () { state.size = sizeSelect.value; render(); };
+    colorSelect.onchange = function () { state.color = colorSelect.value; render(); };
 
     if (sortSelect) sortSelect.value = state.sort;
     if (priceSelect) priceSelect.value = state.price;
@@ -47,6 +86,7 @@
     function searchable(product) {
       return [
         product.name,
+        (product.variants || []).map(function (v) { return v.sku; }).join(' '),
         A.categoryLabel(product.category),
         product.short,
         product.keywords.join(' '),
@@ -58,6 +98,11 @@
       const terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
       const list = A.products.filter(function (product) {
         if (state.category !== 'all' && product.category !== state.category) return false;
+        if (state.size || state.color) {
+          if (!product.variants.some(function (v) {
+            return v.stock > 0 && (!state.size || v.size === state.size) && (!state.color || v.color === state.color);
+          })) return false;
+        }
         if (state.price === 'under-500' && product.price >= 500) return false;
         if (state.price === '500-699' && (product.price < 500 || product.price > 699)) return false;
         if (state.price === '700-plus' && product.price < 700) return false;
@@ -77,7 +122,7 @@
     }
 
     function isDefault() {
-      return state.category === 'all' && state.price === 'all' && state.sort === 'featured' && !state.q;
+      return state.category === 'all' && state.price === 'all' && state.sort === 'featured' && !state.q && !state.size && !state.color;
     }
 
     function updateUrl() {
@@ -86,6 +131,8 @@
       if (state.price !== 'all') next.set('price', state.price);
       if (state.sort !== 'featured') next.set('sort', state.sort);
       if (state.q) next.set('q', state.q);
+      if (state.size) next.set('size', state.size);
+      if (state.color) next.set('color', state.color);
       const file = (window.location.pathname.split('/').pop() || 'shop.html');
       const query = next.toString();
       try {
@@ -146,6 +193,7 @@
         state.price = 'all';
         state.sort = 'featured';
         state.q = '';
+        state.size = ''; state.color = ''; sizeSelect.value = ''; colorSelect.value = '';
         if (sortSelect) sortSelect.value = 'featured';
         if (priceSelect) priceSelect.value = 'all';
         render();
@@ -158,6 +206,7 @@
         state.price = 'all';
         state.sort = 'featured';
         state.q = '';
+        state.size = ''; state.color = ''; sizeSelect.value = ''; colorSelect.value = '';
         if (sortSelect) sortSelect.value = 'featured';
         if (priceSelect) priceSelect.value = 'all';
         render();
@@ -235,8 +284,8 @@
         '<div class="pdp-topline"><span class="eyebrow">' + A.escapeHtml(A.categoryLabel(product.category)) + '</span>' + (product.badge ? '<span class="badge ' + (product.badge === 'NEW' ? 'badge--new' : '') + '">' + A.escapeHtml(product.badge) + '</span>' : '') + '</div>',
         '<h1 class="pdp-title">' + A.escapeHtml(product.name) + '</h1>',
         Number(product.rating) > 0 ? '<p class="pdp-rating" aria-label="Rated ' + Number(product.rating).toFixed(1) + ' out of 5 from ' + product.reviews + ' reviews"><span class="pdp-star" aria-hidden="true">\u2605</span> ' + Number(product.rating).toFixed(1) + ' <span>(' + product.reviews + ' reviews)</span></p>' : '',
-        '<div class="pdp-price"><strong>' + A.money(product.price) + '</strong><span class="mrp">' + A.money(product.mrp) + '</span><span class="discount">' + A.discountPct(product) + '% OFF</span></div>',
-        '<p class="tax-note">MRP inclusive of all taxes</p>',
+        '<div class="pdp-price"><strong>' + A.money(product.price) + '</strong>' + (A.discountPct(product) ? '<span class="mrp">' + A.money(product.mrp) + '</span><span class="discount">' + A.discountPct(product) + '% OFF</span>' : '') + '</div>',
+        product.variants.some(function (v) { return v.stock > 0; }) ? '' : '<p class="tax-note">Out of stock</p>',
         '<p class="pdp-short">' + A.escapeHtml(product.short) + '</p>',
         '<form class="pdp-form" id="pdpForm" novalidate>',
         '  <div class="option-block">',
@@ -246,7 +295,7 @@
         '  <div class="option-block size-block" data-size-block>',
         '    <div class="option-head"><p class="option-label">Select size</p><button class="text-link" type="button" data-modal="size-guide">SIZE GUIDE</button></div>',
         '    <div class="size-grid">' + product.sizes.map(function (size) {
-          return '<button type="button" class="size-btn" data-pdp-size="' + size + '" aria-pressed="false">' + size + '</button>';
+          return '<button type="button" class="size-btn" data-pdp-size="' + A.escapeHtml(size) + '" aria-pressed="false"' + (A.availableStock(product, size, color.name) ? '' : ' disabled') + '>' + A.escapeHtml(size) + '</button>';
         }).join('') + '</div>',
         '    <p class="field-error" data-size-error hidden>Select a size to add this piece to your bag.</p>',
         '  </div>',
@@ -258,21 +307,16 @@
         '    </div>',
         '    <button class="btn btn--dark" type="submit">ADD TO BAG</button>',
         '  </div>',
-        '  <button class="btn btn--light btn--block buy-now" type="button" data-buy-now>BUY NOW \u00B7 ' + A.money(product.price) + '</button>',
+
         '  <button class="pdp-save" type="button" data-wishlist="' + product.id + '" aria-pressed="' + A.isWishlisted(product.id) + '">' + A.icons.heart + '<span data-wishlist-label>' + (A.isWishlisted(product.id) ? 'SAVED TO WISHLIST' : 'SAVE TO WISHLIST') + '</span></button>',
         '</form>',
-        '<ul class="pdp-perks">',
-        '  <li>' + A.icons.check + '<span>Free shipping above \u20B9999</span></li>',
-        '  <li>' + A.icons.check + '<span>Easy 7-day returns</span></li>',
-        '  <li>' + A.icons.check + '<span>Demo checkout \u2014 no real payment</span></li>',
-        '</ul>',
         '<div class="pdp-details">',
         '  <h2>THE DETAILS</h2>',
         '  <p>' + A.escapeHtml(product.description) + '</p>',
         '  <div class="pdp-accordions">',
         '    <details open><summary>Fabric &amp; fit</summary><div class="accordion-body"><p><strong>Fabric:</strong> ' + A.escapeHtml(product.fabric) + '</p><p><strong>Fit:</strong> ' + A.escapeHtml(product.fit) + '</p></div></details>',
         '    <details><summary>Care</summary><div class="accordion-body"><p>' + A.escapeHtml(product.care) + '</p></div></details>',
-        '    <details><summary>Delivery &amp; returns</summary><div class="accordion-body"><p>Free shipping on orders above \u20B9999. Dispatched in 1\u20132 business days, delivered in 3\u20135. Easy 7-day returns on unworn pieces.</p><form class="pin-form" id="pincodeForm" novalidate><label for="pincodeInput">Check delivery</label><div class="pin-row"><input id="pincodeInput" name="pin" type="text" inputmode="numeric" maxlength="6" placeholder="Enter PIN code" aria-describedby="pinMessage" autocomplete="postal-code"><button class="btn btn--light" type="submit">CHECK</button></div><p class="pin-message" id="pinMessage" role="status"></p></form><p class="modal-note">Demo store \u2014 delivery checks are illustrative only.</p></div></details>',
+        '    <details><summary>Delivery &amp; returns</summary><div class="accordion-body"><p>Shipping and return information is awaiting confirmation from the store.</p></div></details>',
         '  </div>',
         '</div>'
       ].join('');
@@ -295,10 +339,7 @@
       }
       const color = currentColor();
       A.addToCart(product.id, state.size, color.name, state.qty);
-      if (buyNow) {
-        window.location.href = 'checkout.html';
-        return;
-      }
+      if (buyNow) { A.showToast('Checkout is currently unavailable.'); return; }
       A.showToast(product.name + ' added to your bag.', { href: 'cart.html', label: 'VIEW BAG' });
     }
 
@@ -330,11 +371,11 @@
       if (colorButton) {
         state.colorIndex = parseInt(colorButton.getAttribute('data-pdp-color'), 10) || 0;
         state.imageIndex = 0;
-        $$('[data-pdp-color]', info).forEach(function (button) {
-          const active = button === colorButton;
-          button.classList.toggle('is-active', active);
-          button.setAttribute('aria-pressed', String(active));
-        });
+        state.size = null;
+        state.qty = 1;
+        info.innerHTML = infoMarkup();
+        const selected = $('[data-pdp-color="' + state.colorIndex + '"]', info);
+        if (selected) selected.focus();
         const colorLabel = $('[data-pdp-color-name]', info);
         if (colorLabel) colorLabel.textContent = currentColor().name;
         renderGallery();
@@ -343,6 +384,7 @@
       const sizeButton = event.target.closest('[data-pdp-size]');
       if (sizeButton) {
         state.size = sizeButton.getAttribute('data-pdp-size');
+        state.qty = 1;
         $$('[data-pdp-size]', info).forEach(function (button) {
           const active = button === sizeButton;
           button.classList.toggle('is-active', active);
@@ -357,7 +399,8 @@
       const qtyButton = event.target.closest('[data-pdp-qty]');
       if (qtyButton) {
         const delta = parseInt(qtyButton.getAttribute('data-pdp-qty'), 10) || 0;
-        state.qty = A.clamp(state.qty + delta, 1, A.maxQty);
+        const stock = state.size ? A.availableStock(product, state.size, currentColor().name) : 1;
+        state.qty = A.clamp(state.qty + delta, 1, Math.max(1, Math.min(A.maxQty, stock)));
         const qtyValue = $('[data-qty-value]', info);
         if (qtyValue) qtyValue.textContent = String(state.qty);
         return;

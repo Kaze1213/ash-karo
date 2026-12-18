@@ -101,210 +101,14 @@
     }
   }
 
-  /* ---------- Customer accounts (demo: local to this browser) ---------- */
-
-  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-  function normalizeEmail(value) {
-    return String(value == null ? '' : value).trim().toLowerCase();
-  }
-
-  function rawAccounts() {
-    const list = readStore(KEYS.accounts, [], false);
-    return Array.isArray(list) ? list.filter(function (account) {
-      return account && typeof account.email === 'string' && typeof account.name === 'string';
-    }) : [];
-  }
-
-  function publicAccount(account) {
-    if (!account) return null;
-    return {
-      id: account.id || '',
-      name: account.name || '',
-      email: account.email || '',
-      mobile: account.mobile || (account.profile && account.profile.mobile) || '',
-      createdAt: account.createdAt || '',
-      profile: Object.assign({}, account.profile || {})
-    };
-  }
-
-  function getCurrentUser() {
-    const session = readStore(KEYS.session, null, false);
-    if (!session || typeof session.email !== 'string') return null;
-    const email = normalizeEmail(session.email);
-    const account = rawAccounts().find(function (item) { return normalizeEmail(item.email) === email; });
-    return publicAccount(account);
-  }
-
-  function makeSalt() {
-    try {
-      if (window.crypto && window.crypto.getRandomValues) {
-        const bytes = new Uint8Array(16);
-        window.crypto.getRandomValues(bytes);
-        return Array.prototype.map.call(bytes, function (byte) {
-          return ('0' + byte.toString(16)).slice(-2);
-        }).join('');
-      }
-    } catch (error) {
-      /* Fall through to Math.random salt. */
-    }
-    return Math.random().toString(36).slice(2) + Date.now().toString(36);
-  }
-
-  /* Password hashing is local-only for the demo. SHA-256 is used when Web Crypto
-     is available (https/localhost); a deterministic fallback covers restricted contexts. */
-  function fallbackHash(value) {
-    let h1 = 0xdeadbeef;
-    let h2 = 0x41c6ce57;
-    for (let index = 0; index < value.length; index += 1) {
-      const code = value.charCodeAt(index);
-      h1 = Math.imul(h1 ^ code, 2654435761);
-      h2 = Math.imul(h2 ^ code, 1597334677);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return 'fnv:' + (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
-  }
-
-  function hashPassword(password, salt) {
-    const input = String(salt || '') + ':' + String(password || '');
-    try {
-      if (window.crypto && window.crypto.subtle && window.TextEncoder) {
-        const data = new TextEncoder().encode(input);
-        return window.crypto.subtle.digest('SHA-256', data).then(function (buffer) {
-          return 'sha256:' + Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
-            return ('0' + byte.toString(16)).slice(-2);
-          }).join('');
-        }).catch(function () { return fallbackHash(input); });
-      }
-    } catch (error) {
-      /* Fall through to the local fallback. */
-    }
-    return Promise.resolve(fallbackHash(input));
-  }
-
-  function accountId() {
-    return 'acct-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  }
-
-  function updateAccountUI() {
-    const user = getCurrentUser();
-    const shortName = user ? user.name.trim().split(/\s+/)[0] : '';
-    $$('[data-modal="account"]').forEach(function (button) {
-      button.classList.toggle('is-signed-in', Boolean(user));
-      if (button.classList.contains('header-account')) {
-        button.setAttribute('aria-label', user ? 'Your account, signed in as ' + user.name : 'Sign in or create an account');
-        button.setAttribute('title', user ? 'Your account' : 'Sign in or create an account');
-      }
-    });
-    $$('[data-account-label]').forEach(function (label) {
-      label.textContent = label.getAttribute('data-account-label') === 'header'
-        ? (user ? shortName : 'SIGN IN')
-        : (user ? 'Hi, ' + shortName : 'Sign in');
-    });
-    $$('[data-account-footer]').forEach(function (button) {
-      button.textContent = user ? 'Your account' : 'Sign in';
-    });
-  }
-
-  function notifyAccountChange() {
-    updateAccountUI();
-    document.dispatchEvent(new CustomEvent('ash:account-changed'));
-  }
-
-  function signUp(details) {
-    const data = details || {};
-    const name = String(data.name || '').trim().replace(/\s+/g, ' ');
-    const email = normalizeEmail(data.email);
-    const mobile = String(data.mobile || '').replace(/\D/g, '');
-    const password = String(data.password || '');
-    if (name.length < 2) return Promise.resolve({ ok: false, field: 'name', error: 'Enter your full name.' });
-    if (!EMAIL_PATTERN.test(email)) return Promise.resolve({ ok: false, field: 'email', error: 'Enter a valid email address.' });
-    if (mobile && !/^[6-9]\d{9}$/.test(mobile)) return Promise.resolve({ ok: false, field: 'mobile', error: 'Enter a valid 10-digit mobile number, or leave it blank.' });
-    if (password.length < 8) return Promise.resolve({ ok: false, field: 'password', error: 'Use at least 8 characters for your password.' });
-    const accounts = rawAccounts();
-    if (accounts.some(function (account) { return normalizeEmail(account.email) === email; })) {
-      return Promise.resolve({ ok: false, field: 'email', error: 'An account with this email already exists. Sign in instead.' });
-    }
-    const salt = makeSalt();
-    return hashPassword(password, salt).then(function (passwordHash) {
-      const account = {
-        id: accountId(),
-        name: name,
-        email: email,
-        mobile: mobile,
-        salt: salt,
-        passwordHash: passwordHash,
-        createdAt: new Date().toISOString(),
-        profile: mobile ? { mobile: mobile } : {}
-      };
-      accounts.push(account);
-      writeStore(KEYS.accounts, accounts, false);
-      writeStore(KEYS.session, { email: email, signedInAt: new Date().toISOString() }, false);
-      notifyAccountChange();
-      return { ok: true, user: publicAccount(account) };
-    });
-  }
-
-  function signIn(details) {
-    const data = details || {};
-    const email = normalizeEmail(data.email);
-    const password = String(data.password || '');
-    if (!EMAIL_PATTERN.test(email)) return Promise.resolve({ ok: false, field: 'email', error: 'Enter a valid email address.' });
-    if (!password) return Promise.resolve({ ok: false, field: 'password', error: 'Enter your password.' });
-    const account = rawAccounts().find(function (item) { return normalizeEmail(item.email) === email; });
-    if (!account) return Promise.resolve({ ok: false, error: 'Incorrect email or password. Check your details or create an account.' });
-    return hashPassword(password, account.salt || '').then(function (passwordHash) {
-      if (passwordHash !== account.passwordHash) {
-        return { ok: false, error: 'Incorrect email or password. Check your details or create an account.' };
-      }
-      writeStore(KEYS.session, { email: email, signedInAt: new Date().toISOString() }, false);
-      notifyAccountChange();
-      return { ok: true, user: publicAccount(account) };
-    });
-  }
-
-  function signOut() {
-    removeStore(KEYS.session, false);
-    notifyAccountChange();
-    return true;
-  }
-
-  function updateAccountProfile(profile) {
-    const user = getCurrentUser();
-    if (!user || !profile) return false;
-    const accounts = rawAccounts();
-    const account = accounts.find(function (item) { return normalizeEmail(item.email) === user.email; });
-    if (!account) return false;
-    const next = Object.assign({}, account.profile || {});
-    ['mobile', 'address', 'city', 'pincode'].forEach(function (key) {
-      if (typeof profile[key] === 'string' && profile[key].trim()) next[key] = profile[key].trim();
-    });
-    account.profile = next;
-    if (next.mobile) account.mobile = next.mobile;
-    writeStore(KEYS.accounts, accounts, false);
-    return true;
-  }
-
-  function addAccountOrder(order) {
-    const user = getCurrentUser();
-    if (!user || !order) return null;
-    const record = Object.assign({}, order, { accountEmail: user.email });
-    const stored = readStore(KEYS.orders, [], false);
-    const orders = Array.isArray(stored) ? stored : [];
-    orders.unshift(record);
-    writeStore(KEYS.orders, orders.slice(0, 15), false);
-    return record;
-  }
-
-  function getAccountOrders() {
-    const user = getCurrentUser();
-    if (!user) return [];
-    const stored = readStore(KEYS.orders, [], false);
-    return Array.isArray(stored) ? stored.filter(function (order) {
-      return order && normalizeEmail(order.accountEmail) === user.email;
-    }) : [];
-  }
+  function getCurrentUser() { return null; }
+  function updateAccountUI() {}
+  function signUp() { return Promise.resolve({ ok: false }); }
+  function signIn() { return Promise.resolve({ ok: false }); }
+  function signOut() {}
+  function updateAccountProfile() { return false; }
+  function addAccountOrder() { return null; }
+  function getAccountOrders() { return []; }
 
   function money(value) {
     return '\u20B9' + numberFormatter.format(Number(value) || 0);
@@ -323,6 +127,13 @@
 
   function getProduct(id) {
     return PRODUCTS.find(function (product) { return product.id === id; }) || null;
+  }
+
+  function availableStock(product, size, color) {
+    const variant = (product.variants || []).find(function (v) {
+      return v.size === size && v.color === color;
+    });
+    return variant ? Math.max(0, variant.stock) : 0;
   }
 
   function categoryLabel(category) {
@@ -471,12 +282,14 @@
     if (!product) return null;
     if (product.sizes.indexOf(size) === -1) return null;
     const color = product.colors.find(function (option) { return option.name === colorName; }) || product.colors[0];
-    const quantity = clamp(parseInt(qty, 10) || 1, 1, MAX_QTY);
+    const stock = availableStock(product, size, color.name);
+    if (!stock) return null;
+    const quantity = clamp(parseInt(qty, 10) || 1, 1, Math.min(MAX_QTY, stock));
     const existing = cart.find(function (item) {
       return item.id === id && item.size === size && item.color === color.name;
     });
     if (existing) {
-      existing.qty = clamp(existing.qty + quantity, 1, MAX_QTY);
+      existing.qty = clamp(existing.qty + quantity, 1, Math.min(MAX_QTY, stock));
     } else {
       cart.push({ id: id, size: size, color: color.name, qty: quantity });
     }
@@ -487,7 +300,9 @@
   function updateCartQty(index, delta) {
     const item = cart[index];
     if (!item) return false;
-    item.qty = clamp(item.qty + delta, 1, MAX_QTY);
+    const product = getProduct(item.id);
+    const stock = product ? availableStock(product, item.size, item.color) : 0;
+    item.qty = clamp(item.qty + delta, 1, Math.max(1, Math.min(MAX_QTY, stock)));
     announceCartChange();
     return true;
   }
@@ -561,7 +376,8 @@
     const color = product.colors[0];
     const image = color.images[0];
     const discount = discountPct(product);
-    const badge = product.badge ? '<span class="badge ' + (product.badge === 'NEW' ? 'badge--new' : '') + '">' + escapeHtml(product.badge) + '</span>' : '';
+    const inStock = product.variants.some(function (v) { return v.stock > 0; });
+    const badge = !inStock ? '<span class="badge">Out of stock</span>' : product.badge ? '<span class="badge badge--new">' + escapeHtml(product.badge) + '</span>' : '';
     const active = isWishlisted(product.id);
     const href = 'product.html?id=' + encodeURIComponent(product.id);
     return [
@@ -572,12 +388,12 @@
       '    </a>',
       badge ? '    <div class="product-badges">' + badge + '</div>' : '',
       '    <button class="wishlist-btn' + (active ? ' is-active' : '') + '" type="button" data-wishlist="' + product.id + '" aria-pressed="' + active + '" aria-label="' + (active ? 'Remove ' : 'Save ') + escapeHtml(product.name) + (active ? ' from' : ' to') + ' wishlist">' + icons.heart + '</button>',
-      '    <button class="quick-add-btn" type="button" data-quick-add="' + product.id + '" aria-haspopup="dialog">QUICK ADD</button>',
+      inStock ? '    <button class="quick-add-btn" type="button" data-quick-add="' + product.id + '" aria-haspopup="dialog">QUICK ADD</button>' : '',
       '  </div>',
       '  <div class="product-info">',
       '    <p class="product-cat">' + escapeHtml(categoryLabel(product.category)) + '</p>',
       '    <h3 class="product-name"><a href="' + href + '">' + escapeHtml(product.name) + '</a></h3>',
-      '    <div class="price-row"><span class="price">' + money(product.price) + '</span><span class="mrp">' + money(product.mrp) + '</span><span class="discount">' + discount + '% off</span></div>',
+      '    <div class="price-row"><span class="price">' + money(product.price) + '</span>' + (discount ? '<span class="mrp">' + money(product.mrp) + '</span><span class="discount">' + discount + '% off</span>' : '') + '</div>',
       ratingMarkup(product),
       '  </div>',
       '</article>'
@@ -642,6 +458,7 @@
     discountPct: discountPct,
     escapeHtml: escapeHtml,
     getProduct: getProduct,
+    availableStock: availableStock,
     categoryLabel: categoryLabel,
     picture: picture,
     readLocal: function (key, fallback) { return readStore(key, fallback, false); },

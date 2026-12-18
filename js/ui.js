@@ -135,7 +135,7 @@
       '      <p class="option-label">Select size</p>',
       '      <div class="size-grid size-grid--compact">',
       product.sizes.map(function (size) {
-        return '<button type="button" class="size-btn" data-quick-size="' + size + '" aria-pressed="false">' + size + '</button>';
+        return '<button type="button" class="size-btn" data-quick-size="' + A.escapeHtml(size) + '" aria-pressed="false"' + (A.availableStock(product, size, color.name) ? '' : ' disabled') + '>' + A.escapeHtml(size) + '</button>';
       }).join(''),
       '      </div>',
       '      <p class="field-error" data-quick-error hidden>Please select a size to continue.</p>',
@@ -168,6 +168,12 @@
         const nextColor = product.colors.find(function (option) { return option.name === colorButton.getAttribute('data-quick-color'); });
         if (nextColor) {
           state.color = nextColor;
+          state.size = null;
+          $$('[data-quick-size]', content).forEach(function (button) {
+            button.disabled = !A.availableStock(product, button.dataset.quickSize, nextColor.name);
+            button.classList.remove('is-active');
+            button.setAttribute('aria-pressed', 'false');
+          });
           if (media) media.innerHTML = A.picture(nextColor.images[0], { alt: product.name + ' in ' + nextColor.name, sizes: '(min-width: 641px) 260px, 90vw' });
           if (colorName) colorName.textContent = nextColor.name;
           $$('[data-quick-color]', content).forEach(function (button) {
@@ -285,6 +291,7 @@
     return A.products.filter(function (product) {
       const haystack = [
         product.name,
+          (product.variants || []).map(function (variant) { return variant.sku; }).join(' '),
         A.categoryLabel(product.category),
         product.short,
         product.keywords.join(' '),
@@ -314,7 +321,7 @@
     const term = query || '';
     if (!term) {
       const popular = A.products.slice().sort(function (a, b) { return a.featuredRank - b.featuredRank; }).slice(0, 4);
-      searchSummary.textContent = 'POPULAR RIGHT NOW';
+      searchSummary.textContent = 'EXPLORE THE COLLECTION';
       searchResults.innerHTML = popular.map(searchResultCard).join('');
       searchViewAll.hidden = true;
       return;

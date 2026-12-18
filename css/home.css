@@ -603,3 +603,34 @@
 .home-newsletter {
   margin-top: 0;
 }
+.editorial-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  background: linear-gradient(140deg, #e6e3dc, #bdb8ae);
+  color: #252422;
+  font-family: var(--font-display);
+  font-size: clamp(70px, 13vw, 210px);
+  font-weight: 900;
+  letter-spacing: -.09em;
+}
+.editorial-art i { color: var(--accent); font-style: normal; }
+.editorial-art--story { background: linear-gradient(150deg, #363533, #171717); color: #eeeae2; }
+.category-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, #d8d4cb, #a5a198);
+  color: #34322e;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 3vw, 46px);
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+.category-card:nth-child(2) .category-art { background: linear-gradient(145deg, #bcbfc2, #858a90); }
+.category-card:nth-child(3) .category-art { background: linear-gradient(145deg, #c5c1ae, #97927d); }
+.catalogue-empty { grid-column: 1 / -1; padding: 32px 0; color: var(--muted); }
+.catalogue-notice { padding: 12px; text-align: center; background: #f0e6d6; color: #332b20; }
