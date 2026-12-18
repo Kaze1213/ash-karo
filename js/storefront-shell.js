@@ -20,6 +20,7 @@
   }
   function information(name, trigger) {
     const messages = {
+      account: ['Account', 'Customer accounts are currently unavailable. You can save pieces in this browser.'],
       'size-guide': ['Size guide', 'Product measurements will appear here when the store provides a size chart.'],
       contact: ['Contact ASH', 'Support contact details have not been configured.'],
       'shipping-returns': ['Shipping & returns', 'Shipping and return information is awaiting confirmation from the store.'],
