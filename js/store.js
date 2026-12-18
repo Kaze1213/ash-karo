@@ -8,6 +8,20 @@
   const $$ = A.$$;
 
   function initHome() {
+    const categoryGrid = $('.category-grid');
+    if (categoryGrid) {
+      const entries = Object.entries(A.categories);
+      categoryGrid.innerHTML = entries.map(function (entry, index) {
+        const id = entry[0], category = entry[1];
+        return '<a class="category-card" href="shop.html?category=' + encodeURIComponent(id) + '">' +
+          '<span class="category-art" aria-hidden="true">' + A.escapeHtml(category.label.toUpperCase()) + '</span>' +
+          '<span class="category-card__top"><span>Collection</span><span>Explore</span></span>' +
+          '<div class="category-card__bottom"><div><h3>' + A.escapeHtml(category.label) + '</h3>' +
+          (category.description ? '<p>' + A.escapeHtml(category.description) + '</p>' : '') +
+          '</div><span class="category-card__arrow">' + A.icons.arrow + '</span></div></a>';
+      }).join('');
+      if (!entries.length) categoryGrid.innerHTML = '<p class="catalogue-empty">Categories are currently unavailable.</p>';
+    }
     const newGrid = $('[data-home-new]');
     if (newGrid) {
       const picks = (A.homeNewArrivals || []).map(A.getProduct).filter(Boolean).slice(0, 4);

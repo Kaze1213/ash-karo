@@ -1,47 +1,40 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
 
-async function loadCatalogue(catalogue) {
-  const document = {
-    body: {
-      dataset: { page: 'home' },
-      appendChild(script) { script.onload(); },
-      prepend() {}
-    },
-    createElement() { return { setAttribute() {} }; },
-    documentElement: { classList: { remove() {} } }
-  };
-  const window = {};
-  const fetch = async () => ({ ok: true, json: async () => catalogue });
-  await vm.runInNewContext(fs.readFileSync('js/boot.js', 'utf8'), { document, window, fetch });
-  return window.ASH_DATA;
-}
+const category = { id: 'c1', slug: 'shirts', name: 'Shirts', is_active: true, sort_order: 1 };
+const product = {
+  id: 'p1', slug: 'linen-shirt', name: 'Linen shirt', category_id: 'c1', sku: 'LS',
+  status: 'published', price_paise: 49900, mrp_paise: 59900, tags: ['linen'],
+  product_images: [{ url: 'https://example.test/shirt.jpg', color: 'Blue', is_primary: true, sort_order: 0 }],
+  product_variants: [{ sku: 'LS-B-M', size: 'M', color: 'Blue', color_hex: '#123456', stock: 3, is_active: true }]
+};
 
-test('the committed catalogue contains no invented products', () => {
-  const catalogue = JSON.parse(fs.readFileSync('data/catalogue.json', 'utf8'));
-  assert.ok(Array.isArray(catalogue.products));
-  assert.ok(catalogue.categories.length > 0);
+test('maps published products, prices and variants to storefront format', async () => {
+  const { normalizeCatalogue } = await import('../js/catalogue-source.mjs');
+  const data = normalizeCatalogue([category], [product, { ...product, status: 'draft' }]);
+  assert.equal(data.products.length, 1);
+  assert.equal(data.products[0].price, 499);
+  assert.equal(data.products[0].colors[0].name, 'Blue');
+  assert.equal(data.products[0].variants[0].stock, 3);
+  assert.equal(data.categories[0].id, 'shirts');
 });
-
-test('only published products with photos and variants appear', async () => {
-  const product = {
-    id: 'test-shirt', name: 'Test shirt', category: 'shirts', status: 'published',
-    price: 500, colors: [{ name: 'Blue', hex: '#123456', images: ['test.jpg'] }],
-    variants: [{ sku: 'T-B-M', size: 'M', color: 'Blue', stock: 2 }]
-  };
-  const data = await loadCatalogue({
-    categories: [{ id: 'shirts', label: 'Shirts' }],
-    products: [
-      product,
-      { ...product, id: 'draft', status: 'draft' },
-      { ...product, id: 'no-photo', colors: [{ name: 'Blue', images: [] }] },
-      { ...product, id: 'sold-out', variants: [{ ...product.variants[0], stock: 0 }] }
-    ]
+test('omits products without photographs or active categories', async () => {
+  const { normalizeCatalogue } = await import('../js/catalogue-source.mjs');
+  assert.equal(normalizeCatalogue([category], [{ ...product, product_images: [] }]).products.length, 0);
+  assert.equal(normalizeCatalogue([{ ...category, is_active: false }], [product]).products.length, 0);
+});
+test('reports connection failures without falling back to local products', async () => {
+  const { loadCatalogue } = await import('../js/catalogue-source.mjs');
+  await assert.rejects(loadCatalogue({ url: '', publishableKey: '' }), /not configured/);
+  await assert.rejects(loadCatalogue({ url: 'https://example.test', publishableKey: 'test' }, async () => ({ ok: false, status: 503 })), /503/);
+});
+test('loads both catalogue resources', async () => {
+  const { loadCatalogue } = await import('../js/catalogue-source.mjs');
+  const urls = [];
+  const data = await loadCatalogue({ url: 'https://example.test', publishableKey: 'test' }, async url => {
+    urls.push(url);
+    return { ok: true, json: async () => url.includes('/categories?') ? [category] : [product] };
   });
-  assert.equal(data.products.length, 2);
-  assert.equal(data.products[0].id, 'test-shirt');
-  assert.equal(data.products[0].sizes[0], 'M');
-  assert.equal(data.products[0].mrp, 500);
+  assert.equal(urls.length, 2);
+  assert.equal(data.products.length, 1);
 });

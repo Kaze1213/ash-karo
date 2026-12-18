@@ -5,11 +5,10 @@
   const categories = {};
   let products = [];
   try {
-    const response = await fetch('data/catalogue.json');
-    if (!response.ok) throw new Error('Catalogue unavailable');
-    const catalogue = await response.json();
+    const { loadCatalogue } = await import('./catalogue-source.mjs');
+    const catalogue = await loadCatalogue();
     for (const category of catalogue.categories || []) {
-      categories[category.id] = { label: category.label };
+      categories[category.id] = { label: category.label, description: category.description };
     }
     products = (catalogue.products || []).filter(function (p) {
       return p.status === 'published' && p.id && p.name && categories[p.category] &&
