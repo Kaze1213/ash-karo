@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASH | Product editor</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<header class="topbar"><a class="wordmark" href="index.html">ASH<span>.</span></a><span>Product editor</span><a class="store-link" href="index.html">Dashboard</a></header>
+<main class="editor-main">
+  <p class="eyebrow">Catalogue</p><h1>Product editor<span>.</span></h1>
+  <p>Prepare product drafts and export them as a JSON file. Changes here do not update the live store.</p>
+  <section>
+    <div class="row"><label>Draft product<select id="draftSelect"></select></label><button id="newDraft" type="button">New draft</button><button id="deleteDraft" type="button">Delete draft</button></div>
+    <div class="row"><button id="exportDrafts" class="primary" type="button">Export drafts</button><label>Import drafts<input id="importDrafts" type="file" accept="application/json,.json"></label></div>
+    <p id="editorStatus" role="status" aria-live="polite"></p>
+  </section>
+  <form id="productForm">
+    <section><h2>Product details</h2>
+      <div class="row"><label>Product name<input name="name" required></label><label>SKU<input name="sku" required></label></div>
+      <div class="row"><label>Slug<input name="slug" required></label><label>Category<input name="category" required></label></div>
+      <div class="row"><label>Price (₹)<input name="price" type="number" min="0.01" step="0.01" required></label><label>MRP (₹)<input name="mrp" type="number" min="0.01" step="0.01"></label></div>
+      <label>Short description<input name="shortDescription"></label>
+      <label>Description<textarea name="description" rows="4"></textarea></label>
+      <div class="row"><label>Fabric<input name="fabric"></label><label>Fit<input name="fit"></label><label>Care<input name="care"></label></div>
+      <div class="row"><label><input class="check" name="featured" type="checkbox"> Featured</label><label><input class="check" name="newArrival" type="checkbox"> New arrival</label></div>
+    </section>
+    <section><h2>Variants and stock</h2><div id="variants"></div><button id="addVariant" type="button">Add variant</button></section>
+    <section><h2>Product photos</h2><p>Choose actual product photos. JPG, PNG or WebP, up to 2 MB each.</p>
+      <label>Add photos<input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <div id="photos" class="photos"></div>
+    </section>
+  </form>
+</main>
+<script src="editor.js"></script>
+</body>
+</html>
