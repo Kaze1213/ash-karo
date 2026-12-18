@@ -234,10 +234,18 @@
     }
   }
 
+  function checkoutAccountMarkup(user) {
+    if (!user) {
+      return '<p>Have an Ashcollection account? Sign in to autofill your details.</p><button class="checkout-account__action" type="button" data-modal="account">SIGN IN</button>';
+    }
+    return '<p>Signed in as <strong>' + A.escapeHtml(user.name) + '</strong> \u00B7 your details autofill from your account.</p><button class="checkout-account__action" type="button" data-modal="account">MANAGE ACCOUNT</button>';
+  }
+
   function initCheckout() {
     const view = $('#checkoutView');
     const form = $('#checkoutForm');
     const empty = $('#checkoutEmpty');
+    const accountStrip = $('[data-checkout-account]');
     if (!view || !form) return;
 
     const details = A.getCartDetails();
@@ -253,7 +261,40 @@
     const totalLabel = $('#placeOrderTotal');
     if (totalLabel) totalLabel.textContent = A.money(details.total);
 
+    function renderCheckoutAccount() {
+      if (!accountStrip) return;
+      accountStrip.innerHTML = checkoutAccountMarkup(A.getCurrentUser());
+      accountStrip.hidden = false;
+    }
+
+    function autofillFromAccount() {
+      const user = A.getCurrentUser();
+      if (!user) return;
+      const profile = user.profile || {};
+      const values = {
+        fullName: user.name || '',
+        mobile: user.mobile || profile.mobile || '',
+        address: profile.address || '',
+        city: profile.city || '',
+        pincode: profile.pincode || ''
+      };
+      fields.forEach(function (field) {
+        const input = getField(field.name);
+        const value = values[field.name] || '';
+        if (!input || !value || input.value.trim()) return;
+        input.value = value;
+        input.removeAttribute('aria-invalid');
+        setFieldError(field, '');
+      });
+    }
+
     restoreDraft();
+    autofillFromAccount();
+    renderCheckoutAccount();
+    document.addEventListener('ash:account-changed', function () {
+      renderCheckoutAccount();
+      autofillFromAccount();
+    });
 
     fields.forEach(function (field) {
       const input = getField(field.name);
@@ -307,6 +348,15 @@
       };
 
       A.writeSession(A.keys.lastOrder, order);
+      if (A.getCurrentUser()) {
+        A.updateAccountProfile({
+          mobile: customer.mobile,
+          address: customer.address,
+          city: customer.city,
+          pincode: customer.pincode
+        });
+        A.addAccountOrder(order);
+      }
       A.removeSession(A.keys.checkoutDraft);
       A.clearCart();
       showSuccess(order);

@@ -7,6 +7,8 @@
   const $ = A.$;
   const $$ = A.$$;
   const EMAIL = 'hello@ashcollection.in';
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  let accountMode = 'signin';
 
   function savedProductsMarkup() {
     const saved = A.getWishlist().map(A.getProduct).filter(Boolean);
@@ -25,25 +27,361 @@
     }).join('') + '</div>';
   }
 
-  function openAccountModal(trigger) {
+  function firstName(user) {
+    return (user && user.name ? user.name.trim().split(/\s+/)[0] : '') || 'there';
+  }
+
+  function formatDate(value) {
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function accountDashboardMarkup(user) {
     const savedCount = A.getWishlist().length;
-    const newsletterHref = $('#newsletter') ? '#newsletter' : 'index.html#newsletter';
-    A.openModal({
-      eyebrow: 'YOUR ASHCOLLECTION',
-      title: 'INSIDER ACCOUNT',
-      trigger: trigger,
-      content: [
-        '<p class="modal-lead">Your saved pieces and newsletter preferences, kept privately on this device.</p>',
-        '<div class="account-head"><span class="eyebrow">SAVED PIECES</span><span class="account-count">' + savedCount + '</span></div>',
-        savedProductsMarkup(),
-        '<div class="modal-actions">',
-        savedCount ? '  <button class="btn btn--dark" type="button" data-open-wishlist>OPEN WISHLIST</button>' : '',
-        '  <a class="btn ' + (savedCount ? 'btn--light' : 'btn--dark') + '" href="shop.html">SHOP THE COLLECTION</a>',
-        '  <a class="btn btn--light" href="' + newsletterHref + '">JOIN THE LIST</a>',
-        '</div>',
-        '<p class="modal-note">This is a demo storefront. Sign-in, order history and saved addresses are not connected. Saved pieces stay in this browser.</p>'
-      ].join('')
+    const orders = A.getAccountOrders();
+    const memberSince = formatDate(user.createdAt);
+    const initial = (user.name.trim().charAt(0) || 'A').toUpperCase();
+    const meta = [];
+    if (memberSince) meta.push('Member since ' + memberSince);
+    if (user.mobile) meta.push(user.mobile);
+    const ordersMarkup = orders.length ? [
+      '<div class="account-head account-head--spaced"><span class="eyebrow">RECENT DEMO ORDERS</span><span class="account-count">' + orders.length + '</span></div>',
+      '<div class="account-orders">',
+      orders.slice(0, 3).map(function (order) {
+        const count = (order.items || []).reduce(function (total, item) { return total + (Number(item.qty) || 0); }, 0);
+        const date = formatDate(order.createdAt);
+        return [
+          '<div class="account-order">',
+          '  <div class="account-order__body"><strong>' + A.escapeHtml(order.id || 'Demo order') + '</strong><span>' + (date ? A.escapeHtml(date) + ' \u00B7 ' : '') + count + (count === 1 ? ' item' : ' items') + '</span></div>',
+          '  <strong class="account-order__total">' + A.money(order.total) + '</strong>',
+          '</div>'
+        ].join('');
+      }).join(''),
+      '</div>'
+    ].join('') : '';
+    return [
+      '<div class="account-profile">',
+      '  <span class="account-avatar" aria-hidden="true">' + A.escapeHtml(initial) + '</span>',
+      '  <div class="account-profile__body">',
+      '    <strong>' + A.escapeHtml(user.name) + '</strong>',
+      '    <span>' + A.escapeHtml(user.email) + '</span>',
+      meta.length ? '    <span class="account-profile__meta">' + A.escapeHtml(meta.join(' \u00B7 ')) + '</span>' : '',
+      '  </div>',
+      '</div>',
+      '<div class="account-head"><span class="eyebrow">SAVED PIECES</span><span class="account-count">' + savedCount + '</span></div>',
+      savedProductsMarkup(),
+      ordersMarkup,
+      '<div class="modal-actions">',
+      savedCount ? '  <button class="btn btn--dark" type="button" data-open-wishlist>OPEN WISHLIST</button>' : '',
+      '  <a class="btn ' + (savedCount ? 'btn--light' : 'btn--dark') + '" href="shop.html">SHOP THE COLLECTION</a>',
+      '  <button class="btn btn--light" type="button" data-account-signout>SIGN OUT</button>',
+      '</div>',
+      '<p class="modal-note">Demo account: your details, saved pieces and order history stay only in this browser and are never sent to a server.</p>'
+    ].join('');
+  }
+
+  function passwordFieldMarkup(options) {
+    return [
+      '<div class="field">',
+      '  <label for="' + options.id + '">' + options.label + '</label>',
+      '  <div class="password-field">',
+      '    <input id="' + options.id + '" name="password" type="password" autocomplete="' + options.autocomplete + '" placeholder="' + options.placeholder + '" aria-describedby="' + options.errorId + (options.hintId ? ' ' + options.hintId : '') + '" required>',
+      '    <button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false">SHOW</button>',
+      '  </div>',
+      options.hintId ? '  <p class="field__hint" id="' + options.hintId + '">' + options.hint + '</p>' : '',
+      '  <p class="field__error" id="' + options.errorId + '" data-error-for="password" hidden></p>',
+      '</div>'
+    ].join('');
+  }
+
+  function signInFormMarkup() {
+    return [
+      '<form class="account-form" id="accountSignInForm" novalidate>',
+      '  <p class="account-form__error" data-account-form-error role="alert" hidden></p>',
+      '  <div class="field">',
+      '    <label for="accountSignInEmail">Email address</label>',
+      '    <input id="accountSignInEmail" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-describedby="accountSignInEmailError" required>',
+      '    <p class="field__error" id="accountSignInEmailError" data-error-for="email" hidden></p>',
+      '  </div>',
+      passwordFieldMarkup({ id: 'accountSignInPassword', label: 'Password', autocomplete: 'current-password', placeholder: 'Your password', errorId: 'accountSignInPasswordError' }),
+      '  <button class="btn btn--dark btn--block account-form__submit" type="submit">SIGN IN</button>',
+      '</form>'
+    ].join('');
+  }
+
+  function signUpFormMarkup() {
+    return [
+      '<form class="account-form" id="accountSignUpForm" novalidate>',
+      '  <p class="account-form__error" data-account-form-error role="alert" hidden></p>',
+      '  <div class="account-form__row">',
+      '    <div class="field">',
+      '      <label for="accountSignUpName">Full name</label>',
+      '      <input id="accountSignUpName" name="name" type="text" autocomplete="name" placeholder="Your full name" aria-describedby="accountSignUpNameError" required>',
+      '      <p class="field__error" id="accountSignUpNameError" data-error-for="name" hidden></p>',
+      '    </div>',
+      '    <div class="field">',
+      '      <label for="accountSignUpMobile">Mobile number (optional)</label>',
+      '      <input id="accountSignUpMobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" aria-describedby="accountSignUpMobileError">',
+      '      <p class="field__error" id="accountSignUpMobileError" data-error-for="mobile" hidden></p>',
+      '    </div>',
+      '  </div>',
+      '  <div class="field">',
+      '    <label for="accountSignUpEmail">Email address</label>',
+      '    <input id="accountSignUpEmail" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-describedby="accountSignUpEmailError" required>',
+      '    <p class="field__error" id="accountSignUpEmailError" data-error-for="email" hidden></p>',
+      '  </div>',
+      passwordFieldMarkup({ id: 'accountSignUpPassword', label: 'Password', autocomplete: 'new-password', placeholder: 'Create a password', errorId: 'accountSignUpPasswordError', hintId: 'accountSignUpPasswordHint', hint: 'At least 8 characters.' }),
+      '  <button class="btn btn--dark btn--block account-form__submit" type="submit">CREATE ACCOUNT</button>',
+      '</form>'
+    ].join('');
+  }
+
+  function accountAuthMarkup(mode) {
+    const signingUp = mode === 'signup';
+    const savedCount = A.getWishlist().length;
+    return [
+      '<p class="modal-lead">' + (signingUp
+        ? 'Create a free demo account to keep your details, saved pieces and order history together in this browser.'
+        : 'Welcome back. Sign in to keep your bag, wishlist and demo orders together in this browser.') + '</p>',
+      '<div class="account-tabs" role="group" aria-label="Account options">',
+      '  <button class="account-tab" type="button" data-account-tab="signin" aria-pressed="' + String(!signingUp) + '">SIGN IN</button>',
+      '  <button class="account-tab" type="button" data-account-tab="signup" aria-pressed="' + String(signingUp) + '">CREATE ACCOUNT</button>',
+      '</div>',
+      signingUp ? signUpFormMarkup() : signInFormMarkup(),
+      '<div class="account-saved-block">',
+      '  <div class="account-head"><span class="eyebrow">SAVED ON THIS DEVICE</span><span class="account-count">' + savedCount + '</span></div>',
+      savedProductsMarkup(),
+      '  <div class="modal-actions">',
+      savedCount ? '    <button class="btn btn--light" type="button" data-open-wishlist>OPEN WISHLIST</button>' : '',
+      '    <a class="btn btn--light" href="shop.html">SHOP THE COLLECTION</a>',
+      '  </div>',
+      '</div>',
+      '<p class="modal-note">Demo account: stored only in this browser and never sent to a server. No real orders or payments are created.</p>'
+    ].join('');
+  }
+
+  function setModalHeading(title) {
+    const eyebrow = $('[data-modal-eyebrow]');
+    const heading = $('[data-modal-title]');
+    if (eyebrow) {
+      eyebrow.textContent = 'YOUR ASHCOLLECTION';
+      eyebrow.hidden = false;
+    }
+    if (heading) heading.textContent = title;
+  }
+
+  function setAccountFieldError(form, name, message) {
+    const input = $('[name="' + name + '"]', form);
+    const error = $('[data-error-for="' + name + '"]', form);
+    if (!input || !error) return;
+    if (message) {
+      error.textContent = message;
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+    } else {
+      error.textContent = '';
+      error.hidden = true;
+      input.removeAttribute('aria-invalid');
+    }
+  }
+
+  function setAccountFormError(form, message) {
+    const box = $('[data-account-form-error]', form);
+    if (!box) return;
+    box.textContent = message || '';
+    box.hidden = !message;
+  }
+
+  function setAccountBusy(form, busy) {
+    const button = $('button[type="submit"]', form);
+    if (!button) return;
+    const signingUp = form.id === 'accountSignUpForm';
+    button.disabled = busy;
+    button.textContent = busy ? (signingUp ? 'CREATING ACCOUNT...' : 'SIGNING IN...') : (signingUp ? 'CREATE ACCOUNT' : 'SIGN IN');
+  }
+
+  function wirePasswordToggles(scope) {
+    $$('[data-password-toggle]', scope).forEach(function (button) {
+      button.addEventListener('click', function () {
+        const wrapper = button.closest('.password-field');
+        const input = wrapper ? $('input', wrapper) : null;
+        if (!input) return;
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        button.textContent = reveal ? 'HIDE' : 'SHOW';
+        button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+        button.setAttribute('aria-pressed', String(reveal));
+        input.focus({ preventScroll: true });
+      });
     });
+  }
+
+  function wireAccountAuth(body, mode) {
+    const form = $('.account-form', body);
+    $$('[data-account-tab]', body).forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        const next = tab.getAttribute('data-account-tab') === 'signup' ? 'signup' : 'signin';
+        if (next === mode) return;
+        accountMode = next;
+        renderAccountModal({ mode: next, focusSelector: next === 'signup' ? '#accountSignUpName' : '#accountSignInEmail' });
+      });
+    });
+    wirePasswordToggles(body);
+    if (!form) return;
+
+    form.addEventListener('input', function (event) {
+      const target = event.target;
+      if (!target || !target.name) return;
+      if (target.name === 'mobile') target.value = target.value.replace(/\D/g, '').slice(0, 10);
+      if (target.getAttribute('aria-invalid') === 'true') setAccountFieldError(form, target.name, '');
+      setAccountFormError(form, '');
+    });
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (mode === 'signup') {
+        const nameInput = $('[name="name"]', form);
+        const mobileInput = $('[name="mobile"]', form);
+        const emailInput = $('[name="email"]', form);
+        const passwordInput = $('[name="password"]', form);
+        let firstInvalid = null;
+        const name = nameInput.value.trim().replace(/\s+/g, ' ');
+        const mobile = mobileInput.value.replace(/\D/g, '');
+        const email = emailInput.value.trim();
+        let error = '';
+        if (name.length < 2) error = 'Enter your full name.';
+        setAccountFieldError(form, 'name', error);
+        if (error) firstInvalid = firstInvalid || nameInput;
+        error = '';
+        if (mobile && !/^[6-9]\d{9}$/.test(mobile)) error = 'Enter a valid 10-digit mobile number, or leave it blank.';
+        setAccountFieldError(form, 'mobile', error);
+        if (error) firstInvalid = firstInvalid || mobileInput;
+        error = '';
+        if (!email) error = 'Enter your email address.';
+        else if (!EMAIL_PATTERN.test(email)) error = 'Enter a valid email address.';
+        setAccountFieldError(form, 'email', error);
+        if (error) firstInvalid = firstInvalid || emailInput;
+        error = '';
+        if (!passwordInput.value) error = 'Create a password.';
+        else if (passwordInput.value.length < 8) error = 'Use at least 8 characters for your password.';
+        setAccountFieldError(form, 'password', error);
+        if (error) firstInvalid = firstInvalid || passwordInput;
+        setAccountFormError(form, '');
+        if (firstInvalid) {
+          firstInvalid.focus();
+          return;
+        }
+        setAccountBusy(form, true);
+        A.signUp({ name: name, email: email, mobile: mobile, password: passwordInput.value }).then(function (result) {
+          if (!result || !result.ok) {
+            setAccountBusy(form, false);
+            if (result && result.field && result.error) {
+              setAccountFieldError(form, result.field, result.error);
+              const field = $('[name="' + result.field + '"]', form);
+              if (field) field.focus();
+            } else {
+              setAccountFormError(form, (result && result.error) || 'Could not create your account. Try again.');
+            }
+            return;
+          }
+          A.showToast('Welcome to Ashcollection, ' + firstName(result.user) + '.');
+          renderAccountModal();
+        });
+        return;
+      }
+
+      const emailInput = $('[name="email"]', form);
+      const passwordInput = $('[name="password"]', form);
+      let firstInvalid = null;
+      const email = emailInput.value.trim();
+      let error = '';
+      if (!email) error = 'Enter your email address.';
+      else if (!EMAIL_PATTERN.test(email)) error = 'Enter a valid email address.';
+      setAccountFieldError(form, 'email', error);
+      if (error) firstInvalid = firstInvalid || emailInput;
+      error = '';
+      if (!passwordInput.value) error = 'Enter your password.';
+      setAccountFieldError(form, 'password', error);
+      if (error) firstInvalid = firstInvalid || passwordInput;
+      setAccountFormError(form, '');
+      if (firstInvalid) {
+        firstInvalid.focus();
+        return;
+      }
+      setAccountBusy(form, true);
+      A.signIn({ email: email, password: passwordInput.value }).then(function (result) {
+        if (!result || !result.ok) {
+          setAccountBusy(form, false);
+          if (result && result.field && result.error) {
+            setAccountFieldError(form, result.field, result.error);
+            const field = $('[name="' + result.field + '"]', form);
+            if (field) field.focus();
+          } else {
+            setAccountFormError(form, (result && result.error) || 'Could not sign in. Try again.');
+          }
+          return;
+        }
+        A.showToast('Welcome back, ' + firstName(result.user) + '.');
+        renderAccountModal();
+      });
+    });
+  }
+
+  function renderAccountModal(options) {
+    const opts = options || {};
+    const user = A.getCurrentUser();
+    let title;
+    let content;
+    let mode = 'signin';
+    if (user) {
+      title = 'HI, ' + firstName(user).toUpperCase() + '.';
+      content = accountDashboardMarkup(user);
+      mode = 'dashboard';
+    } else {
+      mode = opts.mode === 'signup' ? 'signup' : 'signin';
+      accountMode = mode;
+      title = mode === 'signup' ? 'JOIN ASHCOLLECTION.' : 'WELCOME BACK.';
+      content = accountAuthMarkup(mode);
+    }
+    let body;
+    if (opts.initial) {
+      body = A.openModal({ eyebrow: 'YOUR ASHCOLLECTION', title: title, content: content, trigger: opts.trigger });
+    } else {
+      setModalHeading(title);
+      body = $('[data-modal-content]');
+      if (body) body.innerHTML = content;
+      const panel = A.getModalPanel();
+      if (panel) {
+        panel.scrollTop = 0;
+        if (!opts.focusSelector) panel.focus({ preventScroll: true });
+      }
+    }
+    if (!body) return null;
+    if (user) {
+      $$('[data-account-signout]', body).forEach(function (button) {
+        button.addEventListener('click', function () {
+          A.signOut();
+          accountMode = 'signin';
+          A.showToast('Signed out of your account.');
+          renderAccountModal({ mode: 'signin', focusSelector: '#accountSignInEmail' });
+        });
+      });
+    } else {
+      wireAccountAuth(body, mode);
+    }
+    if (opts.focusSelector) {
+      window.requestAnimationFrame(function () {
+        const target = $(opts.focusSelector, body);
+        if (target) target.focus({ preventScroll: true });
+      });
+    }
+    return body;
+  }
+
+  function openAccountModal(trigger) {
+    accountMode = 'signin';
+    return renderAccountModal({ initial: true, trigger: trigger, mode: accountMode });
   }
 
   function wishlistTitle() {
@@ -418,6 +756,7 @@
     A.updateHeaderCounts();
     A.updateWishlistButtons();
     A.initMobileMenu();
+    A.updateAccountUI();
     A.syncNavActive();
     initHeader();
     initNewsletter();
