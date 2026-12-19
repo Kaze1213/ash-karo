@@ -1,0 +1,63 @@
+# ASH hosted admin setup
+
+This repository deploys a static storefront and a browser-based admin. Product writes are protected by Supabase Auth, an owner allow-list table, Row Level Security and a database RPC. The browser uses only the Supabase publishable key. Never add a secret/service-role key to Vercel frontend variables or source files.
+
+## What is included
+
+- `/admin/`: owner sign-in, product/category manager, stock by size-colour variant, photo upload, draft/publish/archive.
+- `js/catalogue-source.mjs`: public read-only catalogue adapter used by the storefront.
+- `js/supabase-admin.mjs`: browser-side Auth, REST and Storage client.
+- `supabase/migrations/202612190001_hosted_admin_catalogue.sql`: owner allow-list, RLS, product-save RPC and image bucket.
+- Product catalogue is stored in the Supabase database; uploaded photographs are stored in the public `ash-products` bucket.
+
+## One-time Supabase setup
+
+1. Open the ASH Supabase project and go to SQL Editor.
+2. Paste and run the complete file `supabase/migrations/202612190001_hosted_admin_catalogue.sql`.
+3. In Authentication → Users, create the owner's admin account using an email and a strong password.
+4. Copy that user's UUID from the Users list.
+5. Run this SQL in SQL Editor, replacing the UUID with the owner's actual UUID:
+
+   `insert into public.store_admins (user_id) values ('OWNER-USER-UUID') on conflict (user_id) do nothing;`
+
+   Do not use a customer account UUID. This allow-list is what makes a signed-in user an ASH administrator.
+6. Confirm that Storage contains a public bucket named `ash-products`. The migration creates it and limits uploads to JPG, PNG and WebP, 5 MB per file.
+
+The migration replaces row-level policies only on `categories`, `products`, `product_images` and `product_variants`. It leaves carts, profiles, orders and other commerce tables untouched. Existing catalogue policies on those four tables are replaced so old permissive policies cannot override the owner-only write rules.
+
+## Vercel setup
+
+In the Vercel project that deploys this repository, set these Production (and Preview, if needed) Environment Variables:
+
+- `SUPABASE_URL`: `https://YOUR_PROJECT_REF.supabase.co`
+- `SUPABASE_PUBLISHABLE_KEY`: the `sb_publishable_...` value from Supabase Settings → API Keys.
+
+Use the Supabase **publishable** key only. Do not use `sb_secret_...`, legacy `service_role`, database passwords or JWT signing secrets.
+
+Build settings are defined in `vercel.json`:
+
+- Build command: `npm run build`
+- Output directory: `dist`
+
+Redeploy after changing environment variables.
+
+## Using the ASH admin
+
+1. Open `https://YOUR-DOMAIN/admin/`.
+2. Sign in with the owner email/password created in Supabase Auth and added to `store_admins`.
+3. Select **Add product**.
+4. Enter the real product name, URL slug, product SKU, category, selling price and MRP.
+5. Add each colour and upload actual product photographs. JPG, PNG and WebP are accepted, up to 5 MB each.
+6. Add one variant row for every size-colour combination. Each row needs a unique SKU and stock quantity.
+7. Save as **Draft** to keep it off the storefront, or choose **Published** to publish it.
+8. Published products appear on the storefront after the page reloads. The shop filters use active database categories.
+9. Edit a product to update price, photos, variants or stock. Archive it to remove it from the public shop without destroying the record.
+10. Add, edit or disable categories in the Categories section. Disabling a category hides it from the public shop; products assigned to it will not appear until it is re-enabled or reassigned.
+
+## Before launch
+
+- Add real product photography, SKU data and physically verified stock. The database is deliberately not seeded with fake products.
+- Confirm shipping charge, free-shipping threshold, delivery areas, dispatch time, returns/refunds, business address/contact details and GST/tax treatment before opening checkout.
+- Checkout and payment processing are not enabled by this admin release. Do not accept payment for an order until a server-side order flow, Razorpay order creation, signature/webhook verification, inventory reservation and order notifications have been implemented and tested.
+- Verify the admin login, product publish/unpublish, photo upload, storefront listing and mobile layout in the deployed Preview before merging to the production branch.
+- Keep the previous production deployment available for instant rollback.
