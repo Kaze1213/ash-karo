@@ -152,7 +152,7 @@ export class SupabaseAdminApi {
       method: category.id ? 'PATCH' : 'POST',
       headers: { Prefer: 'return=representation' },
       body: {
-        ...(category.id ? {} : { slug: category.slug }),
+        slug: category.slug,
         name: category.name,
         description: category.description || null,
         sort_order: Number(category.sort_order) || 0,
