@@ -14,7 +14,7 @@ export class SupabaseAdminApi {
     if (!config.url || !config.publishableKey) {
       throw new Error('Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to Vercel.');
     }
-    this.url = config.url.replace(/\\/+$/, '');
+    this.url = config.url.replace(/\/+$/, '');
     this.key = config.publishableKey;
     this.session = this.readSession();
   }
