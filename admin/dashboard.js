@@ -1,7 +1,13 @@
 import { SupabaseAdminApi } from '../js/supabase-admin.mjs';
 
 const $ = id => document.getElementById(id);
-const api = new SupabaseAdminApi();
+let api = null;
+let apiInitError = null;
+try {
+  api = new SupabaseAdminApi();
+} catch (error) {
+  apiInitError = error;
+}
 let categories = [];
 let products = [];
 let colorDrafts = [];
@@ -164,8 +170,16 @@ function renderColors() {
     nameInput.required = true;
     nameInput.maxLength = 40;
     nameInput.placeholder = 'Black';
+    let lastName = color.name;
     nameInput.addEventListener('input', () => {
-      color.name = nameInput.value.trim();
+      const nextName = nameInput.value.trim();
+      if (lastName && lastName !== nextName) {
+        variantDrafts.forEach(variant => {
+          if (variant.color === lastName) variant.color = nextName;
+        });
+      }
+      lastName = nextName;
+      color.name = nextName;
       renderVariantColorOptions();
     });
     nameLabel.append(nameInput);
@@ -420,6 +434,11 @@ function clearCategoryForm() {
   $('categorySort').value = '0';
 }
 async function init() {
+  if (!api) {
+    showLogin();
+    message($('loginStatus'), apiInitError?.message || 'Supabase configuration is missing.', 'error');
+    return;
+  }
   try {
     if (api.session?.access_token) {
       const user = await api.verifyAdmin();
@@ -434,6 +453,10 @@ async function init() {
 }
 $('loginForm').addEventListener('submit', async event => {
   event.preventDefault();
+  if (!api) {
+    message($('loginStatus'), apiInitError?.message || 'Supabase configuration is missing.', 'error');
+    return;
+  }
   const submit = $('loginForm').querySelector('button[type=submit]');
   submit.disabled = true;
   message($('loginStatus'), 'Signing in…');
