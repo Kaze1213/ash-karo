@@ -1,63 +1,117 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASH | Store dashboard</title>
-<link rel="stylesheet" href="dashboard.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="color-scheme" content="light">
+  <title>ASH | Store Admin</title>
+  <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-<header class="topbar"><a class="wordmark" href="../index.html">ASH<span>.</span></a><span>Store dashboard</span><a class="store-link" href="../index.html">View storefront ↗</a></header>
-<div class="layout">
-<nav class="sidebar" aria-label="Dashboard sections">
-<a href="#overview">Overview</a><a href="#product-list">Products</a><a href="#inventory">Inventory</a><a href="#category-editor">Categories</a>
-</nav>
-<main>
-<section id="overview" class="intro">
-<p class="eyebrow">ASH / Store management</p>
-<h1>Dashboard<span>.</span></h1>
-<p>Manage your catalogue, photographs and variant stock.</p>
-<div id="metrics" class="metrics" aria-live="polite"></div>
-</section>
-<section class="notice"><strong>Local publishing</strong><p>Open your repository folder to edit and save files on this device. Publish the saved changes to update the storefront. Orders, accounts and sales reporting are unavailable.</p>
-<button class="primary" id="open">Open repository folder</button><p id="status" role="status" aria-live="polite"></p></section>
-<section id="product-list"><p class="eyebrow">Catalogue</p><h2>Products</h2><p>Open the repository folder to edit a product or create a new one.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Status</th><th>Price</th><th></th></tr></thead><tbody id="productRows"></tbody></table></div><button id="createProduct" type="button">New product</button></section>
-<section id="inventory"><p class="eyebrow">Catalogue</p><h2>Inventory</h2><p>Stock by product and variant.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>SKU</th><th>Size</th><th>Colour</th><th>Stock</th></tr></thead><tbody id="inventoryRows"></tbody></table></div><button id="exportInventory" type="button">Export inventory CSV</button></section>
-<div id="workspace" hidden>
-    <section>
-      <h2>Products</h2>
-      <select id="products" aria-label="Choose product"></select>
-      <p><button id="new">New product</button> <button id="duplicate">Duplicate</button> <button id="archive">Archive</button></p>
+  <header class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="ASH storefront">ASH<span>.</span></a>
+    <span class="topbar-label">Store administration</span>
+    <a class="store-link" href="../index.html">View storefront ↗</a>
+  </header>
+
+  <main class="admin-main">
+    <section id="loginPanel" class="login-panel">
+      <p class="eyebrow">ASH / Private workspace</p>
+      <h1>Admin sign in<span>.</span></h1>
+      <p class="muted">Sign in with the owner account authorised for this store.</p>
+      <form id="loginForm">
+        <label>Email address<input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">Sign in to dashboard</button>
+      </form>
+      <p id="loginStatus" class="status" role="status" aria-live="polite"></p>
+      <p class="help-note">Customer accounts do not have access to store management.</p>
     </section>
-    <div id="product-editor"></div><form id="editor">
-      <section>
-        <h2>Product details</h2>
-        <div class="row"><label>Name<input name="name" required></label><label>URL slug<input name="id" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label></div>
-        <label>Description<textarea name="description" rows="4" required></textarea></label>
-        <label>Short description<input name="short"></label>
-        <div class="row"><label>Category<select name="category" required></select></label><label>Regular price (₹)<input name="mrp" type="number" min="1" step="1" required></label><label>Selling price (₹)<input name="price" type="number" min="1" step="1" required></label></div>
-        <label>Keywords, comma separated<input name="keywords"></label>
-        <div class="row"><label>Fabric<input name="fabric"></label><label>Fit<input name="fit"></label><label>Care<input name="care"></label></div>
-        <label><input name="featured" type="checkbox" style="display:inline;width:auto"> Featured</label>
-        <label><input name="newArrival" type="checkbox" style="display:inline;width:auto"> New arrival</label>
-        <label>Status<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+
+    <div id="dashboard" hidden>
+      <section class="intro">
+        <div class="intro-row">
+          <div><p class="eyebrow">ASH / Store management</p><h1>Dashboard<span>.</span></h1><p class="muted">Products, photographs, variants and stock in one place.</p></div>
+          <div class="session-actions"><span id="adminEmail" class="muted"></span><button id="signOut" type="button">Sign out</button></div>
+        </div>
+        <div id="metrics" class="metrics" aria-live="polite"></div>
       </section>
-      <section>
-        <h2>Colours and photographs</h2>
-        <p>Add a colour, then upload its actual product photographs. The first image is the primary image.</p>
-        <div id="colors"></div><button type="button" id="addColor">Add colour</button>
+
+      <section class="panel" id="productsSection">
+        <div class="section-head">
+          <div><p class="eyebrow">Catalogue</p><h2>Products</h2><p class="muted">Create products, manage sizes and colours, and publish them to the storefront.</p></div>
+          <button id="newProduct" class="primary" type="button">＋ Add product</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Product</th><th>SKU</th><th>Status</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+            <tbody id="productRows"><tr><td colspan="6">Loading catalogue…</td></tr></tbody>
+          </table>
+        </div>
+        <p id="catalogueStatus" class="status" role="status" aria-live="polite"></p>
       </section>
-      <section>
-        <h2>Variants</h2>
-        <p>Enter one row per size and colour combination.</p>
-        <div id="variants"></div><button type="button" id="addVariant">Add variant</button>
+
+      <section class="panel" id="productEditor" hidden>
+        <div class="section-head">
+          <div><p class="eyebrow">Product editor</p><h2 id="editorHeading">Add product</h2><p class="muted">Only real product details and actual product photos should be published.</p></div>
+          <button id="cancelEditor" type="button">Close</button>
+        </div>
+        <form id="productForm">
+          <input id="productId" type="hidden">
+          <div class="form-grid">
+            <label>Product name<input id="productName" required maxlength="120" placeholder="Oversized Cotton T-Shirt"></label>
+            <label>URL slug<input id="productSlug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="oversized-cotton-tshirt"></label>
+            <label>Product SKU<input id="productSku" required maxlength="64" placeholder="ASH-TEE-001"></label>
+            <label>Category<select id="productCategory" required></select></label>
+            <label>Selling price (₹)<input id="productPrice" type="number" min="1" step="1" required></label>
+            <label>MRP (₹)<input id="productMrp" type="number" min="1" step="1" required></label>
+            <label>Fabric<input id="productFabric" maxlength="100" placeholder="Cotton"></label>
+            <label>Fit<input id="productFit" maxlength="100" placeholder="Oversized"></label>
+            <label>Care<input id="productCare" maxlength="200" placeholder="Machine wash cold"></label>
+            <label>Keywords (comma separated)<input id="productTags" placeholder="oversized, cotton, everyday"></label>
+          </div>
+          <label>Short description<input id="productShort" maxlength="220" placeholder="A relaxed everyday essential."></label>
+          <label>Full description<textarea id="productDescription" rows="4" placeholder="Describe the actual fabric, fit and product details."></textarea></label>
+          <div class="check-row">
+            <label><input id="productFeatured" type="checkbox"> Featured product</label>
+            <label><input id="productNew" type="checkbox"> New arrival</label>
+            <label>Status<select id="productStatus"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+          </div>
+
+          <section class="editor-subpanel">
+            <div class="section-head"><div><h3>Colours & photographs</h3><p class="muted">Upload real JPG, PNG or WebP photos, up to 5 MB each.</p></div><button id="addColor" type="button">Add colour</button></div>
+            <div id="colorRows" class="editor-rows"></div>
+          </section>
+
+          <section class="editor-subpanel">
+            <div class="section-head"><div><h3>Size variants & stock</h3><p class="muted">Each size and colour combination needs its own SKU and stock quantity.</p></div><button id="addVariant" type="button">Add variant</button></div>
+            <div id="variantRows" class="variant-list"></div>
+          </section>
+
+          <div class="form-actions">
+            <button id="saveProduct" class="primary" type="submit">Save product</button>
+            <button id="cancelProduct" type="button">Cancel</button>
+          </div>
+          <p id="editorStatus" class="status" role="status" aria-live="polite"></p>
+        </form>
       </section>
-      <button class="primary" type="submit">Save product and photographs</button>
-    </form>
-    <section>
-      <h2 id="category-editor">Categories</h2>
-      <div id="categories"></div>
-      <button id="addCategory">Add category</button> <button id="saveCategories" class="primary">Save categories</button>
-    </section>
-  </div>
-</main></div><script src="../tools/catalogue-editor.js"></script><script src="dashboard.js"></script></body></html>
+
+      <section class="panel" id="categoriesSection">
+        <div class="section-head"><div><p class="eyebrow">Store structure</p><h2>Categories</h2><p class="muted">Manage the categories shown in the storefront filters.</p></div></div>
+        <form id="categoryForm" class="category-form">
+          <input id="categoryId" type="hidden">
+          <label>Category name<input id="categoryName" required maxlength="80" placeholder="T-Shirts"></label>
+          <label>URL slug<input id="categorySlug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="t-shirts"></label>
+          <label>Sort order<input id="categorySort" type="number" step="1" value="0"></label>
+          <button class="primary" type="submit">Save category</button>
+          <button id="cancelCategory" type="button">Clear</button>
+        </form>
+        <div class="table-wrap"><table><thead><tr><th>Category</th><th>Slug</th><th>Status</th><th>Action</th></tr></thead><tbody id="categoryRows"></tbody></table></div>
+        <p id="categoryStatus" class="status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

@@ -1,47 +1,107 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
+const path = require('node:path');
 
-async function loadCatalogue(catalogue) {
-  const document = {
-    body: {
-      dataset: { page: 'home' },
-      appendChild(script) { script.onload(); },
-      prepend() {}
-    },
-    createElement() { return { setAttribute() {} }; },
-    documentElement: { classList: { remove() {} } }
-  };
-  const window = {};
-  const fetch = async () => ({ ok: true, json: async () => catalogue });
-  await vm.runInNewContext(fs.readFileSync('js/boot.js', 'utf8'), { document, window, fetch });
-  return window.ASH_DATA;
-}
+const { normalizeCatalogue, loadCatalogue } = require('../js/catalogue-source.mjs');
 
-test('the committed catalogue contains no invented products', () => {
-  const catalogue = JSON.parse(fs.readFileSync('data/catalogue.json', 'utf8'));
-  assert.ok(Array.isArray(catalogue.products));
+const category = {
+  id: 'category-1',
+  slug: 't-shirts',
+  name: 'T-Shirts',
+  description: 'Everyday tees',
+  is_active: true,
+  sort_order: 1
+};
+
+const publishedProduct = {
+  id: 'product-1',
+  slug: 'ash-oversized-tee',
+  name: 'ASH Oversized Tee',
+  category_id: 'category-1',
+  sku: 'ASH-TEE-001',
+  status: 'published',
+  price_paise: 59900,
+  mrp_paise: 79900,
+  short_description: 'A real product description.',
+  description: 'Cotton oversized T-shirt.',
+  tags: ['cotton', 'oversized'],
+  is_featured: true,
+  is_new: true,
+  product_images: [
+    { url: 'https://images.example/black-front.webp', color: 'Black', is_primary: true, sort_order: 0 },
+    { url: 'https://images.example/black-back.webp', color: 'Black', is_primary: false, sort_order: 1 }
+  ],
+  product_variants: [
+    { sku: 'ASH-TEE-001-BLK-M', size: 'M', color: 'Black', color_hex: '#111111', stock: 4, is_active: true, sort_order: 0 },
+    { sku: 'ASH-TEE-001-BLK-L', size: 'L', color: 'Black', color_hex: '#111111', stock: 2, is_active: true, sort_order: 1 },
+    { sku: 'ASH-TEE-001-BLK-XL', size: 'XL', color: 'Black', color_hex: '#111111', stock: 0, is_active: false, sort_order: 2 }
+  ]
+};
+
+test('the committed catalogue contains categories but no invented products', () => {
+  const catalogue = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data/catalogue.json'), 'utf8'));
+  assert.ok(Array.isArray(catalogue.categories));
   assert.ok(catalogue.categories.length > 0);
+  assert.deepEqual(catalogue.products, []);
 });
 
-test('only published products with photos and variants appear', async () => {
-  const product = {
-    id: 'test-shirt', name: 'Test shirt', category: 'shirts', status: 'published',
-    price: 500, colors: [{ name: 'Blue', hex: '#123456', images: ['test.jpg'] }],
-    variants: [{ sku: 'T-B-M', size: 'M', color: 'Blue', stock: 2 }]
-  };
-  const data = await loadCatalogue({
-    categories: [{ id: 'shirts', label: 'Shirts' }],
-    products: [
-      product,
-      { ...product, id: 'draft', status: 'draft' },
-      { ...product, id: 'no-photo', colors: [{ name: 'Blue', images: [] }] },
-      { ...product, id: 'sold-out', variants: [{ ...product.variants[0], stock: 0 }] }
-    ]
-  });
-  assert.equal(data.products.length, 2);
-  assert.equal(data.products[0].id, 'test-shirt');
-  assert.equal(data.products[0].sizes[0], 'M');
-  assert.equal(data.products[0].mrp, 500);
+test('maps published products, prices, photos and active variants into storefront format', () => {
+  const data = normalizeCatalogue([category], [publishedProduct]);
+  assert.equal(data.categories[0].id, 't-shirts');
+  assert.equal(data.products.length, 1);
+  assert.equal(data.products[0].id, 'ash-oversized-tee');
+  assert.equal(data.products[0].price, 599);
+  assert.equal(data.products[0].mrp, 799);
+  assert.deepEqual(data.products[0].sizes, ['M', 'L']);
+  assert.equal(data.products[0].colors[0].images.length, 2);
+  assert.equal(data.products[0].variants.length, 2);
+  assert.equal(data.products[0].featured, true);
+  assert.equal(data.products[0].newArrival, true);
+});
+
+test('does not publish drafts, inactive categories, products without photos or variants', () => {
+  const draft = { ...publishedProduct, id: 'draft', status: 'draft' };
+  const noPhotos = { ...publishedProduct, id: 'no-photos', product_images: [] };
+  const noVariants = { ...publishedProduct, id: 'no-variants', product_variants: [] };
+  const data = normalizeCatalogue([category], [draft, noPhotos, noVariants]);
+  assert.equal(data.products.length, 0);
+
+  const inactive = normalizeCatalogue([{ ...category, is_active: false }], [publishedProduct]);
+  assert.equal(inactive.categories.length, 0);
+  assert.equal(inactive.products.length, 0);
+});
+
+test('loads category and product rows with the public key and reports HTTP errors', async () => {
+  const calls = [];
+  const data = await loadCatalogue(
+    { url: 'https://project.example.supabase.co', publishableKey: 'sb_publishable_test' },
+    async (url, options) => {
+      calls.push({ url, options });
+      return {
+        ok: true,
+        json: async () => url.includes('/categories?') ? [category] : [publishedProduct]
+      };
+    }
+  );
+  assert.equal(calls.length, 2);
+  assert.ok(calls.some(call => call.url.includes('/categories?')));
+  assert.ok(calls.some(call => call.url.includes('/products?')));
+  for (const call of calls) {
+    assert.equal(call.options.headers.apikey, 'sb_publishable_test');
+    assert.equal(call.options.headers.Authorization, 'Bearer sb_publishable_test');
+  }
+  assert.equal(data.products.length, 1);
+
+  await assert.rejects(
+    loadCatalogue({ url: '', publishableKey: '' }),
+    /not configured/
+  );
+  await assert.rejects(
+    loadCatalogue(
+      { url: 'https://project.example.supabase.co', publishableKey: 'sb_publishable_test' },
+      async () => ({ ok: false, status: 401, text: async () => 'permission denied' })
+    ),
+    /401/
+  );
 });
