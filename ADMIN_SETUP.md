@@ -13,15 +13,16 @@ This repository deploys a static storefront and a browser-based admin. Product w
 ## One-time Supabase setup
 
 1. Open the ASH Supabase project and go to SQL Editor.
-2. Paste and run the complete file `supabase/migrations/202612190001_hosted_admin_catalogue.sql`.
-3. In Authentication → Users, create the owner's admin account using an email and a strong password.
-4. Copy that user's UUID from the Users list.
-5. Run this SQL in SQL Editor, replacing the UUID with the owner's actual UUID:
+2. First run `supabase/verify_catalogue_schema.sql`. Every row must show PRESENT. The migration expects `products.tags` to be a `text[]` column and the catalogue relationships described by `PHASE2.md`. Stop and review any MISSING row or incompatible type before continuing.
+3. Only after the schema check passes, paste and run the complete file `supabase/migrations/202612190001_hosted_admin_catalogue.sql`. The migration runs in a transaction; if a statement fails, the transaction should roll back.
+4. In Authentication → Users, create the owner's admin account using an email and a strong password.
+5. Copy that user's UUID from the Users list.
+6. Run this SQL in SQL Editor, replacing the UUID with the owner's actual UUID:
 
    `insert into public.store_admins (user_id) values ('OWNER-USER-UUID') on conflict (user_id) do nothing;`
 
    Do not use a customer account UUID. This allow-list is what makes a signed-in user an ASH administrator.
-6. Confirm that Storage contains a public bucket named `ash-products`. The migration creates it and limits uploads to JPG, PNG and WebP, 5 MB per file.
+7. Confirm that Storage contains a public bucket named `ash-products`. The migration creates it and limits uploads to JPG, PNG and WebP, 5 MB per file.
 
 The migration replaces row-level policies only on `categories`, `products`, `product_images` and `product_variants`. It leaves carts, profiles, orders and other commerce tables untouched. Existing catalogue policies on those four tables are replaced so old permissive policies cannot override the owner-only write rules.
 
