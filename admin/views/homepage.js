@@ -1,0 +1,408 @@
+/* Admin views: homepage content — hero, announcements, section order, story, trust strip, newsletter. */
+import * as c from '../core.js';
+import { loadSettings, getSetting, saveSetting, validLink, imageFieldHtml, wireImageField, moveItem, listRowButtons } from './settings-util.js';
+const { esc, attr, toast } = c;
+
+const TABS = [
+  ['hero', 'Hero'], ['announcements', 'Announcements'], ['sections', 'Sections'],
+  ['story', 'Story'], ['trust', 'Trust strip'], ['newsletter', 'Newsletter']
+];
+
+export async function renderHomepage(tab) {
+  const rid = c.nextRenderId();
+  const active = TABS.some((t) => t[0] === tab) ? tab : 'hero';
+  c.setTitle('Homepage', 'Hero, announcements, sections, story, trust strip and newsletter');
+  c.setActiveNav('homepage');
+  c.loadingView('Loading homepage settings…');
+  try { await loadSettings(true); } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, () => renderHomepage(tab)); return; }
+  if (!c.isCurrent(rid)) return;
+  const tabsHtml = '<nav class="adm-tabs" aria-label="Homepage content">' + TABS.map(([key, label]) => '<a href="#/homepage/' + key + '"' + (key === active ? ' class="is-active" aria-current="page"' : '') + '>' + esc(label) + '</a>').join('') + '</nav>';
+  const v = c.setView(c.sectionHead('Homepage', 'Manage what the homepage shows. Leave images empty to keep the typographic artwork. Only publish claims the store can honour.',
+      '<a class="adm-btn" href="/index.html" target="_blank" rel="noopener">VIEW HOMEPAGE</a>') + c.mockNotice() + tabsHtml + '<div id="hpTab"></div>');
+  const host = v.querySelector('#hpTab');
+  const painter = { hero: heroTab, announcements: annTab, sections: sectionsTab, story: storyTab, trust: trustTab, newsletter: newsletterTab }[active];
+  painter(host);
+}
+
+function maxLen(value, max) { return String(value == null ? '' : value).trim().length <= max; }
+
+/* ---------------------------------- hero ---------------------------------- */
+function heroTab(host) {
+  const h = getSetting('home.hero', {}) || {};
+  const cta1 = h.primary_cta || {}; const cta2 = h.secondary_cta || {};
+  const field = (id, name, label, value, max, hint, cls) => '<div class="adm-field' + (cls ? ' ' + cls : '') + '"><label for="' + id + '">' + esc(label) + '</label>' +
+    '<input class="adm-input" id="' + id + '" name="' + name + '" maxlength="' + max + '" value="' + attr(value || '') + '">' + (hint ? '<p class="adm-field__hint">' + esc(hint) + '</p>' : '') +
+    '<p class="adm-field__error" data-err="' + name + '" hidden></p></div>';
+  host.innerHTML = '<form id="heroForm" class="adm-card" novalidate autocomplete="off">' +
+    '<div class="adm-card__head"><div><h2>Hero</h2><p>The first thing visitors see. Headline words are auto-capitalised by the design; keep them short and bold.</p></div></div>' +
+    '<div class="adm-form-grid">' +
+      field('heroKicker', 'kicker', 'Eyebrow / kicker', h.kicker, 80, 'Small line above the headline, e.g. “Ashcollection / New Season”.') +
+      field('heroTag', 'tag', 'Image tag', h.tag, 60, 'Small pill over the hero image area, e.g. “New season · Drop 01”.') +
+      field('heroTitle1', 'title_line1', 'Headline line 1', h.title_line1, 40, 'Up to 40 characters. Stored and shown in capitals.') +
+      field('heroTitle2', 'title_line2', 'Headline line 2', h.title_line2, 40, 'A full stop is added by the design.') +
+      field('heroSubtitle', 'subtitle', 'Subheading', h.subtitle, 120, 'Short supporting line under the headline.', 'adm-field--full') +
+      '<div class="adm-field adm-field--full"><label for="heroText">Intro paragraph</label><textarea class="adm-textarea" id="heroText" name="text" maxlength="400" rows="3">' + esc(h.text || '') + '</textarea><p class="adm-field__error" data-err="text" hidden></p></div>' +
+      field('heroCta1Label', 'cta1_label', 'Primary button label', cta1.label, 30, 'Leave both primary fields empty to hide the button.') +
+      field('heroCta1Href', 'cta1_href', 'Primary button link', cta1.href, 300, 'Storefront path like shop.html or a full https:// link.') +
+      field('heroCta2Label', 'cta2_label', 'Secondary button label', cta2.label, 30, 'Leave both secondary fields empty to hide the button.') +
+      field('heroCta2Href', 'cta2_href', 'Secondary button link', cta2.href, 300, 'e.g. shop.html?sort=newest') +
+      imageFieldHtml('heroImg', h.image_url || null, h.image_alt || '', { label: 'Hero image (optional)', hint: 'Portrait or square editorial photo (JPG, PNG, WebP, max 5 MB). Leave empty to keep the ASH typographic artwork.' }) +
+    '</div>' +
+    '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
+    '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="heroSave">SAVE HERO</button></div></form>';
+
+  const form = host.querySelector('#heroForm');
+  const img = wireImageField(form, 'heroImg', h.image_url || null);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    ['kicker', 'tag', 'title_line1', 'title_line2', 'subtitle', 'text', 'cta1_label', 'cta1_href', 'cta2_label', 'cta2_href', 'form'].forEach((f) => c.markError(form, f, ''));
+    const g = (n) => form.elements[n].value.trim();
+    const errs = {};
+    const kicker = g('kicker'), tag = g('tag'), title1 = g('title_line1'), title2 = g('title_line2'), subtitle = g('subtitle'), text = g('text');
+    const c1l = g('cta1_label'), c1h = g('cta1_href'), c2l = g('cta2_label'), c2h = g('cta2_href');
+    if (!maxLen(kicker, 80)) errs.kicker = 'Keep the kicker to 80 characters or fewer.';
+    if (!maxLen(tag, 60)) errs.tag = 'Keep the tag to 60 characters or fewer.';
+    if (title1.length < 1 || title1.length > 40) errs.title_line1 = 'Headline line 1 is required (1–40 characters).';
+    if (title2.length < 1 || title2.length > 40) errs.title_line2 = 'Headline line 2 is required (1–40 characters).';
+    if (!maxLen(subtitle, 120)) errs.subtitle = 'Keep the subheading to 120 characters or fewer.';
+    if (!maxLen(text, 400)) errs.text = 'Keep the intro paragraph to 400 characters or fewer.';
+    if (c1l && !c1h) errs.cta1_href = 'Add a link for the primary button or clear its label.';
+    if (!c1l && c1h) errs.cta1_label = 'Add a label for the primary button or clear its link.';
+    if (c1l && !validLink(c1h)) errs.cta1_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
+    if (c2l && !c2h) errs.cta2_href = 'Add a link for the secondary button or clear its label.';
+    if (!c2l && c2h) errs.cta2_label = 'Add a label for the secondary button or clear its link.';
+    if (c2l && !validLink(c2h)) errs.cta2_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
+    const image_url = img.getUrl(); const image_alt = img.getAlt();
+    img.showAltError('');
+    if (image_url && !image_alt) { img.showAltError('Add alt text describing the hero image.'); errs.form = 'Add alt text for the hero image.'; }
+    if (image_alt.length > 160) { img.showAltError('Alt text must be 160 characters or fewer.'); errs.form = 'Alt text is too long.'; }
+    Object.entries(errs).forEach(([f, m]) => { if (f !== 'form') c.markError(form, f, m); });
+    if (Object.keys(errs).length) { c.markError(form, 'form', errs.form || 'Fix the highlighted fields before saving.'); return; }
+    const btn = host.querySelector('#heroSave'); c.setBusy(btn, true, 'SAVING…');
+    try {
+      await saveSetting('home.hero', {
+        kicker, title_line1: title1, title_line2: title2, subtitle, text,
+        image_url: image_url || null, image_alt: image_url ? image_alt : '', tag,
+        primary_cta: { label: c1l, href: c1l ? c1h : '' }, secondary_cta: { label: c2l, href: c2l ? c2h : '' }
+      }, { is_public: true });
+      toast('Hero saved.');
+    } catch (err) { c.markError(form, 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
+    finally { c.setBusy(btn, false); }
+  });
+}
+
+/* ------------------------------ announcements ----------------------------- */
+function annTab(host) {
+  let items = (Array.isArray(getSetting('home.announcements', [])) ? getSetting('home.announcements', []) : []).map((a) => ({ text: a && a.text ? a.text : '', link_label: a && a.link_label ? a.link_label : '', link_href: a && a.link_href ? a.link_href : '' }));
+  const MAX = 6;
+
+  function sync() {
+    host.querySelectorAll('.adm-list-row[data-idx]').forEach((row) => {
+      const it = items[Number(row.getAttribute('data-idx'))];
+      if (!it) return;
+      row.querySelectorAll('[data-f]').forEach((inp) => { it[inp.getAttribute('data-f')] = inp.value; });
+    });
+  }
+  function paint(focusSel) {
+    host.innerHTML = '<form id="annForm" class="adm-card" novalidate autocomplete="off">' +
+      '<div class="adm-card__head"><div><h2>Announcements</h2><p>The first announcement shows in the top bar on every page. On the homepage all announcements rotate in the slider. Keep them factual — no unconfirmed offers, discounts or shipping promises.</p></div>' +
+      '<button type="button" class="adm-btn adm-btn--sm" id="annAdd"' + (items.length >= MAX ? ' disabled' : '') + '>+ ADD ANNOUNCEMENT</button></div>' +
+      (items.length
+        ? '<div class="adm-list-editor">' + items.map((a, i) => '<div class="adm-list-row" data-idx="' + i + '"><div class="adm-list-row__fields">' +
+            '<div class="adm-field"><label for="annText' + i + '">Text</label><input class="adm-input" id="annText' + i + '" data-f="text" maxlength="160" value="' + attr(a.text) + '" placeholder="e.g. NEW SEASON DROP — SHOP THE LATEST EDIT."></div>' +
+            '<div class="adm-field"><label for="annLabel' + i + '">Link label (optional)</label><input class="adm-input" id="annLabel' + i + '" data-f="link_label" maxlength="30" value="' + attr(a.link_label) + '" placeholder="e.g. SHOP NOW"></div>' +
+            '<div class="adm-field"><label for="annHref' + i + '">Link URL (optional)</label><input class="adm-input" id="annHref' + i + '" data-f="link_href" maxlength="300" value="' + attr(a.link_href) + '" placeholder="shop.html or https://…"></div>' +
+          '</div><div class="adm-reorder" style="flex-direction:row;align-items:center">' + listRowButtons(i, items.length) + '</div></div>').join('') + '</div>'
+        : c.emptyBlock('No announcements', 'Add an announcement to show a message in the top bar and homepage slider. The header falls back to a neutral brand line when none are set.')) +
+      '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
+      '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="annSave">SAVE ANNOUNCEMENTS</button></div></form>';
+    if (focusSel) { const el = host.querySelector(focusSel); if (el) el.focus(); }
+  }
+
+  host.addEventListener('click', (e) => {
+    if (e.target.closest('#annAdd')) {
+      sync();
+      if (items.length >= MAX) { toast('Up to ' + MAX + ' announcements are supported.', { error: true }); return; }
+      items.push({ text: '', link_label: '', link_href: '' });
+      paint('.adm-list-row:last-child [data-f="text"]');
+      return;
+    }
+    const row = e.target.closest('.adm-list-row[data-idx]');
+    if (!row) return;
+    const idx = Number(row.getAttribute('data-idx'));
+    if (e.target.closest('[data-list-up]')) { sync(); items = moveItem(items, idx, -1); paint('.adm-list-row[data-idx="' + Math.max(0, idx - 1) + '"] [data-f="text"]'); }
+    else if (e.target.closest('[data-list-down]')) { sync(); items = moveItem(items, idx, 1); paint('.adm-list-row[data-idx="' + Math.min(items.length - 1, idx + 1) + '"] [data-f="text"]'); }
+    else if (e.target.closest('[data-list-remove]')) { sync(); items.splice(idx, 1); paint('#annAdd'); }
+  });
+  host.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    sync();
+    c.markError(host.querySelector('#annForm'), 'form', '');
+    const out = []; const errs = [];
+    items.forEach((a, i) => {
+      const n = i + 1; const text = a.text.trim(); const label = a.link_label.trim(); const href = a.link_href.trim();
+      if (!text || text.length > 160) errs.push('Announcement ' + n + ': text is required (up to 160 characters).');
+      if (label && !href) errs.push('Announcement ' + n + ': add a link URL or clear the link label.');
+      if (!label && href) errs.push('Announcement ' + n + ': add a link label or clear the link URL.');
+      if (label && href && !validLink(href)) errs.push('Announcement ' + n + ': link URL must be a storefront path or https:// link.');
+      if (label.length > 30) errs.push('Announcement ' + n + ': link label must be 30 characters or fewer.');
+      out.push({ text, link_label: label || '', link_href: label ? href : '' });
+    });
+    if (errs.length) { c.markError(host.querySelector('#annForm'), 'form', errs[0]); toast(errs[0], { error: true }); return; }
+    const btn = host.querySelector('#annSave'); c.setBusy(btn, true, 'SAVING…');
+    try { await saveSetting('home.announcements', out, { is_public: true }); items = out.map((a) => ({ ...a })); paint(); toast('Announcements saved.'); }
+    catch (err) { c.setBusy(btn, false); c.markError(host.querySelector('#annForm'), 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
+  });
+  paint();
+}
+
+/* --------------------------------- sections -------------------------------- */
+function sectionsTab(host) {
+  const ALL = ['categories', 'featured', 'new', 'story', 'trust', 'newsletter'];
+  const LABELS = { categories: 'Shop by category', featured: 'Featured pieces', new: 'New arrivals', story: 'Our story', trust: 'Trust strip', newsletter: 'Newsletter' };
+  const NOTES = {
+    categories: 'Cards for active categories (up to 6). Category names, images and descriptions come from Categories.',
+    featured: 'Products marked “Feature on homepage”. Nothing is shown until at least one is published with that flag.',
+    new: 'Products marked “Mark as new arrival”.',
+    story: 'Brand story block with image, copy and values — edit its text in the Story tab.',
+    trust: 'Row of service highlights — edit its items in the Trust strip tab.',
+    newsletter: 'Email signup form — edit its copy in the Newsletter tab.'
+  };
+  const cfg = getSetting('home.sections', {}) || {};
+  let order = Array.isArray(cfg.order) ? cfg.order.filter((k, i, a) => ALL.includes(k) && a.indexOf(k) === i) : ALL.slice();
+  ALL.forEach((k) => { if (!order.includes(k)) order.push(k); });
+  const enabled = {};
+  ALL.forEach((k) => { enabled[k] = !(cfg.enabled && cfg.enabled[k] === false); });
+
+  function sync() {
+    host.querySelectorAll('[data-en]').forEach((cb) => { enabled[cb.getAttribute('data-en')] = cb.checked; });
+  }
+  function paint() {
+    host.innerHTML = '<form id="secForm" class="adm-card" novalidate>' +
+      '<div class="adm-card__head"><div><h2>Sections &amp; order</h2><p>Drag-free reordering with the arrow buttons. Untick a section to hide it from the homepage without deleting its content.</p></div></div>' +
+      '<ol class="adm-reorder">' + order.map((k, i) => '<li data-key="' + attr(k) + '">' +
+        '<span class="adm-muted" style="font-variant-numeric:tabular-nums">' + String(i + 1).padStart(2, '0') + '</span>' +
+        '<span class="adm-reorder__name">' + esc(LABELS[k]) + '<span class="adm-small adm-muted" style="display:block;font-weight:500">' + esc(NOTES[k]) + '</span></span>' +
+        '<label class="adm-check"><input type="checkbox" data-en="' + attr(k) + '"' + (enabled[k] ? ' checked' : '') + '><span>Visible</span></label>' +
+        '<button type="button" class="adm-icon-btn" data-sec-up="' + attr(k) + '" aria-label="Move ' + attr(LABELS[k]) + ' up"' + (i === 0 ? ' disabled' : '') + ' title="Move up">↑</button>' +
+        '<button type="button" class="adm-icon-btn" data-sec-down="' + attr(k) + '" aria-label="Move ' + attr(LABELS[k]) + ' down"' + (i === order.length - 1 ? ' disabled' : '') + ' title="Move down">↓</button>' +
+      '</li>').join('') + '</ol>' +
+      '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
+      '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="secSave">SAVE HOMEPAGE LAYOUT</button><span class="adm-small adm-muted">Changes appear on the homepage immediately after saving.</span></div></form>';
+  }
+  host.addEventListener('click', (e) => {
+    const up = e.target.closest('[data-sec-up]'); const down = e.target.closest('[data-sec-down]');
+    if (!up && !down) return;
+    sync();
+    const key = (up || down).getAttribute(up ? 'data-sec-up' : 'data-sec-down');
+    const idx = order.indexOf(key);
+    order = moveItem(order, idx, up ? -1 : 1);
+    paint();
+  });
+  host.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    sync();
+    const form = host.querySelector('#secForm');
+    const btn = host.querySelector('#secSave');
+    c.setBusy(btn, true, 'SAVING…');
+    try {
+      const enabledOut = {}; ALL.forEach((k) => { enabledOut[k] = Boolean(enabled[k]); });
+      await saveSetting('home.sections', { order: order.slice(), enabled: enabledOut }, { is_public: true });
+      toast('Homepage layout saved.');
+    } catch (err) { c.markError(form, 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
+    finally { c.setBusy(btn, false); }
+  });
+  paint();
+}
+
+/* ---------------------------------- story --------------------------------- */
+function storyTab(host) {
+  const s = getSetting('home.story', {}) || {};
+  let values = (Array.isArray(s.values) ? s.values : []).map((v) => ({ title: v && v.title ? v.title : '', text: v && v.text ? v.text : '' }));
+  let imgRef = null;
+  const MAX_VALUES = 4;
+
+  function paint(focusSel) {
+    host.innerHTML = '<form id="storyForm" class="adm-card" novalidate autocomplete="off">' +
+      '<div class="adm-card__head"><div><h2>Story section</h2><p>The editorial “Our story” block on the homepage. Keep claims factual — no invented founding dates, certifications or customer numbers.</p></div></div>' +
+      '<div class="adm-form-grid">' +
+        '<div class="adm-field"><label for="storyEyebrow">Eyebrow</label><input class="adm-input" id="storyEyebrow" name="eyebrow" maxlength="60" value="' + attr(s.eyebrow || '') + '" placeholder="Our story"><p class="adm-field__error" data-err="eyebrow" hidden></p></div>' +
+        '<div class="adm-field"><label for="storyTitle">Title</label><input class="adm-input" id="storyTitle" name="title" maxlength="80" value="' + attr(s.title || '') + '" placeholder="MODERN ESSENTIALS, HONESTLY PRICED"><p class="adm-field__hint">Shown in capitals with an accent full stop.</p><p class="adm-field__error" data-err="title" hidden></p></div>' +
+        '<div class="adm-field adm-field--full"><label for="storyLead">Lead line</label><textarea class="adm-textarea" id="storyLead" name="lead" maxlength="300" rows="2">' + esc(s.lead || '') + '</textarea><p class="adm-field__error" data-err="lead" hidden></p></div>' +
+        '<div class="adm-field adm-field--full"><label for="storyBody">Body copy</label><textarea class="adm-textarea" id="storyBody" name="body" maxlength="1500" rows="4">' + esc(s.body || '') + '</textarea><p class="adm-field__error" data-err="body" hidden></p></div>' +
+        '<div class="adm-field"><label for="storyCtaLabel">Button label <span class="adm-muted">(optional)</span></label><input class="adm-input" id="storyCtaLabel" name="cta_label" maxlength="30" value="' + attr(s.cta_label || '') + '" placeholder="e.g. Explore the collection"><p class="adm-field__error" data-err="cta_label" hidden></p></div>' +
+        '<div class="adm-field"><label for="storyCtaHref">Button link</label><input class="adm-input" id="storyCtaHref" name="cta_href" maxlength="300" value="' + attr(s.cta_href || '') + '" placeholder="shop.html"><p class="adm-field__error" data-err="cta_href" hidden></p></div>' +
+        imageFieldHtml('storyImg', s.image_url || null, s.image_alt || '', { label: 'Story image (optional)', hint: 'Editorial or studio photo (JPG, PNG, WebP, max 5 MB). Leave empty to keep the ASH typographic artwork.' }) +
+      '</div>' +
+      '<hr class="adm-hr">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><p class="adm-subhead" style="margin-bottom:2px">Value points</p><p class="adm-small adm-muted" style="margin:0">Up to ' + MAX_VALUES + ' short points shown under the story (e.g. “Relaxed fits”, “Small-batch drops”).</p></div>' +
+        '<button type="button" class="adm-btn adm-btn--sm" id="storyAddValue"' + (values.length >= MAX_VALUES ? ' disabled' : '') + '>+ ADD POINT</button></div>' +
+      '<div class="adm-list-editor" id="storyValues" style="margin-top:10px">' +
+        (values.length ? values.map((v, i) => '<div class="adm-list-row" data-idx="' + i + '"><div class="adm-list-row__fields">' +
+          '<div class="adm-field"><label for="storyVt' + i + '">Title</label><input class="adm-input" id="storyVt' + i + '" data-f="title" maxlength="40" value="' + attr(v.title) + '" placeholder="e.g. Relaxed fits"></div>' +
+          '<div class="adm-field"><label for="storyVx' + i + '">Text</label><input class="adm-input" id="storyVx' + i + '" data-f="text" maxlength="160" value="' + attr(v.text) + '" placeholder="Short supporting line"></div>' +
+        '</div><div class="adm-reorder" style="flex-direction:row;align-items:center">' + listRowButtons(i, values.length) + '</div></div>').join('')
+          : '<p class="adm-small adm-muted" style="margin:0">No value points added.</p>') +
+      '</div>' +
+      '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
+      '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="storySave">SAVE STORY</button></div></form>';
+    imgRef = wireImageField(host.querySelector('#storyForm'), 'storyImg', s.image_url || null);
+    if (focusSel) { const el = host.querySelector(focusSel); if (el) el.focus(); }
+  }
+  function syncValues() {
+    host.querySelectorAll('#storyValues .adm-list-row[data-idx]').forEach((row) => {
+      const it = values[Number(row.getAttribute('data-idx'))];
+      if (!it) return;
+      row.querySelectorAll('[data-f]').forEach((inp) => { it[inp.getAttribute('data-f')] = inp.value; });
+    });
+  }
+  if (!host.dataset.storyBound) {
+    host.dataset.storyBound = '1';
+    host.addEventListener('click', (e) => {
+      if (!e.target.closest('#storyForm')) return;
+      if (e.target.closest('#storyAddValue')) {
+        syncValues();
+        if (values.length >= MAX_VALUES) return;
+        values.push({ title: '', text: '' });
+        paint('#storyValues .adm-list-row:last-child [data-f="title"]');
+        return;
+      }
+      const row = e.target.closest('#storyValues .adm-list-row[data-idx]');
+      if (!row) return;
+      const idx = Number(row.getAttribute('data-idx'));
+      if (e.target.closest('[data-list-up]')) { syncValues(); values = moveItem(values, idx, -1); paint('#storyValues .adm-list-row[data-idx="' + Math.max(0, idx - 1) + '"] [data-f="title"]'); }
+      else if (e.target.closest('[data-list-down]')) { syncValues(); values = moveItem(values, idx, 1); paint('#storyValues .adm-list-row[data-idx="' + Math.min(values.length - 1, idx + 1) + '"] [data-f="title"]'); }
+      else if (e.target.closest('[data-list-remove]')) { syncValues(); values.splice(idx, 1); paint('#storyAddValue'); }
+    });
+    host.addEventListener('submit', async (e) => {
+      const form = e.target.closest('#storyForm');
+      if (!form) return;
+      e.preventDefault();
+      ['eyebrow', 'title', 'lead', 'body', 'cta_label', 'cta_href', 'form'].forEach((f) => c.markError(form, f, ''));
+      const g = (n) => form.elements[n].value.trim();
+      const eyebrow = g('eyebrow'), title = g('title'), lead = g('lead'), body = g('body'), ctaLabel = g('cta_label'), ctaHref = g('cta_href');
+      const errs = {};
+      if (!maxLen(eyebrow, 60)) errs.eyebrow = 'Keep the eyebrow to 60 characters or fewer.';
+      if (title.length < 1 || title.length > 80) errs.title = 'Story title is required (1–80 characters).';
+      if (!maxLen(lead, 300)) errs.lead = 'Keep the lead line to 300 characters or fewer.';
+      if (!maxLen(body, 1500)) errs.body = 'Keep the body copy to 1500 characters or fewer.';
+      if (ctaLabel && !ctaHref) errs.cta_href = 'Add a link for the button or clear its label.';
+      if (!ctaLabel && ctaHref) errs.cta_label = 'Add a label for the button or clear its link.';
+      if (ctaLabel && !validLink(ctaHref)) errs.cta_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
+      Object.entries(errs).forEach(([f, m]) => c.markError(form, f, m));
+      if (Object.keys(errs).length) { c.markError(form, 'form', 'Fix the highlighted fields before saving.'); return; }
+      const image_url = imgRef.getUrl(); const image_alt = imgRef.getAlt();
+      imgRef.showAltError('');
+      if (image_url && !image_alt) { imgRef.showAltError('Add alt text describing the story image.'); c.markError(form, 'form', 'Add alt text for the story image.'); return; }
+      if (image_alt.length > 160) { imgRef.showAltError('Alt text must be 160 characters or fewer.'); c.markError(form, 'form', 'Alt text is too long.'); return; }
+      syncValues();
+      const valuesOut = values.map((v) => ({ title: v.title.trim(), text: v.text.trim() }));
+      for (let i = 0; i < valuesOut.length; i++) {
+        if (!valuesOut[i].title || !valuesOut[i].text) { c.markError(form, 'form', 'Value point ' + (i + 1) + ' needs both a title and text (or remove it).'); return; }
+        if (valuesOut[i].title.length > 40 || valuesOut[i].text.length > 160) { c.markError(form, 'form', 'Value point ' + (i + 1) + ' is too long.'); return; }
+      }
+      const btn = host.querySelector('#storySave'); c.setBusy(btn, true, 'SAVING…');
+      try {
+        await saveSetting('home.story', {
+          eyebrow, title, lead, body, image_url: image_url || null, image_alt: image_url ? image_alt : '',
+          values: valuesOut, cta_label: ctaLabel, cta_href: ctaLabel ? ctaHref : ''
+        }, { is_public: true });
+        toast('Story section saved.');
+      } catch (err) { c.markError(form, 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
+      finally { c.setBusy(btn, false); }
+    });
+  }
+  paint();
+}
+
+/* ---------------------------------- trust --------------------------------- */
+function trustTab(host) {
+  let items = (Array.isArray(getSetting('home.trust', [])) ? getSetting('home.trust', []) : []).map((t) => ({ title: t && t.title ? t.title : '', text: t && t.text ? t.text : '' }));
+  const MAX = 4;
+  const ICON_HINT = ['Shield icon', 'Refresh icon', 'Star icon', 'Truck icon'];
+
+  function sync() {
+    host.querySelectorAll('.adm-list-row[data-idx]').forEach((row) => {
+      const it = items[Number(row.getAttribute('data-idx'))];
+      if (!it) return;
+      row.querySelectorAll('[data-f]').forEach((inp) => { it[inp.getAttribute('data-f')] = inp.value; });
+    });
+  }
+  function paint(focusSel) {
+    host.innerHTML = '<form id="trustForm" class="adm-card" novalidate autocomplete="off">' +
+      '<div class="adm-card__head"><div><h2>Trust strip</h2><p>Up to ' + MAX + ' short highlights shown on the homepage. The icon is chosen automatically by position: ' + ICON_HINT.join(', ') + '. Only state what the store genuinely offers — do not promise free shipping, returns or warranties unless the policy pages say so.</p></div>' +
+        '<button type="button" class="adm-btn adm-btn--sm" id="trustAdd"' + (items.length >= MAX ? ' disabled' : '') + '>+ ADD HIGHLIGHT</button></div>' +
+      (items.length ? '<div class="adm-list-editor">' + items.map((it, i) => '<div class="adm-list-row" data-idx="' + i + '"><div class="adm-list-row__fields">' +
+        '<div class="adm-field"><label for="trustT' + i + '">Title</label><input class="adm-input" id="trustT' + i + '" data-f="title" maxlength="40" value="' + attr(it.title) + '" placeholder="e.g. Thoughtful fabrics"></div>' +
+        '<div class="adm-field"><label for="trustX' + i + '">Supporting line</label><input class="adm-input" id="trustX' + i + '" data-f="text" maxlength="120" value="' + attr(it.text) + '" placeholder="Short factual line"></div>' +
+        '</div><div class="adm-reorder" style="flex-direction:row;align-items:center">' + listRowButtons(i, items.length) + '</div></div>').join('') + '</div>'
+        : c.emptyBlock('No trust highlights', 'Add up to four short, factual highlights such as “Secure payments” or “Easy size exchanges” (only if your published policy confirms it).')) +
+      '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
+      '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="trustSave">SAVE TRUST STRIP</button></div></form>';
+    if (focusSel) { const el = host.querySelector(focusSel); if (el) el.focus(); }
+  }
+  if (!host.dataset.trustBound) {
+    host.dataset.trustBound = '1';
+    host.addEventListener('click', (e) => {
+      if (!e.target.closest('#trustForm')) return;
+      if (e.target.closest('#trustAdd')) { sync(); if (items.length >= MAX) return; items.push({ title: '', text: '' }); paint('.adm-list-row:last-child [data-f="title"]'); return; }
+      const row = e.target.closest('.adm-list-row[data-idx]');
+      if (!row) return;
+      const idx = Number(row.getAttribute('data-idx'));
+      if (e.target.closest('[data-list-up]')) { sync(); items = moveItem(items, idx, -1); paint('.adm-list-row[data-idx="' + Math.max(0, idx - 1) + '"] [data-f="title"]'); }
+      else if (e.target.closest('[data-list-down]')) { sync(); items = moveItem(items, idx, 1); paint('.adm-list-row[data-idx="' + Math.min(items.length - 1, idx + 1) + '"] [data-f="title"]'); }
+      else if (e.target.closest('[data-list-remove]')) { sync(); items.splice(idx, 1); paint('#trustAdd'); }
+    });
+    host.addEventListener('submit', async (e) => {
+      const form = e.target.closest('#trustForm');
+      if (!form) return;
+      e.preventDefault();
+      c.markError(form, 'form', '');
+      sync();
+      const errs = [];
+      const out = items.map((it) => ({ title: it.title.trim(), text: it.text.trim() }));
+      out.forEach((it, i) => {
+        if (!it.title || !it.text) errs.push('Highlight ' + (i + 1) + ': add both a title and a supporting line (or remove it).');
+        if (it.title.length > 40 || it.text.length > 120) errs.push('Highlight ' + (i + 1) + ': keep the title under 40 and the line under 120 characters.');
+      });
+      if (errs.length) { c.markError(form, 'form', errs[0]); toast(errs[0], { error: true }); return; }
+      const btn = host.querySelector('#trustSave'); c.setBusy(btn, true, 'SAVING…');
+      try { await saveSetting('home.trust', out, { is_public: true }); items = out.map((x) => ({ ...x })); paint(); toast('Trust strip saved.'); }
+      catch (err) { c.markError(form, 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
+      finally { c.setBusy(btn, false); }
+    });
+  }
+  paint();
+}
+
+/* -------------------------------- newsletter ------------------------------- */
+function newsletterTab(host) {
+  const n = getSetting('home.newsletter', {}) || {};
+  host.innerHTML = '<form id="nlForm" class="adm-card" novalidate autocomplete="off">' +
+    '<div class="adm-card__head"><div><h2>Newsletter section</h2><p>The email signup block reads its copy from here. Subscribers are stored in the backend when they submit the form; sending campaigns needs an email provider configured separately.</p></div></div>' +
+    '<div class="adm-form-grid">' +
+      '<div class="adm-field"><label for="nlEyebrow">Eyebrow</label><input class="adm-input" id="nlEyebrow" name="eyebrow" maxlength="60" value="' + attr(n.eyebrow || '') + '" placeholder="Ashcollection insider"><p class="adm-field__error" data-err="eyebrow" hidden></p></div>' +
+      '<div class="adm-field"><label for="nlTitle">Title</label><input class="adm-input" id="nlTitle" name="title" maxlength="50" value="' + attr(n.title || '') + '" placeholder="STAY IN STYLE"><p class="adm-field__hint">Shown in capitals with an accent full stop.</p><p class="adm-field__error" data-err="title" hidden></p></div>' +
+      '<div class="adm-field adm-field--full"><label for="nlCopy">Supporting copy</label><textarea class="adm-textarea" id="nlCopy" name="copy" maxlength="300" rows="2">' + esc(n.copy || '') + '</textarea><p class="adm-field__hint">Only promise what you will actually send (e.g. new drops). Never promise discounts unless confirmed.</p><p class="adm-field__error" data-err="copy" hidden></p></div>' +
+      '<div class="adm-field"><label for="nlButton">Button label</label><input class="adm-input" id="nlButton" name="button" maxlength="24" value="' + attr(n.button || '') + '" placeholder="JOIN THE LIST"><p class="adm-field__error" data-err="button" hidden></p></div>' +
+    '</div>' +
+    '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
+    '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="nlSave">SAVE NEWSLETTER</button></div></form>';
+  const form = host.querySelector('#nlForm');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    ['eyebrow', 'title', 'copy', 'button', 'form'].forEach((f) => c.markError(form, f, ''));
+    const eyebrow = form.elements.eyebrow.value.trim(), title = form.elements.title.value.trim(), copy = form.elements.copy.value.trim(), button = form.elements.button.value.trim();
+    const errs = {};
+    if (!maxLen(eyebrow, 60)) errs.eyebrow = 'Keep the eyebrow to 60 characters or fewer.';
+    if (title.length < 1 || title.length > 50) errs.title = 'Newsletter title is required (1–50 characters).';
+    if (!maxLen(copy, 300)) errs.copy = 'Keep the supporting copy to 300 characters or fewer.';
+    if (button.length < 1 || button.length > 24) errs.button = 'Button label is required (1–24 characters).';
+    Object.entries(errs).forEach(([f, m]) => c.markError(form, f, m));
+    if (Object.keys(errs).length) { c.markError(form, 'form', 'Fix the highlighted fields before saving.'); return; }
+    const btn = host.querySelector('#nlSave'); c.setBusy(btn, true, 'SAVING…');
+    try { await saveSetting('home.newsletter', { eyebrow, title, copy, button }, { is_public: true }); toast('Newsletter section saved.'); }
+    catch (err) { c.markError(form, 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
+    finally { c.setBusy(btn, false); }
+  });
+}

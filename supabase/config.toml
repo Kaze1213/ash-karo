@@ -1,0 +1,29 @@
+# Supabase CLI / Edge Function configuration for ASH Collection.
+# project_id is intentionally left unset here — link with `supabase link --project-ref <ref>`.
+
+[functions.razorpay-create]
+verify_jwt = false
+
+[functions.razorpay-verify]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.notify-order]
+verify_jwt = false
+
+[functions.cleanup-reservations]
+verify_jwt = false
+
+[storage]
+enabled = true
+
+[auth]
+enabled = true
+site_url = "http://localhost:8788"
+additional_redirect_urls = ["http://localhost:8788/**", "https://**"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
