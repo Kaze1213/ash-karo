@@ -1,0 +1,36 @@
+{
+  "bodyFont": "Manrope, \"Segoe UI\", Helvetica, Arial, sans-serif",
+  "bodyColor": "rgb(12, 12, 13)",
+  "bodyBg": "rgb(255, 255, 255)",
+  "headingFont": "Archivo, \"Arial Black\", \"Helvetica Neue\", Arial, sans-serif",
+  "vars": [
+    [
+      "--ink",
+      "#0c0c0d"
+    ],
+    [
+      "--muted",
+      "#6a6b70"
+    ],
+    [
+      "--accent",
+      "#1457ff"
+    ],
+    [
+      "--paper",
+      "#ffffff"
+    ],
+    [
+      "--line",
+      "#e8e7e3"
+    ],
+    [
+      "--sans",
+      ""
+    ],
+    [
+      "--display",
+      ""
+    ]
+  ]
+}

@@ -1,0 +1,125 @@
+/* Payment-flow verification tests.
+
+   The Supabase Edge Functions (Deno) cannot be executed in this environment, so
+   these tests (a) assert the security-critical properties of the function
+   source and SQL migrations, and (b) exercise the exact HMAC/signature
+   algorithm in Node's crypto as an independent reference for the documented
+   checkout + webhook verification math.
+
+   Live Razorpay test-mode execution is NOT TESTED here — see docs/DEPLOYMENT.md.
+*/
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const fn = (name) => read(`supabase/functions/${name}/index.ts`);
+const util = read('supabase/functions/_shared/util.ts');
+const schema = read('supabase/migrations/0001_schema.sql');
+const functions = read('supabase/migrations/0002_functions.sql');
+
+test('razorpay-create never trusts a client amount and guards live keys', () => {
+  const src = fn('razorpay-create');
+  assert.match(src, /RAZORPAY_KEY_SECRET/);
+  assert.match(src, /RAZORPAY_LIVE_APPROVED/);
+  assert.match(src, /keyId\.startsWith\("rzp_live_"\)/);
+  assert.match(src, /order\.total_paise/);
+  assert.ok(!/body\??\.amount|body\.amount/.test(src), 'amount must come from the stored order, not the request body');
+  assert.match(src, /order\.payment_status !== "pending"/);
+  assert.match(src, /RESERVATION_EXPIRED/);
+  assert.match(src, /authorised/);
+  assert.match(src, /admin\.auth\.getUser\(jwt\)/);
+  assert.ok(!/keySecret\s*[,}]/.test(src.replace(/btoa\(`\$\{keyId\}:\$\{keySecret\}`\)/g, '')), 'key secret must never be returned to the browser');
+  const returned = src.slice(src.indexOf('return json({', src.indexOf('// Reuse an existing pending')));
+  assert.ok(!returned.includes('keySecret'), 'response payload must not include the key secret');
+});
+
+test('razorpay-verify checks the HMAC over order_id|payment_id and re-checks payment with Razorpay', () => {
+  const src = fn('razorpay-verify');
+  assert.match(src, /await hmacHex\(keySecret, `\$\{rzpOrderId\}\|\$\{rzpPaymentId\}`\)/);
+  assert.match(src, /safeEqual\(expected, signature\)/);
+  assert.match(src, /RAZORPAY_API\}\/payments\//);
+  assert.match(src, /payment\.amount !== order\.total_paise/);
+  assert.match(src, /payment\.currency !== "INR"/);
+  assert.match(src, /payment\.order_id !== rzpOrderId/);
+  assert.match(src, /provider_order_id", rzpOrderId/);
+  assert.match(src, /confirm_payment/);
+  assert.match(src, /p_signature_verified:\s*true/);
+  assert.match(src, /if \(order\.payment_status === "paid"\) return json\(\{ ok: true, already_processed: true/);
+  assert.match(src, /payment\.status === "authorized"/);
+  assert.ok(!/process\.env\.RAZORPAY_KEY_SECRET/.test(src));
+});
+
+test('razorpay-webhook verifies HMAC against the RAW body before parsing and de-duplicates events', () => {
+  const src = fn('razorpay-webhook');
+  const rawIdx = src.indexOf('await req.text()');
+  const verifyIdx = src.indexOf('hmacHex(webhookSecret, rawBody)');
+  const parseIdx = src.indexOf('JSON.parse(rawBody)');
+  assert.ok(rawIdx > 0 && verifyIdx > rawIdx && parseIdx > verifyIdx, 'order must be: read raw text -> verify HMAC -> parse JSON');
+  assert.match(src, /x-razorpay-signature/);
+  assert.match(src, /safeEqual\(expected, signature\)/);
+  assert.match(src, /x-razorpay-event-id/);
+  assert.match(src, /from\("webhook_events"\)\.select\("event_id"\)\.eq\("event_id", eventId\)/);
+  assert.match(src, /duplicate: true/);
+  assert.match(src, /confirm_payment/);
+  assert.match(src, /fail_payment/);
+  assert.match(src, /p_source:\s*"webhook"/);
+  assert.ok(!/req\.json\(\)/.test(src), 'webhook must not parse JSON via req.json() before signature verification');
+});
+
+test('SQL: webhook_events PK and confirm_payment are idempotent and server-authoritative', () => {
+  assert.match(schema, /create table if not exists public\.webhook_events \(\s*event_id text primary key/);
+  const start = functions.indexOf('create or replace function public.confirm_payment(');
+  const end = functions.indexOf('create or replace function public.fail_payment(', start);
+  const body = functions.slice(start, end);
+  assert.ok(start > 0 && end > start);
+  assert.match(body, /if exists \(select 1 from public\.payments where provider_payment_id = p_payment_id and status = 'paid'\)/);
+  assert.match(body, /p_amount_paise <> v_order\.total_paise/);
+  assert.match(body, /for update/);
+  assert.match(body, /if v_order\.status = 'cancelled' then/);
+  assert.match(body, /late_capture/);
+  const grantMatches = [...functions.matchAll(/grant execute on function public\.confirm_payment\([^;]+;/g)].map((m) => m[0]);
+  assert.equal(grantMatches.length, 1);
+  assert.match(grantMatches[0], /to service_role;/);
+  assert.ok(!/grant execute on function public\.confirm_payment[^;]*to (anon|authenticated|public)/.test(functions), 'confirm_payment must never be callable by browser roles');
+  assert.match(util, /crypto\.subtle\.sign\("HMAC"/);
+  assert.match(util, /diff \|= \(a\.charCodeAt\(i\) \|\| 0\) \^ \(b\.charCodeAt\(i\) \|\| 0\)/);
+  assert.match(util, /const key = Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+});
+
+test('reference HMAC math: checkout signature = HMAC_SHA256(order_id + "|" + payment_id, key_secret)', () => {
+  const hmacHex = (secret, message) => crypto.createHmac('sha256', secret).update(message).digest('hex');
+  const secret = 'test_key_secret_not_real';
+  const expected = hmacHex(secret, 'order_TESTORDER123|pay_TESTPAY456');
+  const computed = crypto.createHmac('sha256', Buffer.from(secret, 'utf8')).update(Buffer.from('order_TESTORDER123|pay_TESTPAY456', 'utf8')).digest('hex');
+  assert.equal(computed, expected);
+  // different secret / payment id / tampered signature must not match
+  assert.notEqual(expected, hmacHex(secret, 'order_TESTORDER123|pay_OTHER'));
+  assert.notEqual(expected, hmacHex('wrong_secret', 'order_TESTORDER123|pay_TESTPAY456'));
+  // constant-time compare equivalent (same logic as safeEqual in _shared/util.ts)
+  const safeEqual = (a, b) => {
+    const len = Math.max(a.length, b.length);
+    let diff = a.length ^ b.length;
+    for (let i = 0; i < len; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+    return diff === 0;
+  };
+  assert.equal(safeEqual(expected, computed), true);
+  assert.equal(safeEqual(expected, computed.slice(0, -1) + (computed.endsWith('a') ? 'b' : 'a')), false);
+  assert.equal(safeEqual(expected, computed + '0'), false);
+});
+
+test('reference HMAC math: webhook signature covers the raw request body, not re-serialised JSON', () => {
+  const hmacHex = (secret, message) => crypto.createHmac('sha256', secret).update(message).digest('hex');
+  const raw = '{\n  "entity": "event",\n  "event": "payment.captured",\n  "payload": { "payment": { "entity": { "id": "pay_1", "order_id": "order_1", "amount": 99900 } } }\n}';
+  const pretty = JSON.parse(raw);
+  const reserialised = JSON.stringify(pretty);
+  const secret = 'whsec_test_not_real';
+  const headerSig = hmacHex(secret, raw);
+  assert.equal(headerSig, crypto.createHmac('sha256', secret).update(Buffer.from(raw, 'utf8')).digest('hex'));
+  assert.notEqual(headerSig, hmacHex(secret, reserialised), 'verifying a re-serialised body would break real webhooks');
+  // A signature produced for a different event body must fail
+  assert.notEqual(headerSig, hmacHex(secret, raw.replace('99900', '1')));
+});
