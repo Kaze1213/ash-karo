@@ -277,8 +277,53 @@ are reservations, not orders to fulfil.
    `x-content-type-options: nosniff`; `/admin/` includes `noindex`; `/js/config.js`
    contains only URL + anon key; `/js/prod/backend-mock.js` returns 404.
 8. **Sitemap note:** product URLs are fetched from Supabase at build time. After
-   publishing/unpublishing products, trigger a rebuild — add a Cloudflare Pages
+   publishing/unpublishing products, trigger a rebuild - add a Cloudflare Pages
    **Deploy Hook** or rely on the next git build. Static pages are always included.
+
+### Vercel alternative
+
+The same static build also runs on Vercel. `vercel.json` (repo root) supplies the
+build command, output directory, security headers and pretty-path rewrites that
+Vercel needs; Cloudflare's `_headers`/`_redirects` files are ignored there.
+
+1. Vercel -> **Add New -> Project** -> import `Kaze1213/ash-karo`.
+2. **Production Branch:** set to `ash-production-build` (Vercel -> Settings -> Git).
+   Do not use `main` until it contains this branch - the old `main` is the previous
+   preview site.
+3. Framework Preset: **Other**. Leave Build Command and Output Directory at the
+   values from `vercel.json` (`node scripts/build.mjs`, `dist`). There are no npm
+   dependencies to install.
+4. **Settings -> Environment Variables** - add for Production (and Preview if you
+   want previews to work):
+   * `SUPABASE_URL` = `https://<project-ref>.supabase.co`
+   * `SUPABASE_ANON_KEY` = Supabase anon/publishable key
+   * `SITE_URL` = `https://<project>.vercel.app` or your custom domain (no trailing slash)
+
+   Until all three exist for the target environment, `npm run build` intentionally
+   exits 1 with `BUILD FAILED: Missing required environment variable(s): ...`.
+   After adding them, trigger a **Redeploy**. Never put service-role, Razorpay or
+   other secrets in Vercel env vars.
+5. Deploy. `vercel.json` sets `Content-Security-Policy`, HSTS, `X-Frame-Options`,
+   `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`,
+   `Cross-Origin-Opener-Policy`, `/admin` + `/admin/*` `noindex`/`no-store`, and
+   rewrites `/admin`, `/home`, `/shop`, `/cart`, `/checkout`, `/account`, `/track`.
+   (The Vercel CSP is static and omits the per-build JSON-LD hash used in the
+   Cloudflare `_headers`; in Chromium, `<script type="application/ld+json">` data
+   blocks are not blocked by `script-src`, verified locally.)
+6. **Keyless look only:** if Supabase is not ready yet, override the Build Command
+   in Vercel to `node scripts/build.mjs --allow-unconfigured`. The storefront will
+   show honest "not connected"/empty states - not a working shop.
+7. **Custom domain:** Vercel -> Settings -> Domains, then set `SITE_URL` to the final
+   HTTPS domain, update Supabase Auth Site URL/redirect URLs to it, and Redeploy.
+8. **Post-deploy check:** `curl -I https://<domain>/` shows the CSP/HSTS/XFO headers;
+   `/admin` loads the admin sign-in (rewrite) with `noindex`; `/shop` serves the
+   shop page; `/js/prod/backend-mock.js` returns 404; `/js/config.js` contains only
+   the Supabase URL + anon key.
+
+> Vercel has not been deployed/tested from this build environment (no Vercel
+> account). Locally, the mock build was served with the exact `vercel.json`
+> headers and rewrites and loaded in Chrome: no CSP violations, pages and admin
+> loaded. See `docs/TEST_REPORT.md`.
 
 ---
 

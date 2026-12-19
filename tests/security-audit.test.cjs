@@ -117,7 +117,7 @@ test('legacy demo files and unlicensed/AI imagery are gone; docs are the only no
     'js/app.js', 'js/boot.js', 'js/cart.js', 'js/store.js', 'js/storefront-shell.js', 'js/ui.js',
     'og-ashcollection.png', 'hero-editorial.jpg', 'promo-editorial.jpg', 'tests/catalogue.test.cjs'
   ]) assert.ok(!exists(legacy), 'legacy file still present: ' + legacy);
-  const images = walk(ROOT, (f) => /\.(jpe?g|png|webp|gif|avif)$/i.test(f) && !f.includes(path.sep + '.git' + path.sep) && !f.includes(path.sep + 'dist' + path.sep) && !f.includes(path.sep + 'node_modules' + path.sep));
+  const images = walk(ROOT, (f) => /\.(jpe?g|png|webp|gif|avif)$/i.test(f) && !f.includes(path.sep + '.git' + path.sep) && !/^dist[^\\/]*[\\/]/.test(path.relative(ROOT, f)) && !f.includes(path.sep + 'node_modules' + path.sep));
   const nonDoc = images.filter((f) => !rel(f).startsWith('docs/design/baseline/')).map(rel);
   assert.deepEqual(nonDoc.sort(), ['og-image.png'], 'only the generated brand OG card should be committed outside design baselines, found: ' + nonDoc.join(', '));
   // No stock-photo URLs or third-party image hotlinks in shipped source

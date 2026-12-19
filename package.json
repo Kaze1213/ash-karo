@@ -1,7 +1,7 @@
 {
   "name": "ash-storefront",
   "private": true,
-  "description": "Ashcollection storefront + admin dashboard (static frontend on Cloudflare Pages, Supabase backend).",
+  "description": "Ashcollection storefront + admin dashboard (static frontend on Cloudflare Pages or Vercel, Supabase backend).",
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:preview": "node scripts/build.mjs --allow-unconfigured",

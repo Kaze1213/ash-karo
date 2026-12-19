@@ -10,7 +10,7 @@ Last run: 2026-12-19, branch `ash-production-build`.
 | Node.js | v24.22.3 (no project `node_modules`; app has zero runtime deps) |
 | Browser | Google Chrome (headless, via Playwright on the test machine — not a repo dependency) |
 | Backend under test | **Mock backend only** (`js/prod/backend-mock.js`, `--mock` test build). It mirrors the SQL RPC semantics in `localStorage` and is excluded from production builds |
-| Not available | Supabase project/CLI, Postgres, Deno, Docker, Razorpay account/keys, Cloudflare account, real product photos, business details |
+| Not available | Supabase project/CLI, Postgres, Deno, Docker, Razorpay account/keys, Cloudflare account, Vercel account, real product photos, business details |
 
 Consequences: everything that requires real infrastructure is **BLOCKED / NOT
 TESTED** (§5). SQL migrations, RLS policies and Edge Functions were reviewed
@@ -184,6 +184,7 @@ payment-panel is labelled test-only, and removes the temporary output directory.
 | Notifications via Resend / WhatsApp | **BLOCKED / NOT TESTED** (unconfigured honest state verified in admin flow) | no provider credentials/verified sender/template |
 | `cleanup-reservations` schedule | **BLOCKED / NOT TESTED** | function + endpoint auth implemented; no scheduler configured |
 | Cloudflare Pages deploy, `_headers`/`_redirects` live, HTTPS custom domain | **BLOCKED / NOT TESTED** | no Cloudflare access; headers generated and asserted by build test |
+| Vercel deploy, live `vercel.json` headers/rewrites, HTTPS domain | **BLOCKED / NOT TESTED** | no Vercel account; `vercel.json` JSON/header semantics simulated locally over a mock build served with the exact same headers and rewrites: home/shop/product/cart/login/policy/track/404/`/admin` + admin sign-in & overview loaded with 0 CSP violations, 0 console errors; env-var build failure reproduced locally (`exit 1`, missing `SUPABASE_URL`/`SUPABASE_ANON_KEY`/`SITE_URL`) |
 | Google Search Console / OG preview on live domain | **BLOCKED / NOT TESTED** | needs deployed domain |
 | Business info, support contacts, legal policies, shipping/returns/cancellation text, size charts | **BLOCKED — content from owner required** | left null/unpublished honestly; listed as launch blockers |
 | Real product photographs and catalogue | **BLOCKED — assets from owner required** | catalogue seeds empty; publishing is blocked without uploaded images + in-stock variants |

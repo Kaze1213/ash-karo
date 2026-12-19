@@ -3,7 +3,7 @@
 A complete e-commerce build for the ASH menswear brand: a static, dependency-free
 storefront and admin dashboard in vanilla HTML/CSS/ES modules, backed by Supabase
 (Postgres + Row Level Security + Auth + Storage + Edge Functions) and Razorpay
-hosted checkout, ready to deploy on Cloudflare Pages.
+hosted checkout, ready to deploy on Cloudflare Pages or Vercel (`vercel.json`).
 
 > **Current status:** all code, migrations, policies and tests are complete in this
 > repository, but **nothing is live yet**. No Supabase project, Razorpay account,
@@ -23,6 +23,7 @@ hosted checkout, ready to deploy on Cloudflare Pages.
 | Edge Functions (Deno) | `supabase/functions/` | `razorpay-create`, `razorpay-verify`, `razorpay-webhook`, `notify-order`, `cleanup-reservations`, `_shared/util.ts` |
 | Build & local tooling | `scripts/` | `build.mjs`, `serve.mjs`, `e2e.mjs`, `pages.mjs` |
 | Tests | `tests/` | `tests/*.test.cjs` (Node test runner) + `tests/e2e/*.cjs` (Playwright, mock build only) |
+| `vercel.json` (repo root) | Vercel build/output, security headers, admin noindex cache headers, pretty-path rewrites |
 | Design baseline | `docs/design/baseline/` | Screenshots + tokens captured from the original site before the rewrite |
 | Documentation | `docs/` | `RESEARCH.md`, `ARCHITECTURE.md`, `SECURITY_REVIEW.md`, `DEPLOYMENT.md`, `TEST_REPORT.md` |
 
@@ -97,8 +98,11 @@ verification and event de-duplication. Full details: `docs/ARCHITECTURE.md`.
    `https://<project-ref>.supabase.co/functions/v1/razorpay-webhook` for
    `payment.captured`, `payment.failed`, `order.paid`; test with test cards; keep
    `checkout.online_payments_enabled = false` until the owner approves going live.
-7. Cloudflare Pages: build command `node scripts/build.mjs`, output directory `dist`,
-   env vars `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SITE_URL`; add the custom domain.
+7. Host it on Cloudflare Pages (build command `node scripts/build.mjs`, output
+   directory `dist`, env vars `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SITE_URL`) or on
+   Vercel (`vercel.json` supplies build command, output directory, headers and
+   rewrites; set the same three env vars and deploy branch `ash-production-build` —
+   see `docs/DEPLOYMENT.md` §8 "Vercel alternative"). Add the custom domain.
 8. Run `docs/DEPLOYMENT.md` §Post-launch (Supabase Security Advisor, Search Console,
    notification provider credentials, cron for `cleanup-reservations`).
 
