@@ -68,7 +68,7 @@ export async function loadCatalogue(config = catalogueConfig, fetcher = fetch) {
     throw new Error('Supabase catalogue connection is not configured.');
   }
 
-  const base = config.url.replace(/\\/+$/, '') + '/rest/v1/';
+  const base = config.url.replace(/\/+$/, '') + '/rest/v1/';
   async function readPages(table, query) {
     const rows = [];
     for (let offset = 0; ; offset += 500) {
