@@ -158,9 +158,9 @@ begin
   v_mrp := coalesce((p_product->>'mrp_paise')::integer, v_price);
   v_tags := array(select jsonb_array_elements_text(coalesce(p_product->'tags', '[]'::jsonb)));
   v_skus := array(
-    select value->>'sku'
-    from jsonb_array_elements(coalesce(p_variants, '[]'::jsonb)) as value
-    where coalesce(value->>'sku', '') <> ''
+    select item->>'sku'
+    from jsonb_array_elements(coalesce(p_variants, '[]'::jsonb)) as entries(item)
+    where coalesce(item->>'sku', '') <> ''
   );
 
   if v_status not in ('draft', 'published', 'archived') then
@@ -237,7 +237,7 @@ begin
     greatest(coalesce((item->>'stock')::integer, 0), 0),
     coalesce((item->>'is_active')::boolean, true),
     coalesce((item->>'sort_order')::integer, 0)
-  from jsonb_array_elements(coalesce(p_variants, '[]'::jsonb)) as item
+  from jsonb_array_elements(coalesce(p_variants, '[]'::jsonb)) as entries(item)
   where coalesce(item->>'sku', '') <> ''
   on conflict (product_id, sku) do update set
     size = excluded.size,
@@ -260,7 +260,7 @@ begin
     nullif(item->>'color', ''),
     coalesce((item->>'sort_order')::integer, 0),
     coalesce((item->>'is_primary')::boolean, false)
-  from jsonb_array_elements(coalesce(p_images, '[]'::jsonb)) as item
+  from jsonb_array_elements(coalesce(p_images, '[]'::jsonb)) as entries(item)
   where coalesce(item->>'url', '') <> '';
 
   return v_id;
