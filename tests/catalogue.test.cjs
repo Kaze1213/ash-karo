@@ -105,3 +105,17 @@ test('loads category and product rows with the public key and reports HTTP error
     /401/
   );
 });
+
+
+test('hosted admin uses the existing role system and removes duplicate storage policies', () => {
+  const adminSource = fs.readFileSync(path.join(__dirname, '..', 'js/supabase-admin.mjs'), 'utf8');
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/202612190001_hosted_admin_catalogue.sql'), 'utf8');
+  assert.match(adminSource, /\/rest\/v1\/rpc\/is_store_admin/);
+  assert.doesNotMatch(adminSource, /store_admins/);
+  assert.match(migration, /select coalesce\(private\.is_admin\(\), false\)/);
+  assert.doesNotMatch(migration, /create table if not exists public\.store_admins/i);
+  assert.match(migration, /drop policy if exists "product images admin insert" on storage\.objects/i);
+  assert.match(migration, /drop policy if exists "product images admin update" on storage\.objects/i);
+  assert.match(migration, /drop policy if exists "product images admin delete" on storage\.objects/i);
+  assert.match(migration, /'super_admin'::public\.app_role/);
+});
