@@ -268,7 +268,7 @@ begin
     end;
 
   insert into public.product_variants (
-    product_id, sku, size, color, color_hex, stock, is_active, sort_order
+    product_id, sku, size, color, color_hex, stock, in_stock, is_active, sort_order
   )
   select
     v_id,
@@ -277,6 +277,7 @@ begin
     item->>'color',
     coalesce(nullif(item->>'color_hex', ''), '#333333'),
     greatest(coalesce((item->>'stock')::integer, 0), 0),
+    greatest(coalesce((item->>'stock')::integer, 0), 0) > 0,
     coalesce((item->>'is_active')::boolean, true),
     coalesce((item->>'sort_order')::integer, 0)
   from jsonb_array_elements(coalesce(p_variants, '[]'::jsonb)) as entries(item)
