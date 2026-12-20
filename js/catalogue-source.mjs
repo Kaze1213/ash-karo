@@ -3,9 +3,9 @@ import { catalogueConfig } from './catalogue-config.mjs';
 function publicImageUrl(value, config = catalogueConfig) {
   if (!value) return '';
   const raw = String(value).trim();
-  if (/^https?:\\/\\//i.test(raw)) return raw;
+  if (/^https?:\/\//i.test(raw)) return raw;
   const bucket = 'product-images';
-  const path = raw.replace(/^\\/+/, '').replace(/^product-images\\//, '');
+  const path = raw.replace(/^\/+/, '').replace(/^product-images\//, '');
   return config.url.replace(/\\/+$/, '') + '/storage/v1/object/public/' + bucket + '/' +
     path.split('/').map(encodeURIComponent).join('/');
 }
