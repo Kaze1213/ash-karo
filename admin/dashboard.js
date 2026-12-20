@@ -13,6 +13,7 @@ let products = [];
 let colorDrafts = [];
 let variantDrafts = [];
 let isNewProduct = false;
+let storeSettings = {};
 
 function message(node, text, kind) {
   node.textContent = text || '';
@@ -116,6 +117,34 @@ function renderCategories() {
   categories.forEach(category => {
     const row = el('tr');
     row.append(el('td', '', category.name), el('td', '', category.slug));
+    const imageCell = el('td');
+    if (category.image_url) {
+      const thumb = el('img', 'category-admin-thumb');
+      thumb.src = category.image_url;
+      thumb.alt = category.name + ' category';
+      imageCell.append(thumb);
+    } else {
+      imageCell.append(el('span', 'muted', 'No image'));
+    }
+    const imageInput = document.createElement('input');
+    imageInput.type = 'file';
+    imageInput.accept = 'image/jpeg,image/png,image/webp';
+    imageInput.className = 'category-image-input';
+    imageInput.setAttribute('aria-label', 'Upload image for ' + category.name);
+    imageInput.addEventListener('change', async () => {
+      const file = imageInput.files?.[0];
+      if (!file) return;
+      try {
+        message($('categoryStatus'), 'Uploading ' + category.name + ' image…');
+        const url = await api.uploadAsset('categories', category.slug, file);
+        await api.saveCategory({ ...category, image_url: url });
+        await loadDashboard();
+        message($('categoryStatus'), category.name + ' image saved.', 'success');
+      } catch (error) {
+        message($('categoryStatus'), error.message, 'error');
+      }
+    });
+    imageCell.append(imageInput);
     const status = el('td');
     status.append(el('span', 'pill ' + (category.is_active ? 'published' : 'archived'), category.is_active ? 'active' : 'inactive'));
     const actions = el('td');
@@ -131,17 +160,28 @@ function renderCategories() {
       }
     }));
     actions.append(wrap);
-    row.append(status, actions);
+    row.append(imageCell, status, actions);
     body.append(row);
   });
 }
+function renderHeroImage() {
+  const url = storeSettings.homepage?.image_url || '';
+  const preview = $('heroImagePreview');
+  const empty = $('heroImageEmpty');
+  if (!preview || !empty) return;
+  preview.hidden = !url;
+  empty.hidden = Boolean(url);
+  preview.src = url;
+}
 async function loadDashboard() {
   message($('catalogueStatus'), 'Loading catalogue…');
-  const [nextCategories, nextProducts] = await Promise.all([
-    api.listCategories(), api.listProducts()
+  const [nextCategories, nextProducts, nextSettings] = await Promise.all([
+    api.listCategories(), api.listProducts(), api.listStoreSettings()
   ]);
   categories = Array.isArray(nextCategories) ? nextCategories : [];
   products = Array.isArray(nextProducts) ? nextProducts : [];
+  storeSettings = nextSettings || {};
+  renderHeroImage();
   renderMetrics();
   renderProducts();
   renderCategories();
@@ -490,6 +530,37 @@ $('addVariant').addEventListener('click', () => {
   renderVariants();
 });
 $('productForm').addEventListener('submit', saveProduct);
+
+$('heroImageForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const file = $('heroImageFile').files?.[0];
+  if (!file) {
+    message($('heroImageStatus'), 'Choose a hero image first.', 'error');
+    return;
+  }
+  try {
+    message($('heroImageStatus'), 'Uploading homepage image…');
+    const url = await api.uploadAsset('homepage', 'hero', file);
+    await api.saveStoreSetting('homepage', { image_url: url });
+    storeSettings.homepage = { image_url: url };
+    $('heroImageFile').value = '';
+    renderHeroImage();
+    message($('heroImageStatus'), 'Homepage hero image saved. Refresh the storefront to preview it.', 'success');
+  } catch (error) {
+    message($('heroImageStatus'), error.message, 'error');
+  }
+});
+$('removeHeroImage').addEventListener('click', async () => {
+  if (!window.confirm('Remove the homepage hero image and restore the ASH artwork?')) return;
+  try {
+    await api.saveStoreSetting('homepage', { image_url: '' });
+    storeSettings.homepage = { image_url: '' };
+    renderHeroImage();
+    message($('heroImageStatus'), 'Hero image removed. The default artwork will show again.', 'success');
+  } catch (error) {
+    message($('heroImageStatus'), error.message, 'error');
+  }
+});
 $('categoryName').addEventListener('input', () => {
   if (!$('categoryId').value || !$('categorySlug').value) $('categorySlug').value = slugify($('categoryName').value);
 });
