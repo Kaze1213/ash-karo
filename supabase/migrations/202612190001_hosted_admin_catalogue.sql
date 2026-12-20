@@ -3,6 +3,47 @@
 
 begin;
 
+-- Extend the existing ASH catalogue schema in place. Preserve legacy columns and rows.
+alter table public.categories
+  add column if not exists image_url text;
+update public.categories
+set image_url = image_path
+where image_url is null and image_path is not null;
+
+alter table public.products
+  add column if not exists sku text,
+  add column if not exists care text,
+  add column if not exists tags text[] not null default '{}',
+  add column if not exists status text not null default 'draft',
+  add column if not exists is_new boolean not null default false,
+  add column if not exists published_at timestamptz;
+
+update public.products
+set care = care_instructions
+where care is null and care_instructions is not null;
+
+update public.products
+set sku = 'ASH-' || upper(left(regexp_replace(slug, '[^a-zA-Z0-9]', '', 'g'), 12)) || '-' || upper(left(id::text, 4))
+where sku is null or btrim(sku) = '';
+
+update public.products
+set status = case when is_active then 'published' else 'archived' end,
+    published_at = case when is_active then coalesce(published_at, created_at, now()) else published_at end
+where status = 'draft';
+
+alter table public.products alter column sku set not null;
+
+alter table public.product_images
+  add column if not exists url text;
+alter table public.product_images alter column storage_path drop not null;
+update public.product_images
+set url = storage_path
+where url is null and storage_path is not null;
+
+alter table public.product_variants
+  add column if not exists stock integer not null default 0;
+-- The legacy in_stock flag is not a quantity. Existing quantities must be physically verified.
+
 create table if not exists public.store_admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
@@ -220,6 +261,7 @@ begin
     status = excluded.status,
     is_featured = excluded.is_featured,
     is_new = excluded.is_new,
+    is_active = (excluded.status = 'published'),
     published_at = case
       when excluded.status = 'published' then coalesce(public.products.published_at, now())
       else null
@@ -244,6 +286,7 @@ begin
     color = excluded.color,
     color_hex = excluded.color_hex,
     stock = excluded.stock,
+    in_stock = (excluded.stock > 0),
     is_active = excluded.is_active,
     sort_order = excluded.sort_order;
 
@@ -253,9 +296,10 @@ begin
     and not (sku = any(v_skus));
 
   delete from public.product_images where product_id = v_id;
-  insert into public.product_images (product_id, url, color, sort_order, is_primary)
+  insert into public.product_images (product_id, url, storage_path, color, sort_order, is_primary)
   select
     v_id,
+    item->>'url',
     item->>'url',
     nullif(item->>'color', ''),
     coalesce((item->>'sort_order')::integer, 0),
@@ -272,7 +316,7 @@ grant execute on function public.admin_save_catalogue_product(jsonb, jsonb, json
 
 -- Dedicated public product-photo bucket. Admin-only writes are enforced by policies.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('ash-products', 'ash-products', true, 5242880, array['image/jpeg','image/png','image/webp'])
+values ('product-images', 'product-images', true, 5242880, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
@@ -285,17 +329,17 @@ drop policy if exists ash_products_admin_delete on storage.objects;
 
 create policy ash_products_public_read
   on storage.objects for select to anon, authenticated
-  using (bucket_id = 'ash-products');
+  using (bucket_id = 'product-images');
 create policy ash_products_admin_insert
   on storage.objects for insert to authenticated
-  with check (bucket_id = 'ash-products' and public.is_store_admin());
+  with check (bucket_id = 'product-images' and public.is_store_admin());
 create policy ash_products_admin_update
   on storage.objects for update to authenticated
-  using (bucket_id = 'ash-products' and public.is_store_admin())
-  with check (bucket_id = 'ash-products' and public.is_store_admin());
+  using (bucket_id = 'product-images' and public.is_store_admin())
+  with check (bucket_id = 'product-images' and public.is_store_admin());
 create policy ash_products_admin_delete
   on storage.objects for delete to authenticated
-  using (bucket_id = 'ash-products' and public.is_store_admin());
+  using (bucket_id = 'product-images' and public.is_store_admin());
 
 commit;
 
