@@ -57,14 +57,9 @@
 
   if (page === 'home') {
     const heroUrl = window.ASH_SETTINGS?.homepage?.image_url;
-    const heroArt = document.querySelector('.hero__art .editorial-art');
-    if (heroUrl && heroArt) {
-      const heroImage = document.createElement('img');
+    const heroImage = document.querySelector('.hero__art img');
+    if (heroUrl && heroImage) {
       heroImage.src = heroUrl;
-      heroImage.alt = 'ASH Collection campaign';
-      heroImage.loading = 'eager';
-      heroImage.decoding = 'async';
-      heroArt.replaceWith(heroImage);
     }
     const categoryLinks = {
       tshirts: 'tshirts',
