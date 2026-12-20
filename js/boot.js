@@ -72,7 +72,9 @@
       bottomwear: 'bottomwear'
     };
     Object.entries(categoryLinks).forEach(function ([slug, categoryId]) {
-      const category = categories[categoryId];
+      const category = categories[categoryId] || Object.values(categories).find(function (item) {
+        return String(item.label || '').toLowerCase().replace(/[^a-z0-9]/g, '') === categoryId;
+      });
       const card = document.querySelector('.category-card[href*="category=' + slug + '"]');
       const placeholder = card?.querySelector('.category-art');
       if (category?.image && placeholder) {
