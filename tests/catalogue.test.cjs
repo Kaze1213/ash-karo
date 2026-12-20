@@ -80,13 +80,16 @@ test('loads category and product rows with the public key and reports HTTP error
       calls.push({ url, options });
       return {
         ok: true,
-        json: async () => url.includes('/categories?') ? [category] : [publishedProduct]
+        json: async () => url.includes('/categories?') ? [category] :
+          url.includes('/products?') ? [publishedProduct] : [{ key: 'homepage', value: { image_url: 'https://images.example/hero.webp' } }]
       };
     }
   );
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.ok(calls.some(call => call.url.includes('/categories?')));
   assert.ok(calls.some(call => call.url.includes('/products?')));
+  assert.ok(calls.some(call => call.url.includes('/store_settings?')));
+  assert.equal(data.settings.homepage.image_url, 'https://images.example/hero.webp');
   for (const call of calls) {
     assert.equal(call.options.headers.apikey, 'sb_publishable_test');
     assert.equal(call.options.headers.Authorization, 'Bearer sb_publishable_test');
