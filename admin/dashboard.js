@@ -379,7 +379,7 @@ async function saveProduct(event) {
         }
         if (url) {
           const position = imageRows.filter(row => row.color === color.name).length;
-          imageRows.push({ url, color: color.name, sort_order: position, is_primary: position === 0 });
+          imageRows.push({ url, color: color.name, sort_order: position, is_primary: imageRows.length === 0 });
         }
       }
     }
