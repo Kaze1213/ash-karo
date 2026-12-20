@@ -1,13 +1,23 @@
 import { catalogueConfig } from './catalogue-config.mjs';
 
-export function normalizeCatalogue(categoryRows, productRows) {
+function publicImageUrl(value, config = catalogueConfig) {
+  if (!value) return '';
+  const raw = String(value).trim();
+  if (/^https?:\\/\\//i.test(raw)) return raw;
+  const bucket = 'product-images';
+  const path = raw.replace(/^\\/+/, '').replace(/^product-images\\//, '');
+  return config.url.replace(/\\/+$/, '') + '/storage/v1/object/public/' + bucket + '/' +
+    path.split('/').map(encodeURIComponent).join('/');
+}
+
+export function normalizeCatalogue(categoryRows, productRows, config = catalogueConfig) {
   const activeCategories = (categoryRows || []).filter(c => c.is_active !== false)
     .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
   const categories = activeCategories.map(c => ({
     id: c.slug,
     label: c.name,
     description: c.description || '',
-    image: c.image_url || ''
+    image: publicImageUrl(c.image_url, config)
   }));
   const categoryIds = new Map(activeCategories.map(c => [c.id, c.slug]));
 
@@ -32,7 +42,7 @@ export function normalizeCatalogue(categoryRows, productRows) {
     const colors = colorNames.map(name => ({
       name,
       hex: variants.find(v => v.color === name)?.hex || '#333333',
-      images: images.filter(i => !i.color || i.color === name).map(i => i.url)
+      images: images.filter(i => !i.color || i.color === name).map(i => publicImageUrl(i.url, config))
     }));
 
     if (!variants.length || !colors.length || colors.some(c => !c.images.length) ||
@@ -97,5 +107,5 @@ export async function loadCatalogue(config = catalogueConfig, fetcher = fetch) {
     readPages('categories', categoryQuery),
     readPages('products', productQuery)
   ]);
-  return normalizeCatalogue(categories, products);
+  return normalizeCatalogue(categories, products, config);
 }
