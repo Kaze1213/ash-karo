@@ -145,6 +145,18 @@ function renderCategories() {
       }
     });
     imageCell.append(imageInput);
+    if (category.image_url) {
+      imageCell.append(button('Remove image', async () => {
+        if (!window.confirm('Remove the image for ' + category.name + '?')) return;
+        try {
+          await api.saveCategory({ ...category, image_url: null });
+          await loadDashboard();
+          message($('categoryStatus'), category.name + ' image removed.', 'success');
+        } catch (error) {
+          message($('categoryStatus'), error.message, 'error');
+        }
+      }));
+    }
     const status = el('td');
     status.append(el('span', 'pill ' + (category.is_active ? 'published' : 'archived'), category.is_active ? 'active' : 'inactive'));
     const actions = el('td');
@@ -577,7 +589,8 @@ $('categoryForm').addEventListener('submit', async event => {
       name,
       slug,
       sort_order: Number($('categorySort').value) || 0,
-      is_active: current ? current.is_active : true
+      is_active: current ? current.is_active : true,
+      image_url: current?.image_url || null
     });
     clearCategoryForm();
     await loadDashboard();
