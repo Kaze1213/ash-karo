@@ -86,7 +86,7 @@ for (const page of PAGES) {
 await writeFile(path.join(outDir, '404.html'), notFoundPage({ siteUrl }));
 
 /* ---------- 3. static assets ---------- */
-for (const dir of ['css', 'fonts']) {
+for (const dir of ['css', 'fonts', 'assets']) {
   if (!(await copy(dir))) fail(`Missing required directory: ${dir}`);
 }
 await copy('admin');

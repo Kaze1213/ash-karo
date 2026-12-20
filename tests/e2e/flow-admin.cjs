@@ -122,9 +122,13 @@ fs.mkdirSync(DOWN, { recursive: true });
   await page.locator('#catNew').click();
   await page.waitForSelector('#catForm');
   await page.fill('#catName', 'Duplicate Slug Cat');
+  // Wait for the auto-slug handler to process the name before touching the slug field
+  // (two back-to-back fills raced: the second landed in the name field, appending "tshirts").
+  await page.waitForFunction(() => document.querySelector('#catSlug').value === 'duplicate-slug-cat');
   await page.fill('#catSlug', 'tshirts');
+  await page.waitForFunction(() => document.querySelector('#catName').value === 'Duplicate Slug Cat' && document.querySelector('#catSlug').value === 'tshirts');
   await page.locator('#catSave').click();
-  await page.waitForSelector('#catForm [data-err="slug"]:not([hidden])', { timeout: 5000 });
+  await page.waitForSelector('#catForm [data-err="slug"]:not([hidden])', { timeout: 10000 });
   const dupSlugErr = await page.locator('#catForm [data-err="slug"]').innerText();
   ok('duplicate category slug rejected inline', /already in use/i.test(dupSlugErr), dupSlugErr);
   await page.keyboard.press('Escape');

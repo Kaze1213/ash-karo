@@ -1,13 +1,14 @@
 # Test Report — what was executed, what is blocked
 
-Last run: 2026-12-19, branch `ash-production-build`.
+Last run: 2026-12-21, branch `ash-production-build` (includes the owner-requested
+storefront restyle; see §3.6).
 
 ## 1. Test environment
 
 | Item | Value |
 | --- | --- |
 | OS / shell | Windows (win32), PowerShell |
-| Node.js | v24.22.3 (no project `node_modules`; app has zero runtime deps) |
+| Node.js | v24.24.0 (no project `node_modules`; app has zero runtime deps) |
 | Browser | Google Chrome (headless, via Playwright on the test machine — not a repo dependency) |
 | Backend under test | **Mock backend only** (`js/prod/backend-mock.js`, `--mock` test build). It mirrors the SQL RPC semantics in `localStorage` and is excluded from production builds |
 | Not available | Supabase project/CLI, Postgres, Deno, Docker, Razorpay account/keys, Cloudflare account, Vercel account, real product photos, business details |
@@ -27,7 +28,7 @@ signature code was validated against independent `node:crypto` reference math,
 | --- | --- |
 | `tests/build.test.cjs` | Strict build fails without env vars; strict build rejects `service_role`/`sb_secret_`/wrong-role keys in `SUPABASE_ANON_KEY`; configured build emits unique titles/meta/canonical/OG/JSON-LD, CSP `_headers` (hashed JSON-LD only, no inline script/handlers), `robots.txt`, `sitemap.xml`, and no demo artefacts, no `aggregateRating`, admin noindex; `--allow-unconfigured` builds honestly with empty sitemap and no keys; `--mock` build includes the mock backend and is marked test-only. |
 | `tests/payments.test.cjs` | `razorpay-create` never takes an amount from the request and refuses live keys without `RAZORPAY_LIVE_APPROVED`; `razorpay-verify` recomputes `HMAC_SHA256(order_id\|payment_id, key_secret)` in constant time and re-checks order/amount/currency with Razorpay before confirming; `razorpay-webhook` verifies HMAC over the **raw** body before parsing and de-duplicates by event id; SQL `webhook_events` PK + idempotent `confirm_payment` + `service_role`-only grant; reference HMAC math for both checkout and raw-body webhook signatures computed independently with `node:crypto` in the test. |
-| `tests/security-audit.test.cjs` | RLS enabled on all 24 public tables, revoke-first grants, admin policies via `private.is_admin()`; every admin RPC calls `private.require_admin()`, no public admin signup/grant; storage buckets admin-only writes + MIME/size limits; no secrets/JWT/`rzp_` key literals in browser/server source; legacy demo files and unverified/AI imagery removed (only `og-image.png` and docs baselines remain); honest seed (4 categories only, no products/coupons/policies, null business info, neutral copy, policies unpublished); no fake ratings/reviews/claims; every shipped and server JS file passes `node --check`; migrations ordered `0001…0007`, additive, no destructive top-level statements. |
+| `tests/security-audit.test.cjs` | RLS enabled on all 24 public tables, revoke-first grants, admin policies via `private.is_admin()`; every admin RPC calls `private.require_admin()`, no public admin signup/grant; storage buckets admin-only writes + MIME/size limits; no secrets/JWT/`rzp_` key literals in browser/server source; legacy demo files and unverified/AI imagery removed (only `og-image.png`, the owner-supplied hero `assets/home-hero.jpg` whose rights confirmation is tracked in `docs/RESEARCH.md`, and docs baselines remain); honest seed (4 categories only, no products/coupons/policies, null business info, neutral copy — the only marketing line allowed is the exact owner-requested hero kicker `PREMIUM LOOK. AFFORDABLE PRICES.`, every other claim such as `Secure Payments`, `Easy Returns`, `Quality Products`, `no markups` stays blocked; policies unpublished); no fake ratings/reviews/claims; every shipped and server JS file passes `node --check`; migrations ordered `0001…0007`, additive, no destructive top-level statements. |
 
 ## 3. Browser E2E (Playwright, mock/test build only) — `node scripts/e2e.mjs`
 
@@ -115,7 +116,7 @@ $env:AXE_PATH = '<...>/axe.min.js'
 node scripts/e2e.mjs
 ```
 
-Recorded run (mock build, 2026-12-19): exit code **0**.
+Recorded run (mock build, 2026-12-21, after the restyle): exit code **0**.
 
 ```
 === E2E flow: customer (flow-customer.cjs) ===   TOTAL 26 FAILED 0   Flow customer passed.
@@ -130,10 +131,70 @@ on a single 5-second wait for the inline "duplicate coupon code" error. The same
 flow passed 204/204 in isolation immediately afterwards, and the check was shown
 to work in a focused browser debug (error rendered in ~1 s). The wait in the flow
 was raised from 5 s to 10 s; the subsequent full run above passed all flows. No
-product defect was found or left open.
+product defect was found or left open. During the post-restyle verification the
+admin flow failed twice at the inline "duplicate category slug" step; a focused
+browser debug showed the cause was the test itself: two back-to-back `fill()`
+calls on the name and slug fields occasionally landed the second value in the
+name field (making name `Duplicate Slug Cattshirts` and the auto-slug valid, so
+the category was legitimately created). The flow now waits for the auto-slug to
+appear before filling the slug field; two consecutive full runs passed 204/204.
+No product defect was found or left open.
 
 The full runner also builds a fresh `--mock` output, verifies the mocked
 payment-panel is labelled test-only, and removes the temporary output directory.
+
+### 3.6 Storefront restyle verification (2026-12-21, mock build)
+
+The owner-requested restyle (see `docs/ARCHITECTURE.md` §6.1) was rebuilt with
+`node scripts/build.mjs --mock` (23 pages, 86 files) and verified in headless Chrome
+against the local mock build; console and page errors were empty at every viewport.
+
+* **Hero at 1717×916 vs the reference screenshot** — dark-ink/white-ink bounding boxes
+  measured on canvas from the reference and from a screenshot of the built page:
+
+  | Element | Reference (x, y..x, y; w×h) | Built page |
+  | --- | --- | --- |
+  | Brand `ASH` | 39,32..119,58 (81×27) | 39,32..118,58 (80×27) |
+  | Brand `COLLECTION & JEANS` | 132,47..313,57 (182×11) | 132,47..313,57 (182×11, exact) |
+  | Kicker | 77,312..466,323 (390×12) | 77,311..466,321 (390×11) |
+  | Headline line 1 | 77,353..534,440 (458×88) | 77,353..534,441 (458×89) |
+  | Headline line 2 | 78,454..598,540 (521×87) | 79,454..598,542 (520×89) |
+  | Rule | 76,563..187,564 (112×2) | 76,563..187,564 (112×2, exact) |
+  | Subtext line 1 | 77,591..347,608 (271×18) | 77,591..347,608 (271×18, exact) |
+  | Subtext line 2 | 77,619..194,635 (118×17) | 77,619..195,636 (119×18) |
+  | `SHOP NOW` button box | 77,665..275,718 (199×54) | 77,664..275,719 (199×56) |
+  | `NEW ARRIVALS` button box | 296,664..503,719 (208×56) | 296,664..504,720 (208×56, exact size) |
+  | `NEW ARRIVALS` label ink | 320,686..489,718 | 320,686..489,719 |
+
+  The headline font was chosen by rendering candidates against the reference
+  (Big Shoulders Display 900 scored IoU 0.76 vs Oswald 0.58 for the same cap height).
+  Header nav sits at x=560..1117 with the active underline at y=63; the `BAG (0)` box is
+  120×46 at the right padding. Remaining deltas are ≤2px and from font antialiasing,
+  except `NEW ARRIVALS` label ink which extends 1px lower (686..719 vs 686..718).
+* **Categories vs the 1402×1122 mockup** — eyebrow/title widths 107/324px at 1402w
+  (mockup 103/317px), 44px rule, cards use the mockup's 326:303 aspect and 10px gap with
+  a 3-column grid; card labels use Barlow Condensed 700 and the bottom-centre overlay
+  sits at 19% of card height like the mockup. Placeholder art (01/02/03 gradients) is
+  shown until category images are uploaded.
+* **Responsive checks** — 1717×916, 1440×900, 1402×1122, 1024×768, 768×1024, 390×844
+  and 360×740: no horizontal overflow at any width; mobile header is 68px with the
+  hamburger drawer (categories, sign-in, track, wishlist, bag); mobile hero
+  bottom-aligns copy and stacks 48px buttons; category grid collapses to one column at
+  ≤699px.
+* **State checks** — scrolled header changes from transparent/white-ink overlay to
+  solid white/dark ink after 24px; Collections submenu opens with the four seeded
+  categories; mobile drawer opens/closes; admin-saved hero headline/CTA/image/alt
+  override the defaults on the storefront (covered by admin flow); announcements render
+  above a solid header only when the owner adds them (`offer-slider` asserted in admin
+  flow, absent by default); newsletter, story, trust strip and footer unchanged.
+* **Regressions caught and fixed during the restyle**: the empty catalogue state's
+  inline arrow SVG had no width class once `home.css` was rewritten and rendered as a
+  giant triangle; scoped `.catalogue-empty .text-link svg` sizing was added. The static
+  audit was updated only to allowlist `assets/home-hero.jpg` and the exact owner-requested
+  hero kicker.
+* **Not pixel-matched / deliberately omitted**: mockup trust badges (kept neutral and
+  DB-driven), category/model photography (real images not supplied; placeholders), and
+  the mockup's phone overlay (a promo-image element, not a page section).
 
 ## 4. Defects found & fixed during testing
 
@@ -146,6 +207,7 @@ payment-panel is labelled test-only, and removes the temporary output directory.
 | E2E auth flow | Cancelling/returning/order flows after seed changes; cart double-merge on login | Fixed and covered (order quantity exactly 1 after login with existing bag) |
 | E2E a11y harness | Non-existent `[data-add-cart]` selector (old design) timed out | Harness updated to current DOM (`[data-add-to-bag]`, `Store.addToCart`) |
 | Unit tests | Static assertions initially matched function definitions instead of grants (`confirm_payment`) and mis-detected admin writes; build test expected OG tags on admin page | Assertions corrected (only one `service_role` grant, full-function scan for `require_admin()`, admin checked for `noindex`) |
+| Restyle visual check | Un-sized inline arrow SVG inside `.catalogue-empty` rendered as a full-width black triangle after `css/home.css` was rewritten | Scoped `.catalogue-empty .text-link svg` sizing + wrapping rules added in `css/home.css` |
 
 ## 5. Honest status checklist (PASS / FAIL / BLOCKED / NOT TESTED)
 
@@ -155,6 +217,7 @@ payment-panel is labelled test-only, and removes the temporary output directory.
 | --- | --- | --- |
 | Build (strict/env validation/SEO/CSP/sitemap/robots/no-demo) | **PASS** | build tests 5/5 |
 | Design preservation (original CSS tokens kept, prod additions, baseline screenshots) | **PASS** | `docs/design/baseline/`, `docs/ARCHITECTURE.md` §6 |
+| Storefront restyle to the owner's hero screenshot + landing mockup | **PASS** (mock build, visual + bounding-box checks) | `docs/TEST_REPORT.md` §3.6, `docs/ARCHITECTURE.md` §6.1 |
 | Storefront pages: home, shop, product, cart, wishlist, checkout (guest), confirmation, track, auth pages, account, policies/about/contact/faq, 404 | **PASS** (mock) | customer 26/26, auth 53/53, smoke 52/52 |
 | Search/filter/sort/pagination, variants/stock, size guide, related | **PASS** (mock) | customer flow |
 | Guest checkout + optional accounts, Indian mobile/PIN/state validation | **PASS** (mock) | customer/auth flows |
@@ -187,7 +250,8 @@ payment-panel is labelled test-only, and removes the temporary output directory.
 | Vercel deploy, live `vercel.json` headers/rewrites, HTTPS domain | **BLOCKED / NOT TESTED** | no Vercel account; `vercel.json` JSON/header semantics simulated locally over a mock build served with the exact same headers and rewrites: home/shop/product/cart/login/policy/track/404/`/admin` + admin sign-in & overview loaded with 0 CSP violations, 0 console errors; env-var build failure reproduced locally (`exit 1`, missing `SUPABASE_URL`/`SUPABASE_ANON_KEY`/`SITE_URL`) |
 | Google Search Console / OG preview on live domain | **BLOCKED / NOT TESTED** | needs deployed domain |
 | Business info, support contacts, legal policies, shipping/returns/cancellation text, size charts | **BLOCKED — content from owner required** | left null/unpublished honestly; listed as launch blockers |
-| Real product photographs and catalogue | **BLOCKED — assets from owner required** | catalogue seeds empty; publishing is blocked without uploaded images + in-stock variants |
+| Owner confirmation of the hero slogan (`PREMIUM LOOK. AFFORDABLE PRICES.`) and usage rights for the hero photograph (`assets/home-hero.jpg`) | **BLOCKED — owner confirmation required** | reproduced only because the owner asked to match the supplied screenshot; allowed by a narrow audit exception; replace with owned assets/copy if not confirmed (`docs/RESEARCH.md` §1) |
+| Real category/story/product photographs and catalogue | **BLOCKED — assets from owner required** | category cards show monochrome index placeholders and story keeps typographic artwork until images are uploaded; catalogue seeds empty; publishing is blocked without uploaded images + in-stock variants |
 | Performance budget measurements on production (Lighthouse/CWV) | **NOT TESTED live** | static site, local assets; measure after deploy |
 | Real-device (iOS/Android) testing | **NOT TESTED** | only headless Chrome at 390 px / 1366 px here |
 

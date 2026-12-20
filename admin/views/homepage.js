@@ -17,7 +17,7 @@ export async function renderHomepage(tab) {
   try { await loadSettings(true); } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, () => renderHomepage(tab)); return; }
   if (!c.isCurrent(rid)) return;
   const tabsHtml = '<nav class="adm-tabs" aria-label="Homepage content">' + TABS.map(([key, label]) => '<a href="#/homepage/' + key + '"' + (key === active ? ' class="is-active" aria-current="page"' : '') + '>' + esc(label) + '</a>').join('') + '</nav>';
-  const v = c.setView(c.sectionHead('Homepage', 'Manage what the homepage shows. Leave images empty to keep the typographic artwork. Only publish claims the store can honour.',
+  const v = c.setView(c.sectionHead('Homepage', 'Manage what the homepage shows. Leave images empty to keep the default hero photo and the typographic story artwork. Only publish claims the store can honour.',
       '<a class="adm-btn" href="/index.html" target="_blank" rel="noopener">VIEW HOMEPAGE</a>') + c.mockNotice() + tabsHtml + '<div id="hpTab"></div>');
   const host = v.querySelector('#hpTab');
   const painter = { hero: heroTab, announcements: annTab, sections: sectionsTab, story: storyTab, trust: trustTab, newsletter: newsletterTab }[active];
@@ -36,8 +36,8 @@ function heroTab(host) {
   host.innerHTML = '<form id="heroForm" class="adm-card" novalidate autocomplete="off">' +
     '<div class="adm-card__head"><div><h2>Hero</h2><p>The first thing visitors see. Headline words are auto-capitalised by the design; keep them short and bold.</p></div></div>' +
     '<div class="adm-form-grid">' +
-      field('heroKicker', 'kicker', 'Eyebrow / kicker', h.kicker, 80, 'Small line above the headline, e.g. “Ashcollection / New Season”.') +
-      field('heroTag', 'tag', 'Image tag', h.tag, 60, 'Small pill over the hero image area, e.g. “New season · Drop 01”.') +
+      field('heroKicker', 'kicker', 'Eyebrow / kicker', h.kicker, 80, 'Small line above the headline, e.g. “PREMIUM LOOK. AFFORDABLE PRICES.”.') +
+      field('heroTag', 'tag', 'Image tag', h.tag, 60, 'Optional small pill over the hero image area. Leave empty to hide.') +
       field('heroTitle1', 'title_line1', 'Headline line 1', h.title_line1, 40, 'Up to 40 characters. Stored and shown in capitals.') +
       field('heroTitle2', 'title_line2', 'Headline line 2', h.title_line2, 40, 'A full stop is added by the design.') +
       field('heroSubtitle', 'subtitle', 'Subheading', h.subtitle, 120, 'Short supporting line under the headline.', 'adm-field--full') +
@@ -46,7 +46,7 @@ function heroTab(host) {
       field('heroCta1Href', 'cta1_href', 'Primary button link', cta1.href, 300, 'Storefront path like shop.html or a full https:// link.') +
       field('heroCta2Label', 'cta2_label', 'Secondary button label', cta2.label, 30, 'Leave both secondary fields empty to hide the button.') +
       field('heroCta2Href', 'cta2_href', 'Secondary button link', cta2.href, 300, 'e.g. shop.html?sort=newest') +
-      imageFieldHtml('heroImg', h.image_url || null, h.image_alt || '', { label: 'Hero image (optional)', hint: 'Portrait or square editorial photo (JPG, PNG, WebP, max 5 MB). Leave empty to keep the ASH typographic artwork.' }) +
+      imageFieldHtml('heroImg', h.image_url || null, h.image_alt || '', { label: 'Hero image (optional)', hint: 'Portrait or landscape editorial photo (JPG, PNG, WebP, max 5 MB). Leave empty to keep the default editorial hero image.' }) +
     '</div>' +
     '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
     '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="heroSave">SAVE HERO</button></div></form>';

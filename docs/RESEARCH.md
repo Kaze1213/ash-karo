@@ -28,6 +28,40 @@ ASH men's fashion showcase:
   placeholders until the owner uploads real photos.
 * A local `tools/catalogue-editor` page only wrote a JSON file; no orders, users,
   inventory, payments or security.
+* **Restyle reference (2026-12-21):** the owner supplied a hero screenshot
+  (`Minimalist Fashion Editorial Hero.png`, 1717×916) and a landing mockup
+  (`ASH Collection_ Modern Menswear Landing Page.png`, 1402×1122) and asked for the
+  storefront to match them. Those two reference images stay outside the repository.
+  * **Hero photo:** `assets/home-hero.jpg` is a 1717×916 JPEG converted on the owner's
+    machine from `Sunlit Minimalist Street Portrait.png` (also supplied by the owner);
+    it is used as the default hero when `home.hero.image_url` is empty. **The owner
+    must confirm the usage rights for this photo before public launch** — if it cannot
+    be confirmed it must be replaced with an owned photo (Admin → Homepage upload or by
+    replacing the file).
+  * **Slogan:** the seeded hero kicker `PREMIUM LOOK. AFFORDABLE PRICES.` reproduces
+    the reference screenshot at the owner's request. It is not an independently
+    verified claim; the owner must confirm they want to publish it. The static audit
+    allows only that exact kicker string and still blocks every other unconfirmed
+    marketing claim in the seed.
+  * **Not copied from the mockup:** the mockup's hardcoded trust badges (`Premium
+    Quality / Made to Last`, `Fast Delivery / Pan India`, `Easy Returns / Hassle
+    Free`) were treated as unverified and left out; the trust strip stays
+    settings-driven (`home.trust`) with neutral copy. Category imagery in the mockup
+    (three model photos) was not supplied, so category cards show monochrome index
+    placeholders until the owner uploads real images; the empty product sections keep
+    their honest empty states.
+  * **Fonts:** Big Shoulders Display (hero headline) and Barlow Condensed (category
+    card labels) were added from Google Fonts under the SIL Open Font License 1.1
+    (license texts stored beside the woff2 files in `fonts/`); Archivo and Manrope
+    remain for display/body. The original blue accent was replaced by the monochrome
+    ink accent to match the reference.
+  * **Layout decisions:** transparent overlay header over the hero only on the
+    homepage with no announcements (solid after 24px scroll); hero copy block
+    left-aligned, vertically centred and pixel-tuned against the 1717×916 reference
+    (headline font, size, line step, kicker/sub/button positions verified by bounding
+    box comparisons); section title and category grid proportions measured from the
+    1402×1122 mockup and scaled to the responsive container. See
+    `docs/ARCHITECTURE.md` §6.1.
 
 **Decision:** keep the original CSS files (`css/base.css`, `components.css`,
 `home.css`, `shop.css`, `checkout.css`) and layout so the ASH look survives, and add

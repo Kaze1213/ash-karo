@@ -113,6 +113,14 @@ mount points. Header/footer links to pages that are honestly empty still work;
 policies show "not published yet" when unpublished. The top bar shows a "Payments in
 test mode" label while `checkout.test_mode` is true and online payments are enabled.
 
+On the homepage the header is a transparent overlay with white ink over the hero while
+`home.announcements` is empty, and swaps to a solid white bar with dark ink after the
+page is scrolled 24px (other pages always use the solid header). If the owner adds
+announcements they render above the solid header on every page. The brand lockup is an
+inline SVG (`ASH` + `COLLECTION & JEANS`); the centre nav is Home, Shop, Collections
+(with a category submenu), About Us, Contact; the right side has Search, Account and the
+outlined `BAG (n)` button. See §6.1 for the restyle details.
+
 ## 4. Database (Supabase Postgres)
 
 Migrations in `supabase/migrations/` (additive, re-runnable where possible, no
@@ -252,10 +260,10 @@ What changed and why:
 
 | Area | Original | Production build | Reason |
 | --- | --- | --- | --- |
-| Visual language | Same tokens/fonts/layout primitives | Original CSS retained; `css/prod.css` adds only new component classes with the same tokens (states, account, alerts, drawers, modals, admin uses separate `admin/admin.css` in the same palette) | Preserve brand identity |
-| Hero/story images | `hero-editorial.jpg`, `promo-editorial.jpg` stock-editorial images | Typographic ASH artwork placeholder (`editorial-art`) until the admin uploads an authentic image; admin upload fields for hero/story with required alt text | Removed unverified imagery; no stock/AI product photos |
-| Catalogue sections | Hardcoded demo products from `data/catalogue.json` / `js/store.js` | DB-driven featured/new/categories from real published products; honest empty state when none | No demo/fake data |
-| Announcements/trust/story/newsletter copy | "New Season Drop", "Secure Payments — Razorpay", "Easy Returns", "First access…", "no markups" etc. | Settings-driven neutral copy seeded in `0005_seed.sql` / mock; owner edits in Admin → Homepage; no unconfirmed promises | Truthful pre-launch content |
+| Visual language | Same tokens/fonts/layout primitives | Monochrome palette and editorial layout retained; `css/prod.css` adds only new component classes with the same tokens (states, account, alerts, drawers, modals, admin uses separate `admin/admin.css` in the same palette). Storefront restyled to the owner's reference (§6.1) | Brand identity + owner brief |
+| Hero/story images | `hero-editorial.jpg`, `promo-editorial.jpg` stock-editorial images | Those files stay removed. Hero defaults to the bundled `assets/home-hero.jpg` (owner-supplied reference photo; admin upload in Homepage settings overrides it, alt required); story keeps typographic ASH artwork until the admin uploads an authentic image; no stock/AI product photos | Owner-requested hero; no unverified product imagery |
+| Catalogue sections | Hardcoded demo products from `data/catalogue.json` / `js/store.js` | DB-driven featured/new/categories from real published products; honest empty state when none; homepage shows the first 3 categories | No demo/fake data |
+| Announcements/trust/story/newsletter copy | "New Season Drop", "Secure Payments — Razorpay", "Easy Returns", "First access…", "no markups" etc. | Settings-driven neutral copy seeded in `0005_seed.sql` / mock; owner edits in Admin → Homepage; no unconfirmed promises. Only exception: the hero kicker `PREMIUM LOOK. AFFORDABLE PRICES.` is seeded because the owner asked to match the reference screenshot — owner confirmation pending | Truthful pre-launch content |
 | Cards/badges | Fake bestseller/discount badges, star ratings | Only real computed badges (e.g. % off from MRP vs price, stock state from variant qty, "New" from created date if real); no ratings/reviews | No fabricated social proof |
 | Checkout | Demo checkout with simulated success | Guest-first checkout, server quote, real Razorpay flow when enabled, honest disabled state otherwise | Real commerce + honesty |
 | Account | localStorage demo login | Real Supabase Auth/account pages | Requirement |
@@ -266,6 +274,48 @@ The baseline screenshots remain in `docs/design/baseline/` for visual comparison
 After a live deployment the same pages with real content should be re-captured for
 side-by-side review; the mock-build E2E screenshots are generated during tests into
 the OS temp directory (not committed).
+
+### 6.1 Storefront restyle to the owner's reference (2026-12-21)
+
+The owner supplied two visual references — a hero screenshot (1717×916) and a full
+landing mockup (1402×1122) — and asked for the storefront to match them. The reference
+images are kept outside the repository; only the converted hero photo ships.
+
+* **Fonts** (self-hosted woff2, licenses in `fonts/`): **Big Shoulders Display** 900
+  (`--font-hero`, hero headline), **Archivo** (`--font-display`: brand, nav, buttons,
+  section/page titles), **Manrope** (`--font-body`: body copy, section eyebrows and
+  category section title), **Barlow Condensed** 700 (`--font-condensed`: category card
+  labels). OFL texts: `fonts/big-shoulders-display-OFL.txt`,
+  `fonts/barlow-condensed-OFL.txt`. Bebas Neue was dropped before shipping.
+* **Palette:** monochrome — `--accent #0c0c0d` (the original electric-blue accent is no
+  longer used on the storefront); ink `#0c0c0d`, muted `#6a6b70`, line `#e8e7e3`,
+  paper `#ffffff`, soft `#f5f4f1`.
+* **Header:** 90px transparent overlay over the hero (white text/icons, 1.5px underline
+  on the active nav item, 1px white outlined `BAG (0)` with the count always visible);
+  turns solid white with ink text after 24px of scroll. Mobile header is 68px with a
+  hamburger drawer (account/bag/wishlist buttons + categories). The announcement bar
+  only renders when the owner configures `home.announcements`; in that case the header
+  is solid on the homepage as well.
+* **Hero:** full-bleed `assets/home-hero.jpg` when `home.hero.image_url` is unset (an
+  admin-uploaded image + alt text replaces it), subtle shading limited to the left and
+  top/bottom edges, copy block left-aligned at 4.37vw: kicker, two-line Big Shoulders
+  Display 900 headline (`STYLE THAT` / `DEFINES YOU.`, 108.75px at 1717w, 101px line
+  step), 112×2px white rule, two-line Manrope subtext, solid white `SHOP NOW →` and
+  outlined `NEW ARRIVALS` buttons (56px tall, square). Mobile bottom-aligns the copy and
+  stacks full-width buttons.
+* **Categories:** centred heading (`FIND YOUR STYLE` / `EXPLORE OUR COLLECTION` /
+  44px rule) and a 3-column grid of 326:303 cards (10px gap) showing the first three
+  categories. Each card uses the category image when set, otherwise a monochrome
+  `01/02/03` placeholder, with a bottom-centre overlay: Barlow Condensed label +
+  `VIEW COLLECTION →`. Single column at ≤699px.
+* **Trust/story/newsletter:** retained from the production build. The mockup's
+  hardcoded trust claims (`PREMIUM QUALITY / Made to Last`, `FAST DELIVERY / Pan India`,
+  `EASY RETURNS / Hassle Free`) were **not** hardcoded; `home.trust` stays
+  settings-driven with neutral seed copy. The story section keeps its typographic
+  artwork placeholder until real imagery is uploaded.
+* **Still requires owner confirmation before launch:** use of the slogan
+  `PREMIUM LOOK. AFFORDABLE PRICES.` and the rights to the hero photograph (see
+  `docs/RESEARCH.md` §1 and `docs/TEST_REPORT.md` §5).
 
 ## 7. Honesty and launch-blocker guardrails
 

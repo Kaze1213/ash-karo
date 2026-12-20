@@ -15,9 +15,17 @@ function profile() { return Store.profileInfo() || {}; }
 function profileName() { return profile().name || 'Ashcollection'; }
 
 /* ------------------------------- header ---------------------------------- */
+function homeAnnouncements() {
+  const raw = Store.setting('home.announcements', []);
+  return Array.isArray(raw) ? raw.filter((a) => a && a.text) : [];
+}
+
 function renderAnnouncement() {
-  const anns = Array.isArray(Store.setting('home.announcements', [])) ? Store.setting('home.announcements', []).filter((a) => a && a.text) : [];
-  if (document.body.dataset.page === 'home' && anns.length) {
+  const anns = homeAnnouncements();
+  if (document.body.dataset.page === 'home') {
+    // The editorial homepage hero stays clean unless the store owner adds
+    // announcements in Admin → Homepage → Announcements.
+    if (!anns.length) return '';
     return '<div class="offer-slider" data-offer-slider aria-label="Store offers">' +
       '<div class="container offer-slider__inner">' +
       '<button class="offer-nav offer-nav--prev" type="button" data-offer-prev aria-label="Previous announcement">' + ICONS.arrowLeft + '</button>' +
@@ -40,35 +48,58 @@ function renderAnnouncement() {
     '</div></aside>';
 }
 
+function pageCategories() {
+  return (Store.categories.length ? Store.categories : DEFAULT_CATS).filter((c) => c.show_in_nav !== false).slice(0, 6);
+}
+
 function navLinks() {
-  const cats = (Store.categories.length ? Store.categories : DEFAULT_CATS).filter((c) => c.show_in_nav !== false).slice(0, 6);
+  const cats = pageCategories();
   return [
     { key: 'home', href: 'index.html', label: 'Home' },
     { key: 'shop', href: 'shop.html', label: 'Shop' },
-    { key: 'new', href: 'shop.html?sort=newest&new=1', label: 'New Arrivals' }
-  ].concat(cats.map((c) => ({ key: 'cat-' + c.slug, href: 'shop.html?category=' + encodeURIComponent(c.slug), label: c.name })));
+    {
+      key: 'collections', href: 'shop.html', label: 'Collections',
+      sub: cats.map((c) => ({ href: 'shop.html?category=' + encodeURIComponent(c.slug), label: c.name }))
+    },
+    { key: 'about', href: 'about.html', label: 'About Us' },
+    { key: 'contact', href: 'contact.html', label: 'Contact' }
+  ];
 }
 
 function renderHeader(active) {
+  const isHome = document.body.dataset.page === 'home';
+  const overlay = isHome && homeAnnouncements().length === 0;
   const links = navLinks();
-  const navHtml = links.map((l) => '<li><a href="' + attr(l.href) + '" data-nav="' + attr(l.key) + '"' + (l.key === active ? ' class="is-active" aria-current="page"' : '') + '>' + esc(l.label) + '</a></li>').join('');
+  const navHtml = links.map((l) => {
+    const activeAttr = l.key === active ? ' class="is-active" aria-current="page"' : '';
+    const sub = l.sub && l.sub.length
+      ? '<div class="nav-drop"><p class="nav-drop__label">Shop by category</p><ul>' +
+        l.sub.map((s) => '<li><a href="' + attr(s.href) + '">' + esc(s.label) + '</a></li>').join('') +
+        '<li class="nav-drop__all"><a href="' + attr(l.href) + '">Shop all pieces</a></li></ul></div>'
+      : '';
+    return '<li' + (sub ? ' class="has-sub"' : '') + '><a href="' + attr(l.href) + '" data-nav="' + attr(l.key) + '"' + activeAttr + '>' + esc(l.label) + '</a>' + sub + '</li>';
+  }).join('');
+  const mobileNav = links.map((l) => {
+    const activeAttr = l.key === active ? ' class="is-active" aria-current="page"' : '';
+    const sub = l.sub && l.sub.length
+      ? '<div class="mobile-menu__sub">' + l.sub.map((s) => '<a href="' + attr(s.href) + '">' + esc(s.label) + '</a>').join('') + '</div>'
+      : '';
+    return '<a href="' + attr(l.href) + '" data-nav="' + attr(l.key) + '"' + activeAttr + '><span>' + esc(l.label) + '</span><span aria-hidden="true">' + ICONS.arrow + '</span></a>' + sub;
+  }).join('');
   return renderAnnouncement() +
-    '<header class="site-header" data-site-header>' +
-    '<div class="container header__inner">' +
+    '<header class="site-header' + (overlay ? ' site-header--overlay' : '') + '" data-site-header>' +
+    '<div class="header__inner">' +
     '<a class="brand" href="index.html" aria-label="' + attr(profileName()) + ' home">' + BRAND_SVG + '</a>' +
-    '<nav class="main-nav" aria-label="Primary"><ul>' + navHtml + '</ul></nav>' +
+    '<nav class="main-nav" aria-label="Primary"><ul class="main-nav__list">' + navHtml + '</ul></nav>' +
     '<div class="header-actions">' +
-    '<button class="icon-btn" type="button" data-open-search aria-label="Search ' + attr(profileName()) + '" aria-haspopup="dialog">' + ICONS.search + '</button>' +
-    '<a class="icon-btn header-account" href="login.html" data-account-link aria-label="Sign in or create an account" title="Sign in or create an account">' + ICONS.user + '<span class="account-btn__label" data-account-label="header">SIGN IN</span></a>' +
-    '<button class="icon-btn" type="button" data-open-wishlist aria-label="Wishlist, 0 saved items" aria-haspopup="dialog">' + ICONS.heart + '<span class="cart-count" data-wishlist-count hidden>0</span></button>' +
-    '<a class="icon-btn cart-link" href="cart.html" data-cart-link aria-label="Bag, 0 items">' + ICONS.bag + '<span class="cart-count" data-cart-count hidden>0</span></a>' +
+    '<button class="icon-btn header-search" type="button" data-open-search aria-label="Search ' + attr(profileName()) + '" aria-haspopup="dialog">' + ICONS.search + '</button>' +
+    '<a class="icon-btn header-account" href="login.html" data-account-link aria-label="Sign in or create an account" title="Sign in or create an account">' + ICONS.user + '<span class="sr-only" data-account-label="header">SIGN IN</span></a>' +
+    '<a class="header-bag" href="cart.html" data-cart-link aria-label="Bag, 0 items"><span>Bag</span><span class="header-bag__count">(<span data-cart-count>0</span>)</span></a>' +
     '<button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">' + ICONS.menu + '</button>' +
     '</div></div></header>' +
     '<div class="mobile-menu" id="mobileMenu" hidden role="dialog" aria-modal="true" aria-label="Menu">' +
     '<div class="mobile-menu__head"><a class="brand" href="index.html" aria-label="' + attr(profileName()) + ' home">' + BRAND_SVG + '</a><button class="icon-btn" type="button" data-close-menu aria-label="Close menu">' + ICONS.close + '</button></div>' +
-    '<div class="mobile-menu__scroll"><nav class="mobile-menu__nav" aria-label="Mobile">' +
-    links.map((l) => '<a href="' + attr(l.href) + '" data-nav="' + attr(l.key) + '"' + (l.key === active ? ' class="is-active" aria-current="page"' : '') + '><span>' + esc(l.label) + '</span><span aria-hidden="true">' + ICONS.arrow + '</span></a>').join('') +
-    '</nav>' +
+    '<div class="mobile-menu__scroll"><nav class="mobile-menu__nav" aria-label="Mobile">' + mobileNav + '</nav>' +
     '<div class="mobile-menu__foot">' +
     '<a class="mobile-menu__action" href="account.html" data-account-link>' + ICONS.user + '<span data-account-label="mobile">Sign in</span></a>' +
     '<a class="mobile-menu__action" href="track.html">' + ICONS.truck + '<span>Track order</span></a>' +
@@ -361,7 +392,10 @@ function isSearchOpen() { return searchEl && !searchEl.hidden; }
 export async function initShell(active) {
   const page = document.body.dataset.page || '';
   const headerHost = $('[data-ash-header]'); const footerHost = $('[data-ash-footer]');
-  if (headerHost) headerHost.innerHTML = renderHeader(active || (page === 'home' ? 'home' : page === 'shop' ? 'shop' : ''));
+  if (headerHost) {
+    const auto = page === 'home' ? 'home' : (page === 'shop' || page === 'product') ? 'shop' : page === 'about' ? 'about' : page === 'contact' ? 'contact' : '';
+    headerHost.innerHTML = renderHeader(active || auto);
+  }
   if (footerHost) footerHost.innerHTML = renderFooter();
   $$('[data-year]').forEach((n) => { n.textContent = String(new Date().getFullYear()); });
   Store.updateHeaderCounts();
@@ -371,7 +405,7 @@ export async function initShell(active) {
   initOfferSlider();
 
   const header = $('[data-site-header]');
-  const onScroll = () => { if (header) header.classList.toggle('is-scrolled', window.scrollY > 8); };
+  const onScroll = () => { if (header) header.classList.toggle('is-scrolled', window.scrollY > (header.classList.contains('site-header--overlay') ? 24 : 8)); };
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
   const mobile = $('#mobileMenu');

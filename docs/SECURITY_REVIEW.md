@@ -206,6 +206,15 @@ insert policy/grant on `user_roles`, and `FORBIDDEN` handling.
   points to the Privacy Policy and Contact page.
 * **Admin image preview not repainting after upload:** `wireImageField` now calls
   `paint()` after upload so the preview updates immediately.
+* **Owner-requested restyle exceptions (2026-12-21):** the static audit now
+  allowlists `assets/home-hero.jpg` (hero photo converted from an owner-supplied
+  image, usage rights confirmation pending) and the exact hero kicker string
+  `PREMIUM LOOK. AFFORDABLE PRICES.` in `0005_seed.sql`/mock defaults because the
+  owner asked to match the supplied reference screenshot. No other marketing claim was
+  re-allowed; the audit still blocks `Secure Payments`, `Easy Returns`, `Quality
+  Products`, `no markups`, etc. Both exceptions must be confirmed in writing by the
+  owner before launch, or replaced with owned assets/copy. The mockup's trust badges
+  were not hardcoded.
 * **Legacy demo artefacts removed:** old root HTML, demo JS, `data/catalogue.json`,
   `tools/`, editorial JPEGs, old OG image, old docs and old test were deleted so they
   cannot leak into builds or confuse deployment.

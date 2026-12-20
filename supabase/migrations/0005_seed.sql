@@ -28,23 +28,20 @@ insert into public.site_settings (key, value, is_public, description) values
     "socials": { "instagram": null, "pinterest": null, "whatsapp": null }
   }$j$::jsonb, true, 'Brand name, contact details, business address and social links'),
 
-  ('home.announcements', $j$[
-    { "text": "WELCOME TO ASHCOLLECTION.", "link_label": "SHOP ALL", "link_href": "shop.html" },
-    { "text": "SIGN IN TO SAVE YOUR WISHLIST TO YOUR ACCOUNT.", "link_label": "SIGN IN", "link_href": "login.html" }
-  ]$j$::jsonb, true, 'Announcement bar slides (shown on the homepage)'),
+  ('home.announcements', '[]'::jsonb, true, 'Optional announcement bar slides (off by default; when added they show on the homepage)'),
 
   ('home.hero', $j${
-    "kicker": "Ashcollection",
+    "kicker": "PREMIUM LOOK. AFFORDABLE PRICES.",
     "title_line1": "STYLE THAT",
     "title_line2": "DEFINES YOU",
-    "subtitle": "Tees, shirts, jeans and cargo — in one place.",
-    "text": "Browse menswear essentials with clear prices, sizes, colours and availability shown on every product page.",
+    "subtitle": "Everyday essentials. Modern fits. Honest prices.",
+    "text": "",
     "image_url": null,
     "image_alt": "",
-    "tag": "Menswear essentials",
-    "primary_cta": { "label": "SHOP ALL", "href": "shop.html" },
+    "tag": "",
+    "primary_cta": { "label": "SHOP NOW", "href": "shop.html" },
     "secondary_cta": { "label": "NEW ARRIVALS", "href": "shop.html?sort=newest" }
-  }$j$::jsonb, true, 'Homepage hero copy and image'),
+  }$j$::jsonb, true, 'Homepage hero copy and image (image_url null keeps the default editorial hero image)'),
 
   ('home.sections', $j${
     "order": ["categories", "featured", "new", "story", "trust", "newsletter"],

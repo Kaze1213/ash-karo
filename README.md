@@ -18,7 +18,7 @@ hosted checkout, ready to deploy on Cloudflare Pages or Vercel (`vercel.json`).
 | Storefront pages (build-generated) | `scripts/pages.mjs` → `dist/` | 22 pages + 404, built by `scripts/build.mjs` |
 | Storefront runtime | `js/prod/` | `store.js` (API facade), `backend-live.js` (Supabase), `backend-mock.js` (test-only), `shell.js`, `util.js`, `pay.js`, `pages/*` |
 | Admin dashboard (SPA) | `admin/` | Real admin at `/admin` with hash routes |
-| Styling | `css/base.css`, `components.css`, `home.css`, `shop.css`, `checkout.css` + `css/prod.css` | Original ASH CSS files retained; new production styles appended |
+| Styling | `css/base.css`, `components.css`, `home.css`, `shop.css`, `checkout.css` + `css/prod.css` | ASH CSS files (restyled Dec 2026 to the owner's reference: monochrome palette, overlay header, Big Shoulders Display hero, 3-card collection grid) + production component additions |
 | Database migrations | `supabase/migrations/0001…0007` | Schema, functions/RPCs, RLS/grants, storage, seed, admin product RPC, follow-up fixes |
 | Edge Functions (Deno) | `supabase/functions/` | `razorpay-create`, `razorpay-verify`, `razorpay-webhook`, `notify-order`, `cleanup-reservations`, `_shared/util.ts` |
 | Build & local tooling | `scripts/` | `build.mjs`, `serve.mjs`, `e2e.mjs`, `pages.mjs` |

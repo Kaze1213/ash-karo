@@ -1,4 +1,4 @@
-/* Shared helpers, formatting, icons and safe templates. */
+﻿/* Shared helpers, formatting, icons and safe templates. */
 
 export class ApiError extends Error {
   constructor(message, code, extra) {
@@ -91,7 +91,7 @@ export const ICONS = {
   pinterest: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"></circle><path d="M10.4 17.2l1.7-6.4M9.6 10.2c.4-1.4 1.6-2.3 3-2.3 1.7 0 2.9 1.1 2.9 2.7 0 1.9-1.1 3.4-2.6 3.4-.9 0-1.5-.6-1.3-1.5"></path></svg>'
 };
 
-export const BRAND_SVG = '<svg class="brand__svg" viewBox="0 0 106 42" aria-hidden="true" focusable="false"><text class="brand__ash" x="0" y="32" textLength="93" lengthAdjust="spacingAndGlyphs">ASH</text><rect class="brand__dot" x="97.5" y="22.5" width="6.5" height="6.5"></rect><text class="brand__collection" x="0" y="41" textLength="104" lengthAdjust="spacing">COLLECTION</text></svg>';
+export const BRAND_SVG = '<svg class="brand__svg" viewBox="0 0 275 42" aria-hidden="true" focusable="false"><text class="brand__ash" x="-1" y="35" textLength="84" lengthAdjust="spacingAndGlyphs">ASH</text><text class="brand__collection" x="93" y="34" textLength="182" lengthAdjust="spacing">COLLECTION &amp; JEANS</text></svg>';
 
 /** <picture> wrapper kept for the existing CSS; no fake fallback images. */
 export function picture(url, options = {}) {
@@ -303,7 +303,7 @@ export function wirePasswordToggles(scope) {
 }
 
 export function loadingBlock(label) {
-  return '<div class="state-block state-block--loading" role="status"><span class="spinner" aria-hidden="true"></span><span>' + esc(label || 'Loading…') + '</span></div>';
+  return '<div class="state-block state-block--loading" role="status"><span class="spinner" aria-hidden="true"></span><span>' + esc(label || 'Loadingâ€¦') + '</span></div>';
 }
 
 export function errorBlock(message, retryAttr) {

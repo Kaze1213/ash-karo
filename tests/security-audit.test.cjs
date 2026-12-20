@@ -119,7 +119,9 @@ test('legacy demo files and unlicensed/AI imagery are gone; docs are the only no
   ]) assert.ok(!exists(legacy), 'legacy file still present: ' + legacy);
   const images = walk(ROOT, (f) => /\.(jpe?g|png|webp|gif|avif)$/i.test(f) && !f.includes(path.sep + '.git' + path.sep) && !/^dist[^\\/]*[\\/]/.test(path.relative(ROOT, f)) && !f.includes(path.sep + 'node_modules' + path.sep));
   const nonDoc = images.filter((f) => !rel(f).startsWith('docs/design/baseline/')).map(rel);
-  assert.deepEqual(nonDoc.sort(), ['og-image.png'], 'only the generated brand OG card should be committed outside design baselines, found: ' + nonDoc.join(', '));
+  // assets/home-hero.jpg is the owner-supplied hero photo referenced by the restyle brief.
+  // Its usage rights and the owner's confirmation are tracked in docs/RESEARCH.md.
+  assert.deepEqual(nonDoc.sort(), ['assets/home-hero.jpg', 'og-image.png'], 'only the generated brand OG card and the approved hero asset should be committed outside design baselines, found: ' + nonDoc.join(', '));
   // No stock-photo URLs or third-party image hotlinks in shipped source
   for (const f of [...walk(path.join(ROOT, 'css'), (x) => x.endsWith('.css')), ...walk(path.join(ROOT, 'js/prod'), (x) => x.endsWith('.js')), ...walk(path.join(ROOT, 'admin'), (x) => x.endsWith('.js'))]) {
     const txt = fs.readFileSync(f, 'utf8');
@@ -143,8 +145,14 @@ test('seed is honest: no demo catalogue, null business info, unpublished policie
   assert.match(seed, /'checkout\.test_mode', 'true'::jsonb/);
   assert.match(seed, /'shipping\.return_window_days', '0'::jsonb/);
   assert.match(seed, /"dispatch_note": null/);
+  // The hero kicker reproduces the slogan in the owner-supplied reference screenshot.
+  // It is allowed only as that exact kicker value in the seed until the owner confirms
+  // it in writing; every other marketing claim stays banned.
+  const ownerKicker = '"kicker": "PREMIUM LOOK. AFFORDABLE PRICES."';
+  assert.equal(seed.split(ownerKicker).length - 1, 1, 'owner-requested hero kicker must appear exactly once in the seed');
+  const seedForClaims = seed.replace(ownerKicker, '"kicker": ""');
   for (const claim of ['Premium Look', 'Secure Payments', 'Easy Returns', 'no markups', 'Quality Products', 'First access to new drops', 'New season · Drop 01', 'members-only offers']) {
-    assert.ok(!seed.toLowerCase().includes(claim.toLowerCase()), 'unconfirmed marketing claim in seed: ' + claim);
+    assert.ok(!seedForClaims.toLowerCase().includes(claim.toLowerCase()), 'unconfirmed marketing claim in seed: ' + claim);
   }
 });
 

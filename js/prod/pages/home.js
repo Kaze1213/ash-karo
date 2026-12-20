@@ -7,34 +7,38 @@ import {
 
 const TRUST_ICONS = [ICONS.shield, ICONS.refresh, ICONS.star, ICONS.truck];
 
+const HERO_IMAGE = '/assets/home-hero.jpg';
+const HERO_IMAGE_ALT = 'Model wearing a black oversized T-shirt and light cargo trousers against a concrete wall';
+
 function heroHtml(h) {
-  const art = h.image_url
-    ? '<picture><img src="' + attr(h.image_url) + '" alt="' + attr(h.image_alt || '') + '" loading="eager" decoding="async" fetchpriority="high"></picture>'
-    : '<div class="editorial-art" aria-hidden="true"><span>ASH<i>.</i></span></div>';
-  return '<section class="hero" aria-labelledby="heroTitle"><div class="hero__inner">' +
-    '<div class="hero__copy"><p class="hero__kicker">' + esc(h.kicker || '') + '</p>' +
-    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'STYLE THAT') + '</span><span class="hero__line">' + esc(h.title_line2 || 'DEFINES YOU') + '<span class="accent">.</span></span></h1>' +
-    (h.subtitle ? '<p class="hero__sub">' + esc(h.subtitle) + '</p>' : '') +
-    (h.text ? '<p class="hero__text">' + esc(h.text) + '</p>' : '') +
+  const imgUrl = h.image_url || HERO_IMAGE;
+  const imgAlt = h.image_url ? (h.image_alt || '') : HERO_IMAGE_ALT;
+  const art = picture(imgUrl, { alt: imgAlt, eager: true, fetchPriority: 'high' });
+  const kicker = h.kicker ? '<p class="hero__kicker">' + esc(h.kicker) + '</p>' : '';
+  const sub = h.subtitle ? '<p class="hero__sub">' + esc(h.subtitle) + '</p>' : '';
+  const text = h.text ? '<p class="hero__text">' + esc(h.text) + '</p>' : '';
+  const rule = (h.subtitle || h.text) ? '<span class="hero__rule" aria-hidden="true"></span>' : '';
+  const tag = h.tag ? '<span class="hero__tag"><span class="dot"></span>' + esc(h.tag) + '</span>' : '';
+  return '<section class="hero" aria-labelledby="heroTitle">' +
+    '<div class="hero__art">' + art + tag + '</div>' +
+    '<div class="hero__inner"><div class="hero__copy">' + kicker +
+    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'STYLE THAT') + '</span><span class="hero__line">' + esc(h.title_line2 || 'DEFINES YOU') + '<span class="hero__dot">.</span></span></h1>' +
+    rule + sub + text +
     '<div class="hero__actions">' +
-    (h.primary_cta?.label ? '<a class="btn btn--dark btn--lg" href="' + attr(h.primary_cta.href || 'shop.html') + '">' + esc(h.primary_cta.label) + ' ' + ICONS.arrow + '</a>' : '') +
-    (h.secondary_cta?.label ? '<a class="btn btn--light btn--lg" href="' + attr(h.secondary_cta.href || 'shop.html?sort=newest') + '">' + esc(h.secondary_cta.label) + '</a>' : '') +
-    '</div></div>' +
-    '<div class="hero__art">' + art + (h.tag ? '<span class="hero__tag"><span class="dot"></span>' + esc(h.tag) + '</span>' : '') + '</div>' +
-    '</div></section>';
+    (h.primary_cta?.label ? '<a class="btn btn--white btn--lg" href="' + attr(h.primary_cta.href || 'shop.html') + '">' + esc(h.primary_cta.label) + ' ' + ICONS.arrow + '</a>' : '') +
+    (h.secondary_cta?.label ? '<a class="btn btn--ghost-light btn--lg" href="' + attr(h.secondary_cta.href || 'shop.html?sort=newest') + '">' + esc(h.secondary_cta.label) + '</a>' : '') +
+    '</div></div></div></section>';
 }
 
 function categoriesHtml() {
-  const cats = Store.categories.slice(0, 6);
+  const cats = Store.categories.slice(0, 3);
   if (!cats.length) return '<section class="section categories" id="categories"><div class="container"><p class="catalogue-empty">Categories will appear here once the store is configured.</p></div></section>';
   return '<section class="section categories" id="categories" aria-labelledby="categoriesHeading"><div class="container">' +
-    '<div class="section-head"><div class="section-head__copy"><p class="eyebrow">01 / Shop by category</p><h2 class="section-title" id="categoriesHeading">FIND YOUR LANE<span class="accent">.</span></h2></div>' +
-    '<a class="section-link" href="shop.html">SHOP ALL PIECES ' + ICONS.arrow + '</a></div>' +
+    '<div class="category-head"><p class="eyebrow">Find your style</p><h2 class="category-head__title" id="categoriesHeading">Explore our collection</h2><span class="category-head__rule" aria-hidden="true"></span></div>' +
     '<div class="category-grid">' + cats.map((c, i) => {
-      const media = c.image_url ? picture(c.image_url, { alt: c.name + ' collection', eager: false }) : '<span class="category-art" aria-hidden="true">' + esc(c.name.toUpperCase()) + '</span>';
+      const media = c.image_url ? picture(c.image_url, { alt: c.name + ' collection', eager: false }) : '<span class="category-art" aria-hidden="true"><span>' + String(i + 1).padStart(2, '0') + '</span></span>';
       return '<a class="category-card" href="shop.html?category=' + encodeURIComponent(c.slug) + '">' + media +
-        '<span class="category-card__top"><span>' + String(i + 1).padStart(2, '0') + ' / Collection</span><span>Explore</span></span>' +
-        '<div class="category-card__bottom"><div><h3>' + esc(c.name) + '</h3><p>' + esc(c.description || '') + '</p></div><span class="category-card__arrow">' + ICONS.arrow + '</span></div></a>';
+        '<span class="category-card__bottom"><h3>' + esc(c.name) + '</h3><span class="category-card__cta">View collection ' + ICONS.arrow + '</span></span></a>';
     }).join('') + '</div></div></section>';
 }
 

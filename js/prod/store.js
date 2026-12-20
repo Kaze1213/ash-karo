@@ -248,7 +248,7 @@ export const Store = {
   updateHeaderCounts() {
     const count = this.cartCount();
     const saved = this.wishlist.length;
-    document.querySelectorAll('[data-cart-count]').forEach((n) => { n.textContent = String(count); n.hidden = count === 0; });
+    document.querySelectorAll('[data-cart-count]').forEach((n) => { n.textContent = String(count); });
     document.querySelectorAll('[data-menu-cart-count]').forEach((n) => { n.textContent = String(count); });
     document.querySelectorAll('[data-cart-link]').forEach((l) => l.setAttribute('aria-label', 'Bag, ' + count + (count === 1 ? ' item' : ' items')));
     document.querySelectorAll('[data-wishlist-count]').forEach((n) => { n.textContent = String(saved); n.hidden = saved === 0; });

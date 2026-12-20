@@ -180,7 +180,9 @@ launch blockers until the mandatory fields are filled.
    category columns + rows); Contact intro. Until published, storefront pages
    honestly say they are not published yet.
 4. **Homepage:** announcements, hero (upload real hero image + alt text or keep the
-   typographic artwork), section order/visibility, story, trust strip, newsletter
+   bundled default `assets/home-hero.jpg`; confirm the hero photo rights and the seeded
+   kicker slogan `PREMIUM LOOK. AFFORDABLE PRICES.` before launch — see
+   `docs/RESEARCH.md` §1), section order/visibility, story, trust strip, newsletter
    copy. Replace the neutral seed copy with approved brand copy.
 5. **Categories:** the four seeded categories (`tshirts`, `shirts`, `jeans`, `cargo`)
    — rename/reorder/add/remove as needed.
