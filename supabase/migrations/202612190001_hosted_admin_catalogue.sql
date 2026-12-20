@@ -44,30 +44,17 @@ alter table public.product_variants
   add column if not exists stock integer not null default 0;
 -- The legacy in_stock flag is not a quantity. Existing quantities must be physically verified.
 
-create table if not exists public.store_admins (
-  user_id uuid primary key references auth.users(id) on delete cascade,
-  created_at timestamptz not null default now()
-);
-
-alter table public.store_admins enable row level security;
-drop policy if exists store_admins_read_self on public.store_admins;
-create policy store_admins_read_self
-  on public.store_admins for select to authenticated
-  using (user_id = auth.uid());
-
-grant select on public.store_admins to authenticated;
-
+-- Reuse the existing role-based administrator system. Do not create a
+-- parallel store_admins table or alter private.is_admin().
 create or replace function public.is_store_admin()
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
-as $$
-  select exists (
-    select 1 from public.store_admins a where a.user_id = auth.uid()
-  );
-$$;
+as $
+  select coalesce(private.is_admin(), false);
+$;
 
 revoke all on function public.is_store_admin() from public;
 grant execute on function public.is_store_admin() to anon, authenticated;
@@ -323,10 +310,15 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
+-- Remove both the migration's prior policy names and the legacy duplicate
+-- policies. All writes remain restricted through the existing admin role check.
 drop policy if exists ash_products_public_read on storage.objects;
 drop policy if exists ash_products_admin_insert on storage.objects;
 drop policy if exists ash_products_admin_update on storage.objects;
 drop policy if exists ash_products_admin_delete on storage.objects;
+drop policy if exists "product images admin delete" on storage.objects;
+drop policy if exists "product images admin insert" on storage.objects;
+drop policy if exists "product images admin update" on storage.objects;
 
 create policy ash_products_public_read
   on storage.objects for select to anon, authenticated
@@ -345,6 +337,11 @@ create policy ash_products_admin_delete
 commit;
 
 -- FIRST ADMIN SETUP (run separately after creating the owner in Authentication > Users):
--- insert into public.store_admins (user_id)
--- select id from auth.users where lower(email) = lower('YOUR-ADMIN-EMAIL')
--- on conflict (user_id) do nothing;
+-- insert into public.user_roles (user_id, role)
+-- select u.id, 'super_admin'::public.app_role
+-- from auth.users u
+-- where lower(u.email) = lower('YOUR-ADMIN-EMAIL')
+--   and not exists (
+--     select 1 from public.user_roles r
+--     where r.user_id = u.id and r.role = 'super_admin'::public.app_role
+--   );
