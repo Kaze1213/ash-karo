@@ -143,8 +143,18 @@ export class SupabaseAdminApi {
     return user;
   }
 
+  publicImageUrl(value, bucket = 'product-images') {
+    if (!value) return '';
+    const raw = String(value).trim();
+    if (/^https?:\\/\\//i.test(raw)) return raw;
+    const path = raw.replace(/^\\/+/, '').replace(new RegExp('^' + bucket + '\\/'), '');
+    return this.url + '/storage/v1/object/public/' + bucket + '/' +
+      path.split('/').map(encodeURIComponent).join('/');
+  }
+
   async listCategories() {
-    return this.request('/rest/v1/categories?select=id,slug,name,description,image_url,sort_order,is_active&order=sort_order.asc,name.asc');
+    const rows = await this.request('/rest/v1/categories?select=id,slug,name,description,image_url,sort_order,is_active&order=sort_order.asc,name.asc');
+    return rows.map(row => ({ ...row, image_url: this.publicImageUrl(row.image_url) }));
   }
 
   async saveCategory(category) {
@@ -162,7 +172,14 @@ export class SupabaseAdminApi {
   }
 
   async listProducts() {
-    return this.request('/rest/v1/products?select=id,slug,name,sku,status,price_paise,mrp_paise,category_id,short_description,description,fabric,fit,care,tags,is_featured,is_new,product_variants(sku,size,color,color_hex,stock,is_active,sort_order),product_images(url,color,sort_order,is_primary)&order=name.asc');
+    const rows = await this.request('/rest/v1/products?select=id,slug,name,sku,status,price_paise,mrp_paise,category_id,short_description,description,fabric,fit,care,tags,is_featured,is_new,product_variants(sku,size,color,color_hex,stock,is_active,sort_order),product_images(url,color,sort_order,is_primary)&order=name.asc');
+    return rows.map(row => ({
+      ...row,
+      product_images: (row.product_images || []).map(image => ({
+        ...image,
+        url: this.publicImageUrl(image.url)
+      }))
+    }));
   }
 
   async saveProduct(product, variants, images) {
@@ -184,7 +201,7 @@ export class SupabaseAdminApi {
     const token = await this.accessToken();
     const cleanColor = String(color).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'colour';
     const path = productId + '/' + cleanColor + '-' + crypto.randomUUID() + '.' + extension;
-    const url = this.url + '/storage/v1/object/ash-products/' +
+    const url = this.url + '/storage/v1/object/product-images/' +
       path.split('/').map(encodeURIComponent).join('/');
     const response = await fetch(url, {
       method: 'POST',
@@ -198,7 +215,7 @@ export class SupabaseAdminApi {
       body: file
     });
     await this.parseOrThrow(response, 'Product photo upload failed');
-    return this.url + '/storage/v1/object/public/ash-products/' +
+    return this.url + '/storage/v1/object/public/product-images/' +
       path.split('/').map(encodeURIComponent).join('/');
   }
 
