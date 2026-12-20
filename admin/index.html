@@ -97,6 +97,16 @@
         </form>
       </section>
 
+      <section class="panel" id="homepageVisualsSection">
+        <div class="section-head"><div><p class="eyebrow">Storefront appearance</p><h2>Homepage hero image</h2><p class="muted">Upload the main campaign photograph shown beside the homepage headline. JPG, PNG or WebP, up to 5 MB.</p></div></div>
+        <form id="heroImageForm" class="visual-upload-form">
+          <div class="visual-preview-wrap"><img id="heroImagePreview" alt="Homepage hero preview" hidden><span id="heroImageEmpty">No hero photograph uploaded. The existing ASH artwork will remain visible.</span></div>
+          <label>Choose hero image<input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <div class="form-actions"><button class="primary" type="submit">Save hero image</button><button id="removeHeroImage" type="button">Remove image</button></div>
+          <p id="heroImageStatus" class="status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
       <section class="panel" id="categoriesSection">
         <div class="section-head"><div><p class="eyebrow">Store structure</p><h2>Categories</h2><p class="muted">Manage the categories shown in the storefront filters.</p></div></div>
         <form id="categoryForm" class="category-form">
@@ -107,7 +117,7 @@
           <button class="primary" type="submit">Save category</button>
           <button id="cancelCategory" type="button">Clear</button>
         </form>
-        <div class="table-wrap"><table><thead><tr><th>Category</th><th>Slug</th><th>Status</th><th>Action</th></tr></thead><tbody id="categoryRows"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Category</th><th>Slug</th><th>Image</th><th>Status</th><th>Action</th></tr></thead><tbody id="categoryRows"></tbody></table></div>
         <p id="categoryStatus" class="status" role="status" aria-live="polite"></p>
       </section>
     </div>
