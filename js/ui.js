@@ -393,10 +393,11 @@
       '  <div class="mobile-menu__foot">',
       '    <button class="mobile-menu__action" type="button" data-open-search aria-expanded="false" aria-haspopup="dialog">' + A.icons.search + '<span>Search</span></button>',
       '    <button class="mobile-menu__action" type="button" data-modal="account">' + A.icons.user + '<span data-account-label="menu">Sign in</span></button>',
+      '    <button class="mobile-menu__action" type="button" data-modal="contact"><span>Contact</span></button>',
       '    <button class="mobile-menu__action" type="button" data-open-wishlist aria-haspopup="dialog">' + A.icons.heart + '<span>Wishlist</span><span class="mobile-menu__count" data-menu-wishlist-count>0</span></button>',
       '    <a class="mobile-menu__action" href="cart.html" data-cart-link>' + A.icons.bag + '<span>Bag</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>',
       '  </div>',
-      '  <p class="mobile-menu__note">Free shipping on orders above \u20B9999 \u00B7 Easy 7-day returns</p>',
+      '  <p class="mobile-menu__note">India delivery · 3-day return request window</p>',
       '</div>'
     ].join('');
     document.body.appendChild(menuEl);

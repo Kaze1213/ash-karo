@@ -1,63 +1,23 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASH | Store dashboard</title>
-<link rel="stylesheet" href="dashboard.css">
-</head>
-<body>
-<header class="topbar"><a class="wordmark" href="../index.html">ASH<span>.</span></a><span>Store dashboard</span><a class="store-link" href="../index.html">View storefront ↗</a></header>
-<div class="layout">
-<nav class="sidebar" aria-label="Dashboard sections">
-<a href="#overview">Overview</a><a href="#product-list">Products</a><a href="#inventory">Inventory</a><a href="#category-editor">Categories</a>
-</nav>
-<main>
-<section id="overview" class="intro">
-<p class="eyebrow">ASH / Store management</p>
-<h1>Dashboard<span>.</span></h1>
-<p>Manage your catalogue, photographs and variant stock.</p>
-<div id="metrics" class="metrics" aria-live="polite"></div>
-</section>
-<section class="notice"><strong>Local publishing</strong><p>Open your repository folder to edit and save files on this device. Publish the saved changes to update the storefront. Orders, accounts and sales reporting are unavailable.</p>
-<button class="primary" id="open">Open repository folder</button><p id="status" role="status" aria-live="polite"></p></section>
-<section id="product-list"><p class="eyebrow">Catalogue</p><h2>Products</h2><p>Open the repository folder to edit a product or create a new one.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Status</th><th>Price</th><th></th></tr></thead><tbody id="productRows"></tbody></table></div><button id="createProduct" type="button">New product</button></section>
-<section id="inventory"><p class="eyebrow">Catalogue</p><h2>Inventory</h2><p>Stock by product and variant.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>SKU</th><th>Size</th><th>Colour</th><th>Stock</th></tr></thead><tbody id="inventoryRows"></tbody></table></div><button id="exportInventory" type="button">Export inventory CSV</button></section>
-<div id="workspace" hidden>
-    <section>
-      <h2>Products</h2>
-      <select id="products" aria-label="Choose product"></select>
-      <p><button id="new">New product</button> <button id="duplicate">Duplicate</button> <button id="archive">Archive</button></p>
-    </section>
-    <div id="product-editor"></div><form id="editor">
-      <section>
-        <h2>Product details</h2>
-        <div class="row"><label>Name<input name="name" required></label><label>URL slug<input name="id" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label></div>
-        <label>Description<textarea name="description" rows="4" required></textarea></label>
-        <label>Short description<input name="short"></label>
-        <div class="row"><label>Category<select name="category" required></select></label><label>Regular price (₹)<input name="mrp" type="number" min="1" step="1" required></label><label>Selling price (₹)<input name="price" type="number" min="1" step="1" required></label></div>
-        <label>Keywords, comma separated<input name="keywords"></label>
-        <div class="row"><label>Fabric<input name="fabric"></label><label>Fit<input name="fit"></label><label>Care<input name="care"></label></div>
-        <label><input name="featured" type="checkbox" style="display:inline;width:auto"> Featured</label>
-        <label><input name="newArrival" type="checkbox" style="display:inline;width:auto"> New arrival</label>
-        <label>Status<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
-      </section>
-      <section>
-        <h2>Colours and photographs</h2>
-        <p>Add a colour, then upload its actual product photographs. The first image is the primary image.</p>
-        <div id="colors"></div><button type="button" id="addColor">Add colour</button>
-      </section>
-      <section>
-        <h2>Variants</h2>
-        <p>Enter one row per size and colour combination.</p>
-        <div id="variants"></div><button type="button" id="addVariant">Add variant</button>
-      </section>
-      <button class="primary" type="submit">Save product and photographs</button>
-    </form>
-    <section>
-      <h2 id="category-editor">Categories</h2>
-      <div id="categories"></div>
-      <button id="addCategory">Add category</button> <button id="saveCategories" class="primary">Save categories</button>
-    </section>
-  </div>
-</main></div><script src="../tools/catalogue-editor.js"></script><script src="dashboard.js"></script></body></html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASH Store Studio</title><link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="studio.css"></head>
+<body><header class="topbar"><a class="wordmark" href="../index.html">ASH<span>.</span></a><span>Store Studio</span><a class="store-link" href="../index.html">View storefront ↗</a></header>
+<div class="layout"><nav class="sidebar" aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#products">Products</a><a href="#inventory">Inventory</a><a href="#orders">Orders</a><a href="#homepage">Homepage</a><a href="#policy">Store policy</a></nav>
+<main><section class="intro" id="overview"><p class="eyebrow">ASH / India store</p><h1>Store Studio<span>.</span></h1><p>Manage your catalogue and follow orders in this browser.</p>
+<div class="notice studio-notice"><strong>Local preview</strong><p>Changes and sample orders stay in this browser. This studio is not connected to Supabase and cannot accept real orders.</p><button id="enable" class="primary">Enable local preview</button></div>
+<div id="metrics" class="metrics"></div></section>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="products"><p class="eyebrow">Catalogue</p><h2>Products</h2><div class="table-wrap"><table><thead><tr><th>Product</th><th>Status</th><th>Price</th><th>Action</th></tr></thead><tbody id="productRows"></tbody></table></div>
+<button id="newProduct" type="button">New product</button>
+<form id="productForm" hidden><h3 id="formTitle">Product details</h3><div class="row"><label>Name<input name="name" required></label><label>Product ID (lowercase slug)<input name="id" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label></div>
+<div class="row"><label>Category<select name="category"></select></label><label>Price ₹<input name="price" type="number" min="1" required></label><label>MRP ₹<input name="mrp" type="number" min="1" required></label></div>
+<label>Description<textarea name="description" required></textarea></label><div class="row"><label>Fabric<input name="fabric"></label><label>Fit<input name="fit"></label><label>Care<input name="care"></label></div>
+<label>Variants, one per line as size | colour | SKU | stock<textarea name="variants" rows="4" placeholder="M | Black | TEE-B-M | 12" required></textarea></label>
+<button id="syncColors" type="button">Update colour photos</button><div id="photos"></div>
+<div class="row"><label>Status<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label><label><input name="featured" type="checkbox"> Featured</label><label><input name="newArrival" type="checkbox"> New arrival</label></div>
+<button class="primary" type="submit">Save product</button> <button id="cancelProduct" type="button">Cancel</button></form></section>
+<section id="inventory"><p class="eyebrow">Stock</p><h2>Inventory</h2><div class="table-wrap"><table><thead><tr><th>Product</th><th>SKU</th><th>Size</th><th>Colour</th><th>Stock</th></tr></thead><tbody id="inventoryRows"></tbody></table></div><button id="export">Export CSV</button></section>
+<section id="orders"><p class="eyebrow">Fulfilment</p><h2>Orders</h2><label>Filter by status<select id="orderFilter"><option>All</option><option>Pending</option><option>Confirmed</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option><option>Returned</option></select></label><div id="orderRows"></div></section>
+<section id="homepage"><p class="eyebrow">Editorial</p><h2>Homepage hero</h2><form id="heroForm"><label>Eyebrow<input name="kicker" value="Premium Look. Affordable Prices." required></label><label>Headline line one<input name="line1" value="STYLE THAT" required></label><label>Headline line two<input name="line2" value="DEFINES YOU." required></label><label>Caption<input name="caption" value="Everyday essentials. Modern fits. Honest prices." required></label><label>Replace hero photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="primary" type="submit">Save hero preview</button></form></section>
+<section id="policy"><p class="eyebrow">India only</p><h2>Store policy</h2><p>Currency INR ₹ · Delivery within India · Returns requested within 3 days of delivery.</p><p>Confirm eligibility and return shipping terms before launch.</p></section>
+</main></div><script src="../js/preview-data.js"></script><script src="studio.js"></script></body></html>

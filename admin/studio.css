@@ -1,0 +1,5 @@
+.studio-notice{border:1px solid #e6d3a9;padding:16px;border-radius:8px}.studio-notice p{margin:5px 0 12px}
+#productForm{border-top:1px solid #ddd;margin-top:20px;padding-top:12px}#productForm input[type=checkbox]{display:inline;width:auto}
+.photo-group{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0}.photo-group img{width:70px;height:80px;object-fit:cover}
+.order-card{border:1px solid #ddd;border-radius:8px;padding:14px;margin:12px 0}.order-card select{max-width:260px}.order-card p{margin:5px 0}
+[hidden]{display:none!important}

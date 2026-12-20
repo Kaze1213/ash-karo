@@ -24,29 +24,7 @@
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
-  <script>
-    (function () {
-      var bases = {
-        'oversized-graphic-tee': 'product-oversized-graphic-tee',
-        'essential-black-tee': 'product-essential-black-tee',
-        'minimal-white-tee': 'product-minimal-white-tee',
-        'relaxed-fit-casual-shirt': 'product-casual-shirt-navy',
-        'urban-printed-shirt': 'product-printed-shirt',
-        'utility-overshirt': 'product-utility-overshirt',
-        'premium-cargo-pants': 'product-cargo-pants',
-        'relaxed-utility-jeans': 'detail-jeans',
-        'pleated-wide-leg-trousers': 'product-wide-leg-trousers'
-      };
-      var base = bases[new URLSearchParams(location.search).get('id')];
-      if (!base) return;
-      var link = document.createElement('link');
-      link.rel = 'preload';
-      link.as = 'image';
-      link.href = base + '.jpg';
-      link.setAttribute('fetchpriority', 'high');
-      document.head.appendChild(link);
-    })();
-  </script>
+
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/shop.css">
@@ -214,8 +192,7 @@
     </div>
   </footer>
 
-<script src="js/app.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/preview-data.js"></script>
   <script src="js/boot.js"></script>
 </body>
 </html>

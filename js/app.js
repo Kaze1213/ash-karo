@@ -216,6 +216,7 @@
 
   function updateHeaderCounts() {
     const count = cartCount();
+    $$('[data-home-bag-count]').forEach(function (node) { node.textContent = String(count); });
     $$('[data-cart-count]').forEach(function (node) {
       node.textContent = String(count);
       node.hidden = count === 0;

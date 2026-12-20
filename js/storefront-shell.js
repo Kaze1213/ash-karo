@@ -23,14 +23,14 @@
       account: ['Account', 'Customer accounts are currently unavailable. You can save pieces in this browser.'],
       'size-guide': ['Size guide', 'Product measurements will appear here when the store provides a size chart.'],
       contact: ['Contact ASH', 'Support contact details have not been configured.'],
-      'shipping-returns': ['Shipping & returns', 'Shipping and return information is awaiting confirmation from the store.'],
-      'track-order': ['Track order', 'Order tracking is currently unavailable.'],
+      'shipping-returns': ['Shipping & returns', 'Delivery is within India. Return requests must be made within 3 days of delivery. Eligibility and return shipping details will be confirmed before launch.'],
+      'track-order': ['Track order', 'Live tracking is not connected. Local preview orders can be tracked on the tracking page.'],
       faqs: ['Frequently asked questions', 'Store information will be available here when configured.'],
       privacy: ['Privacy policy', 'The store has not published its privacy policy.'],
       terms: ['Terms of use', 'The store has not published its terms.']
     };
     const info = messages[name] || ['Store information', 'Information is not yet available.'];
-    A.openModal({ title: info[0], content: '<p>' + A.escapeHtml(info[1]) + '</p>', trigger: trigger });
+    A.openModal({ title: info[0], content: '<p>' + A.escapeHtml(info[1]) + '</p>' + (name === 'track-order' ? '<p><a href="track.html">Open order tracking</a></p>' : ''), trigger: trigger });
   }
   A.ready(function () {
     A.updateHeaderCounts();

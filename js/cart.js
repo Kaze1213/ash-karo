@@ -109,6 +109,12 @@
   }
 
   function initCart() {
+    if (window.ASH_PREVIEW_ENABLED) {
+      const checkout = $('#previewCheckout');
+      const unavailable = $('#checkoutUnavailable');
+      if (checkout) checkout.hidden = false;
+      if (unavailable) unavailable.textContent = 'Local preview checkout only. No payment will be collected.';
+    }
     const itemsRoot = $('#cartItems');
     const layout = $('#cartLayout');
     const empty = $('#cartEmpty');

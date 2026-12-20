@@ -1,5 +1,15 @@
 <!doctype html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checkout — ASH</title><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/components.css"></head>
-<body><main class="container"><section class="empty-state"><h1>Checkout unavailable<span class="accent">.</span></h1>
-<p>Orders cannot be placed at this time.</p><a class="btn btn--dark" href="cart.html">Return to bag</a></section></main></body></html>
+<title>Checkout preview — ASH</title><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/preview-checkout.css"></head>
+<body><main class="container preview-page"><a href="cart.html">← Back to bag</a><h1>Checkout preview<span class="accent">.</span></h1>
+<p class="preview-warning">Local demonstration only. Use fictional details. No payment or shipment will be made.</p>
+<section id="checkoutSummary"></section>
+<form id="checkoutForm" hidden><h2>Delivery details · India</h2>
+<label>Name<input name="name" required autocomplete="off"></label>
+<label>Address<input name="address" required autocomplete="off"></label>
+<label>City<input name="city" required autocomplete="off"></label>
+<label>State / union territory<select name="state" required><option value="">Select state</option></select></label>
+<label>PIN code<input name="pin" required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" title="Enter a six-digit Indian PIN code"></label>
+<p>Payment method · Cash on Delivery (preview)</p><button class="btn btn--dark" type="submit">Place preview order</button></form>
+<p id="checkoutStatus" role="status" aria-live="polite"></p></main>
+<script src="js/preview-data.js"></script><script src="js/preview-checkout.js"></script></body></html>

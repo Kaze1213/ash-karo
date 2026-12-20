@@ -8,6 +8,24 @@
     const response = await fetch('data/catalogue.json');
     if (!response.ok) throw new Error('Catalogue unavailable');
     const catalogue = await response.json();
+    if (window.ASH_PREVIEW) {
+      try {
+        const preview = await window.ASH_PREVIEW.read();
+        window.ASH_PREVIEW_ENABLED = preview.enabled;
+        if (preview.enabled) catalogue.products = preview.products;
+        if (preview.enabled && page === 'home' && preview.hero) {
+          const hero = preview.hero;
+          const set = (selector, value) => { const el = document.querySelector(selector); if (el && value) el.textContent = value; };
+          set('.hero__kicker', hero.kicker);
+          const lines = document.querySelectorAll('.hero__line');
+          if (lines[0]) lines[0].textContent = hero.line1;
+          if (lines[1]) lines[1].textContent = hero.line2;
+          set('.hero__text', hero.caption);
+          const img = document.querySelector('.hero__art img');
+          if (img && hero.image) img.src = hero.image;
+        }
+      } catch (error) { /* Published catalogue remains available without local storage. */ }
+    }
     for (const category of catalogue.categories || []) {
       categories[category.id] = { label: category.label };
     }

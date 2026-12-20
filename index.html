@@ -27,11 +27,12 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/home-editorial.css">
 </head>
 <body data-page="home">
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <aside class="announcement" aria-label="Store announcement">
+  <aside class="announcement" aria-label="Store announcement" hidden>
     <div class="container announcement__inner">
       <p class="announcement__meta">INDIA · INR ₹</p>
       <p class="announcement__center">Menswear essentials <span class="accent">·</span> ASH Collection</p>
@@ -41,17 +42,14 @@
 
   <header class="site-header">
     <div class="container header__inner">
-      <a class="brand" href="index.html" aria-label="Ashcollection home">
-        <svg class="brand__svg" viewBox="0 0 106 42" aria-hidden="true" focusable="false"><text class="brand__ash" x="0" y="32" textLength="93" lengthAdjust="spacingAndGlyphs">ASH</text><rect class="brand__dot" x="97.5" y="22.5" width="6.5" height="6.5"></rect><text class="brand__collection" x="0" y="41" textLength="104" lengthAdjust="spacing">COLLECTION</text></svg>
-      </a>
+      <a class="brand home-brand" href="index.html" aria-label="Ashcollection home"><strong>ASH</strong><span>COLLECTION &amp; JEANS</span></a>
       <nav class="main-nav" aria-label="Primary">
         <ul>
           <li><a href="index.html" data-nav="home">Home</a></li>
           <li><a href="shop.html" data-nav="shop">Shop</a></li>
-          <li><a href="shop.html?sort=newest" data-nav="new">New Arrivals</a></li>
-          <li><a href="shop.html?category=tshirts" data-nav="tshirts">T-Shirts</a></li>
-          <li><a href="shop.html?category=shirts" data-nav="shirts">Shirts</a></li>
-          <li><a href="shop.html?category=bottomwear" data-nav="bottomwear">Bottomwear</a></li>
+          <li><a href="shop.html" data-nav="collections">Collections</a></li>
+          <li><a href="#story" data-nav="about">About Us</a></li>
+          <li><button type="button" data-modal="contact">Contact</button></li>
         </ul>
       </nav>
       <div class="header-actions">
@@ -68,7 +66,7 @@
         </button>
         <a class="icon-btn cart-link" href="cart.html" data-cart-link aria-label="Bag, 0 items">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14l-1 13H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>
-          <span class="cart-count" data-cart-count hidden>0</span>
+          <span class="home-bag-label">BAG (<span data-home-bag-count>0</span>)</span><span class="cart-count" data-cart-count hidden>0</span>
         </a>
         <button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-label="Open menu">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18M3 12h18M3 17h18"></path></svg>
@@ -81,13 +79,12 @@
     <section class="hero" aria-labelledby="heroTitle">
       <div class="hero__inner">
         <div class="hero__copy">
-          <p class="hero__kicker">Ashcollection / New Season</p>
+          <p class="hero__kicker">Premium Look. Affordable Prices.</p>
           <h1 class="hero__title" id="heroTitle">
             <span class="hero__line">STYLE THAT</span>
             <span class="hero__line">DEFINES YOU<span class="accent">.</span></span>
           </h1>
-          <p class="hero__sub">Premium Look. Affordable Prices.</p>
-          <p class="hero__text">Modern menswear essentials — relaxed tees, easy shirts and everyday bottomwear, cut to look sharp and priced to stay honest.</p>
+          <p class="hero__text">Everyday essentials. Modern fits.<br>Honest prices.</p>
           <div class="hero__actions">
             <a class="btn btn--dark btn--lg" href="shop.html">SHOP NOW
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>
@@ -96,8 +93,7 @@
           </div>
         </div>
         <div class="hero__art">
-          <div class="editorial-art" aria-hidden="true"><span>ASH<i>.</i></span></div>
-          <span class="hero__tag"><span class="dot"></span>New season · Drop 01</span>
+          <img src="assets/home/editorial-reference.png" alt="" fetchpriority="high" width="1042" height="836">
         </div>
       </div>
     </section>
@@ -266,8 +262,7 @@
     </div>
   </footer>
 
-<script src="js/app.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/preview-data.js"></script>
   <script src="js/boot.js"></script>
 </body>
 </html>
