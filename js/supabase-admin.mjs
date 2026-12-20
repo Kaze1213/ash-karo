@@ -135,10 +135,12 @@ export class SupabaseAdminApi {
 
   async verifyAdmin() {
     const user = await this.currentUser();
-    const rows = await this.request('/rest/v1/store_admins?select=user_id&user_id=eq.' +
-      encodeURIComponent(user.id) + '&limit=1');
-    if (!Array.isArray(rows) || rows.length !== 1) {
-      throw new Error('This account is not authorised to manage ASH. Ask the owner to grant admin access in Supabase.');
+    const authorised = await this.request('/rest/v1/rpc/is_store_admin', {
+      method: 'POST',
+      body: {}
+    });
+    if (authorised !== true) {
+      throw new Error('This account is not authorised to manage ASH. Ask the owner to grant admin or super_admin role in Supabase.');
     }
     return user;
   }
