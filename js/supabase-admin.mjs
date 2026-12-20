@@ -168,9 +168,50 @@ export class SupabaseAdminApi {
         name: category.name,
         description: category.description || null,
         sort_order: Number(category.sort_order) || 0,
-        is_active: category.is_active !== false
+        is_active: category.is_active !== false,
+        image_url: category.image_url || null
       }
     });
+  }
+
+  async listStoreSettings() {
+    const rows = await this.request('/rest/v1/store_settings?select=key,value', { public: true });
+    return Object.fromEntries((rows || []).map(row => [row.key, row.value]));
+  }
+
+  async saveStoreSetting(key, value) {
+    return this.request('/rest/v1/store_settings?on_conflict=key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: { key, value }
+    });
+  }
+
+  async uploadAsset(folder, name, file) {
+    const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+    const extension = extensions[file.type];
+    if (!extension) throw new Error('Use JPG, PNG or WebP images.');
+    if (file.size > 5 * 1024 * 1024) throw new Error('Each image must be 5 MB or smaller.');
+    const token = await this.accessToken();
+    const cleanFolder = String(folder).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    const cleanName = String(name).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    const path = 'site-assets/' + cleanFolder + '/' + cleanName + '-' + crypto.randomUUID() + '.' + extension;
+    const url = this.url + '/storage/v1/object/product-images/' +
+      path.split('/').map(encodeURIComponent).join('/');
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        apikey: this.key,
+        Authorization: 'Bearer ' + token,
+        'Content-Type': file.type,
+        'cache-control': '3600',
+        'x-upsert': 'false'
+      },
+      body: file
+    });
+    await this.parseOrThrow(response, 'Store image upload failed');
+    return this.url + '/storage/v1/object/public/product-images/' +
+      path.split('/').map(encodeURIComponent).join('/');
   }
 
   async listProducts() {
