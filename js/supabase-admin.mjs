@@ -148,8 +148,8 @@ export class SupabaseAdminApi {
   publicImageUrl(value, bucket = 'product-images') {
     if (!value) return '';
     const raw = String(value).trim();
-    if (/^https?:\\/\\//i.test(raw)) return raw;
-    const path = raw.replace(/^\\/+/, '').replace(new RegExp('^' + bucket + '\\/'), '');
+    if (/^https?:\/\//i.test(raw)) return raw;
+    const path = raw.replace(/^\/+/, '').replace(new RegExp('^' + bucket + '\\/'), '');
     return this.url + '/storage/v1/object/public/' + bucket + '/' +
       path.split('/').map(encodeURIComponent).join('/');
   }
