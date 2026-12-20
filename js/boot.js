@@ -12,10 +12,12 @@
     for (const category of catalogue.categories || []) {
       categories[category.id] = {
         label: category.label,
-        description: category.description || ''
+        description: category.description || '',
+        image: category.image || ''
       };
     }
 
+    window.ASH_SETTINGS = catalogue.settings || {};
     products = (catalogue.products || []).filter(function (product) {
       return product.status === 'published' && product.id && product.name &&
         categories[product.category] && Number.isFinite(product.price) && product.price > 0 &&
@@ -51,6 +53,39 @@
     notice.setAttribute('role', 'status');
     notice.textContent = 'The collection is temporarily unavailable. Please refresh in a moment.';
     document.body.prepend(notice);
+  }
+
+  if (page === 'home') {
+    const heroUrl = window.ASH_SETTINGS?.homepage?.image_url;
+    const heroArt = document.querySelector('.hero__art .editorial-art');
+    if (heroUrl && heroArt) {
+      const heroImage = document.createElement('img');
+      heroImage.src = heroUrl;
+      heroImage.alt = 'ASH Collection campaign';
+      heroImage.loading = 'eager';
+      heroImage.decoding = 'async';
+      heroArt.replaceWith(heroImage);
+    }
+    const categoryLinks = {
+      tshirts: 'tshirts',
+      shirts: 'shirts',
+      bottomwear: 'bottomwear'
+    };
+    Object.entries(categoryLinks).forEach(function ([slug, categoryId]) {
+      const category = categories[categoryId];
+      const card = document.querySelector('.category-card[href*="category=' + slug + '"]');
+      const placeholder = card?.querySelector('.category-art');
+      if (category?.image && placeholder) {
+        const picture = document.createElement('picture');
+        const image = document.createElement('img');
+        image.src = category.image;
+        image.alt = category.label + ' collection';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        picture.append(image);
+        placeholder.replaceWith(picture);
+      }
+    });
   }
 
   window.ASH_DATA = {
