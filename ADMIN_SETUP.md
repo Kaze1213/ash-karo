@@ -8,12 +8,12 @@ This repository deploys a static storefront and a browser-based admin. Product w
 - `js/catalogue-source.mjs`: public read-only catalogue adapter used by the storefront.
 - `js/supabase-admin.mjs`: browser-side Auth, REST and Storage client.
 - `supabase/migrations/202612190001_hosted_admin_catalogue.sql`: owner allow-list, RLS, product-save RPC and image bucket.
-- Product catalogue is stored in the Supabase database; uploaded photographs are stored in the public `ash-products` bucket.
+- Product catalogue is stored in the Supabase database; uploaded photographs use the existing public `product-images` bucket.
 
 ## One-time Supabase setup
 
 1. Open the ASH Supabase project and go to SQL Editor.
-2. First run `supabase/verify_catalogue_schema.sql`. Every row must show PRESENT. The migration expects `products.tags` to be a `text[]` column and the catalogue relationships described by `PHASE2.md`. Stop and review any MISSING row or incompatible type before continuing.
+2. First run `supabase/verify_catalogue_schema.sql`. Existing installations may show missing compatibility columns; the migration adds these in place and backfills legacy category images, product care, product status and image paths. Stop if core tables or relationships are missing.
 3. Only after the schema check passes, paste and run the complete file `supabase/migrations/202612190001_hosted_admin_catalogue.sql`. The migration runs in a transaction; if a statement fails, the transaction should roll back.
 4. In Authentication → Users, create the owner's admin account using an email and a strong password.
 5. Copy that user's UUID from the Users list.
@@ -22,7 +22,7 @@ This repository deploys a static storefront and a browser-based admin. Product w
    `insert into public.store_admins (user_id) values ('OWNER-USER-UUID') on conflict (user_id) do nothing;`
 
    Do not use a customer account UUID. This allow-list is what makes a signed-in user an ASH administrator.
-7. Confirm that Storage contains a public bucket named `ash-products`. The migration creates it and limits uploads to JPG, PNG and WebP, 5 MB per file.
+7. Confirm that Storage contains the existing public bucket named `product-images`. The migration reuses it and sets uploads to JPG, PNG and WebP, 5 MB per file. Existing `storage_path` photo references are retained and exposed through the new `url` compatibility column.
 
 The migration replaces row-level policies only on `categories`, `products`, `product_images` and `product_variants`. It leaves carts, profiles, orders and other commerce tables untouched. Existing catalogue policies on those four tables are replaced so old permissive policies cannot override the owner-only write rules.
 
@@ -57,7 +57,7 @@ Redeploy after changing environment variables.
 
 ## Before launch
 
-- Add real product photography, SKU data and physically verified stock. The database is deliberately not seeded with fake products.
+- Add real product photography, verify generated product SKUs, and physically count stock. Legacy `in_stock` flags do not contain quantities, so new `stock` values start at zero and must be entered accurately. The database is deliberately not seeded with fake products.
 - Confirm shipping charge, free-shipping threshold, delivery areas, dispatch time, returns/refunds, business address/contact details and GST/tax treatment before opening checkout.
 - Checkout and payment processing are not enabled by this admin release. Do not accept payment for an order until a server-side order flow, Razorpay order creation, signature/webhook verification, inventory reservation and order notifications have been implemented and tested.
 - Verify the admin login, product publish/unpublish, photo upload, storefront listing and mobile layout in the deployed Preview before merging to the production branch.
