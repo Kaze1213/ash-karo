@@ -20,9 +20,8 @@
       A.renderProductGrid(bestGrid, best);
     }
     [newGrid, bestGrid].filter(Boolean).forEach(function (grid) {
-      if (!grid.children.length) {
-        grid.innerHTML = '<p class="catalogue-empty">The collection is being prepared. Check back for published pieces.</p>';
-      }
+      const section = grid.closest('section');
+      if (section) section.hidden = !grid.children.length;
     });
   }
 
@@ -158,8 +157,9 @@
       if (emptyState) emptyState.hidden = list.length > 0;
       if (clearButton) clearButton.hidden = isDefault();
       if (countNode) {
+        countNode.hidden = list.length === 0;
         const countText = list.length + (list.length === 1 ? ' product' : ' products');
-        countNode.textContent = state.q
+        countNode.textContent = !list.length ? '' : state.q
           ? countText + ' for \u201C' + state.q + '\u201D'
           : countText;
       }

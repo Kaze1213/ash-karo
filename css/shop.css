@@ -868,3 +868,5 @@
   background: #fff;
   color: inherit;
 }
+/* Keep the heading compact when the collection has no count to show. */
+.page-head__aside:has([hidden]) { display: none; }
