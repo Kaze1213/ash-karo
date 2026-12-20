@@ -6,7 +6,7 @@ function publicImageUrl(value, config = catalogueConfig) {
   if (/^https?:\/\//i.test(raw)) return raw;
   const bucket = 'product-images';
   const path = raw.replace(/^\/+/, '').replace(/^product-images\//, '');
-  return config.url.replace(/\\/+$/, '') + '/storage/v1/object/public/' + bucket + '/' +
+  return config.url.replace(/\/+$/, '') + '/storage/v1/object/public/' + bucket + '/' +
     path.split('/').map(encodeURIComponent).join('/');
 }
 
