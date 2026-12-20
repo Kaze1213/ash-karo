@@ -8,7 +8,18 @@
     const response = await fetch('data/catalogue.json');
     if (!response.ok) throw new Error('Catalogue unavailable');
     const catalogue = await response.json();
-    if (window.ASH_PREVIEW) {
+    try {
+      const liveResponse = await fetch('/api/catalogue');
+      if (liveResponse.ok) {
+        const live = await liveResponse.json();
+        if (live.source === 'supabase' && Array.isArray(live.products) && Array.isArray(live.categories)) {
+          catalogue.products = live.products;
+          catalogue.categories = live.categories;
+          window.ASH_LIVE_CATALOGUE = true;
+        }
+      }
+    } catch (error) { /* Local catalogue remains available when the connection is unavailable. */ }
+    if (window.ASH_PREVIEW && !window.ASH_LIVE_CATALOGUE) {
       try {
         const preview = await window.ASH_PREVIEW.read();
         window.ASH_PREVIEW_ENABLED = preview.enabled;
@@ -32,7 +43,7 @@
     products = (catalogue.products || []).filter(function (p) {
       return p.status === 'published' && p.id && p.name && categories[p.category] &&
         Number.isFinite(p.price) && p.price > 0 && Array.isArray(p.variants) &&
-        p.variants.length > 0 && Array.isArray(p.colors) &&
+        (p.variants.length > 0 || window.ASH_LIVE_CATALOGUE) && Array.isArray(p.colors) &&
         p.colors.length && p.colors.every(function (c) { return Array.isArray(c.images) && c.images.length; });
     }).map(function (p, index) {
       return Object.assign({}, p, {

@@ -305,7 +305,7 @@
         '      <span class="qty-value" data-qty-value aria-live="polite">1</span>',
         '      <button type="button" class="qty-btn" data-pdp-qty="1" aria-label="Increase quantity">' + A.icons.plus + '</button>',
         '    </div>',
-        '    <button class="btn btn--dark" type="submit">ADD TO BAG</button>',
+        '    <button class="btn btn--dark" type="submit"' + (product.variants.some(function (v) { return v.stock > 0; }) ? '' : ' disabled') + '>ADD TO BAG</button>',
         '  </div>',
 
         '  <button class="pdp-save" type="button" data-wishlist="' + product.id + '" aria-pressed="' + A.isWishlisted(product.id) + '">' + A.icons.heart + '<span data-wishlist-label>' + (A.isWishlisted(product.id) ? 'SAVED TO WISHLIST' : 'SAVE TO WISHLIST') + '</span></button>',

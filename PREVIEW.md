@@ -12,6 +12,8 @@ Use fictional contact details. Preview data lives in the browser's IndexedDB and
 
 The homepage uses a crop of the supplied reference image with live HTML text and controls. The original reference has text and navigation baked in, so the crop and CSS approximate the composition. The other storefront page designs are preserved.
 
-Store Studio currently covers local product, variant, stock, hero and order previews. The checkout is a simulation. Supabase integration, hosted administration, customer accounts, actual payments, shipping, notifications, reviews and coupons remain unconnected. Connect the existing Supabase project and confirm its data model before planning the live migration. The three-day return request window is shown from delivery as an assumption. Return eligibility and shipping costs still need business confirmation.
+Store Studio currently covers local product, variant, stock, hero and order previews. The checkout is a simulation. Hosted administration, customer accounts, actual payments, shipping, notifications, reviews and coupons remain unconnected. The three-day return request window is shown from delivery as an assumption. Return eligibility and shipping costs still need business confirmation.
+
+The storefront now attempts a read-only catalogue connection through `/api/catalogue`. The Vercel function uses the project's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY` environment values when available. The dashboard includes a read-only connected catalogue view. The adapter assumes the columns visible in the supplied screenshots and uses `inventory.quantity` for availability. It has not been verified against the live project. Local preview remains available when the connection is unavailable.
 
 Run `node --test tests/*.test.cjs` and `node scripts/build.mjs` to verify the existing tests and build. Do not use this preview to accept real orders.
