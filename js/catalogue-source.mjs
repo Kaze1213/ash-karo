@@ -103,9 +103,21 @@ export async function loadCatalogue(config = catalogueConfig, fetcher = fetch) {
 
   const categoryQuery = 'select=id,slug,name,description,image_url,sort_order,is_active&is_active=eq.true&order=sort_order.asc,id.asc';
   const productQuery = 'select=id,slug,name,category_id,sku,short_description,description,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,product_images(url,color,sort_order,is_primary),product_variants(sku,size,color,color_hex,stock,is_active,sort_order)&status=eq.published&order=published_at.desc,id.asc';
-  const [categories, products] = await Promise.all([
+  const [categories, products, settingsResponse] = await Promise.all([
     readPages('categories', categoryQuery),
-    readPages('products', productQuery)
+    readPages('products', productQuery),
+    fetcher(base + 'store_settings?select=key,value&key=eq.homepage', {
+      headers: { apikey: config.publishableKey, Authorization: 'Bearer ' + config.publishableKey },
+      cache: 'no-store'
+    })
   ]);
-  return normalizeCatalogue(categories, products, config);
+  let settings = {};
+  if (settingsResponse.ok) {
+    const rows = await settingsResponse.json();
+    settings = Object.fromEntries((rows || []).map(row => [row.key, row.value]));
+  } else if (settingsResponse.status !== 404) {
+    const detail = await settingsResponse.text().catch(() => '');
+    throw new Error('Supabase homepage settings request failed (' + settingsResponse.status + '). ' + detail.slice(0, 180));
+  }
+  return { ...normalizeCatalogue(categories, products, config), settings };
 }
