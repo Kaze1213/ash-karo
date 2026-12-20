@@ -187,17 +187,24 @@ function renderHeroImage() {
 }
 async function loadDashboard() {
   message($('catalogueStatus'), 'Loading catalogue…');
-  const [nextCategories, nextProducts, nextSettings] = await Promise.all([
-    api.listCategories(), api.listProducts(), api.listStoreSettings()
+  const [nextCategories, nextProducts, settingsResult] = await Promise.all([
+    api.listCategories(),
+    api.listProducts(),
+    api.listStoreSettings().then(value => ({ ok: true, value })).catch(error => ({ ok: false, error }))
   ]);
   categories = Array.isArray(nextCategories) ? nextCategories : [];
   products = Array.isArray(nextProducts) ? nextProducts : [];
-  storeSettings = nextSettings || {};
+  storeSettings = settingsResult.ok ? (settingsResult.value || {}) : {};
   renderHeroImage();
   renderMetrics();
   renderProducts();
   renderCategories();
   renderCategoryOptions($('productCategory').value);
+  if (!settingsResult.ok) {
+    console.warn('ASH homepage image settings are unavailable:', settingsResult.error);
+    message($('catalogueStatus'), 'Products loaded. Homepage image manager needs its Supabase migration: 202612200001_homepage_visual_manager.sql', 'error');
+    return;
+  }
   message($('catalogueStatus'), 'Connected. Changes are saved to Supabase.', 'success');
 }
 function addPhotoPreview(root, image, onRemove) {
