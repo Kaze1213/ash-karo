@@ -17,3 +17,15 @@ test('maps paise, colour photos and inventory quantity for storefront', () => {
   assert.equal(p.colors[0].images[0],'https://example.com/tee.jpg');
   assert.equal(p.category,'tshirts');
 });
+
+test('keeps products visible without confirmed inventory', () => {
+  const { products } = adaptCatalogue({
+    categories:[{ id:'c', name:'Shirts' }],
+    products:[{ id:'p', slug:'shirt', name:'Shirt', category_id:'c', price_paise:59900 }],
+    product_variants:[{ id:'v', product_id:'p', size:'M', color:'Black', stock:8 }],
+    product_images:[], inventory:null
+  });
+  assert.equal(products.length,1);
+  assert.equal(products[0].availabilityKnown,false);
+  assert.equal(products[0].variants[0].stock,0);
+});

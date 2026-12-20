@@ -13,12 +13,17 @@ module.exports = async function catalogue(req, res) {
     // Legacy Supabase public keys are JWTs. New publishable keys use apikey only.
     if (key.split('.').length === 3) headers.Authorization = 'Bearer '+key;
     const entries = await Promise.all(names.map(async name => {
-      const response = await fetch(url.replace(/\/$/,'')+'/rest/v1/'+name+'?select=*', { headers });
-      if (!response.ok) {
-        console.error('Catalogue read failed',name,response.status);
-        throw Error('Catalogue unavailable');
+      try {
+        const response = await fetch(url.replace(/\/$/,'')+'/rest/v1/'+name+'?select=*', { headers });
+        if (!response.ok) {
+          console.error('Catalogue read failed',name,response.status);
+          throw Error('Catalogue unavailable');
+        }
+        return [name,await response.json()];
+      } catch (error) {
+        if (name === 'inventory') return [name,null];
+        throw error;
       }
-      return [name,await response.json()];
     }));
     res.statusCode = 200; res.end(JSON.stringify({ source:'supabase', ...adaptCatalogue(Object.fromEntries(entries)) }));
   } catch (error) { res.statusCode = 503; res.end(JSON.stringify({ error:'Catalogue connection unavailable', code:'catalogue_unavailable' })); }

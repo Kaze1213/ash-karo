@@ -378,7 +378,7 @@
     const image = color.images[0];
     const discount = discountPct(product);
     const inStock = product.variants.some(function (v) { return v.stock > 0; });
-    const badge = !inStock ? '<span class="badge">Out of stock</span>' : product.badge ? '<span class="badge badge--new">' + escapeHtml(product.badge) + '</span>' : '';
+    const badge = product.availabilityKnown === false ? '<span class="badge">Availability unavailable</span>' : !inStock ? '<span class="badge">Out of stock</span>' : product.badge ? '<span class="badge badge--new">' + escapeHtml(product.badge) + '</span>' : '';
     const active = isWishlisted(product.id);
     const href = 'product.html?id=' + encodeURIComponent(product.id);
     return [

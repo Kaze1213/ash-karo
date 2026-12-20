@@ -285,7 +285,7 @@
         '<h1 class="pdp-title">' + A.escapeHtml(product.name) + '</h1>',
         Number(product.rating) > 0 ? '<p class="pdp-rating" aria-label="Rated ' + Number(product.rating).toFixed(1) + ' out of 5 from ' + product.reviews + ' reviews"><span class="pdp-star" aria-hidden="true">\u2605</span> ' + Number(product.rating).toFixed(1) + ' <span>(' + product.reviews + ' reviews)</span></p>' : '',
         '<div class="pdp-price"><strong>' + A.money(product.price) + '</strong>' + (A.discountPct(product) ? '<span class="mrp">' + A.money(product.mrp) + '</span><span class="discount">' + A.discountPct(product) + '% OFF</span>' : '') + '</div>',
-        product.variants.some(function (v) { return v.stock > 0; }) ? '' : '<p class="tax-note">Out of stock</p>',
+        product.variants.some(function (v) { return v.stock > 0; }) ? '' : '<p class="tax-note">' + (product.availabilityKnown === false ? 'Availability unavailable' : 'Out of stock') + '</p>',
         '<p class="pdp-short">' + A.escapeHtml(product.short) + '</p>',
         '<form class="pdp-form" id="pdpForm" novalidate>',
         '  <div class="option-block">',
