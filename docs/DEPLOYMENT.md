@@ -32,13 +32,16 @@ Those files describe a separate clean-room schema and do not match the database
 already holding your products, orders, roles and inventory. They are now kept under
 `supabase/bootstrap-reference/` for reference only.
 
-For the existing project, first run the read-only report in
-`supabase/EXISTING_PROJECT_PREFLIGHT.sql`. The only active migration in this branch
-is the additive `202612210001_existing_supabase_compat.sql`; it adds the missing
-catalogue aliases and admin support tables without replacing your existing schema.
-Do not deploy Edge Functions or enable checkout until the function report confirms
-the order/payment RPCs and their signatures match this frontend. Function deployment
-needs the CLI or Dashboard function editor.
+For the existing project, first run the read-only reports in
+`supabase/EXISTING_PROJECT_PREFLIGHT.sql` and
+`supabase/EXISTING_PROJECT_MIGRATION_CHECK.sql`. The active migrations are ordered:
+`202612210001_existing_supabase_compat.sql` adds compatibility columns and admin
+support tables; `202612210002_existing_storefront_rpcs.sql` adds checkout, order,
+inventory and admin RPCs; `202612210003_existing_schema_repair.sql` is an idempotent
+repair guard for catalogue aliases and admin support objects if an earlier step was
+skipped or partially applied. All are additive. Do not deploy Edge Functions or
+enable checkout until the migration check confirms the required columns and RPCs
+exist. Function deployment needs the CLI or Dashboard function editor.
 
 ---
 
@@ -60,18 +63,20 @@ needs the CLI or Dashboard function editor.
    supabase migration list
    ```
 
-   Confirm the only pending migration is
-   `202612210001_existing_supabase_compat.sql`. If any `0001`–`0007` migration
-   appears, stop: the local checkout is wrong or the old files are still active.
-   Then run `supabase db push`. This migration is additive; it does not modify
-   existing products, prices, stock quantities, orders, customers, roles or storage
-   objects.
+   Confirm the pending migrations are the three timestamped existing-project
+   migrations above, in order. If any old `0001`–`0007` bootstrap migration appears,
+   stop: the local checkout is wrong or the archived files have been reintroduced.
+   Then run `supabase db push` after reviewing the CLI plan. These migrations add
+   columns, support tables, triggers and RPCs; stock reconciliation is narrowly
+   limited to untouched zero-quantity inventory rows with a positive legacy variant
+   stock mirror and no order/movement history. They do not drop existing products,
+   customers, roles, orders or storage objects.
 4. Compare the report against the existing project's real table columns,
    enum labels, RPC signatures, triggers, RLS policies and buckets. Do not expect
    the greenfield-only 24-table layout or `site-assets` bucket from the archived
    reference schema.
 5. Only after the preflight has been reviewed and the compatibility branch approved,
-   apply the one additive migration. Then run Dashboard → Advisors → Security
+   apply the three ordered additive migrations. Then run Dashboard → Advisors → Security
    Advisor and Database → Advisors → Performance Advisor.
 
 > If you later change schema: add a new migration file; never edit applied ones or

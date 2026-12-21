@@ -68,7 +68,9 @@ Deno.serve(async (req) => {
     });
     payment = await payRes.json().catch(() => payment);
   }
-  if (!payRes.ok || !["captured", "authorized"].includes(payment.status)) {
+  if (!payRes.ok || payment.status !== "captured") {
+    // An authorised payment is not money captured by the store. Keep the ASH
+    // order pending; the webhook or a later retry can confirm after capture.
     return json({ ok: false, error: "PAYMENT_NOT_CAPTURED", status: payment.status || "unknown" }, 409);
   }
 

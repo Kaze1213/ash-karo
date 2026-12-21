@@ -1,7 +1,14 @@
 # Test Report — what was executed, what is blocked
 
-Last run: 2026-12-21, branch `ash-production-build` (includes the owner-requested
+Last recorded baseline run: 2026-12-21, branch `ash-production-build` (includes the owner-requested
 storefront restyle; see §3.6).
+
+**Branch-specific status:** the test counts below are historical mock-build results,
+not a fresh run of the current existing-Supabase compatibility branch. The active
+migration set and payment/build compatibility tests have changed since that run.
+A GitHub Actions workflow has been added to re-run the Node test suite on this
+branch; live PostgreSQL, RLS, Storage, Edge Functions and Razorpay test-mode execution
+remain unverified until the owner runs the migration and test checklist.
 
 ## 1. Test environment
 

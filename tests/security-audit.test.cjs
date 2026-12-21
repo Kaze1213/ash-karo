@@ -193,7 +193,11 @@ test('existing Supabase compatibility preserves super_admin and legacy schema ma
 
 test('migrations are ordered, additive and contain no destructive statements', () => {
   const files = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort();
-  assert.deepEqual(files, ['202612210001_existing_supabase_compat.sql'], 'only the existing-project additive migration may be active; bootstrap SQL must remain archived');
+  assert.deepEqual(files, [
+    '202612210001_existing_supabase_compat.sql',
+    '202612210002_existing_storefront_rpcs.sql',
+    '202612210003_existing_schema_repair.sql'
+  ], 'only the three ordered existing-project additive migrations may be active; bootstrap SQL must remain archived');
   for (const f of files) {
     const txt = read('supabase/migrations/' + f);
     assert.ok(!/\bdrop\s+table\b/i.test(txt), 'destructive DROP TABLE in ' + f);
@@ -202,7 +206,10 @@ test('migrations are ordered, additive and contain no destructive statements', (
     // Migrations must never delete existing rows at migration time. (DELETE statements
     // inside SECURITY DEFINER function bodies are runtime logic and are not matched
     // here because they are indented inside `as $$ ... $$` blocks.)
-    const topLevelDelete = txt.replace(/as \$\$[\s\S]*?\$\$;/g, '').match(/^\s*delete\s+from\s+public\./im);
+    const withoutFunctionBodies = txt
+      .replace(/as \$function\$[\s\S]*?\$function\$;/g, '')
+      .replace(/as \$\$[\s\S]*?\$\$;/g, '');
+    const topLevelDelete = withoutFunctionBodies.match(/^\s*delete\s+from\s+public\./im);
     assert.equal(topLevelDelete, null, 'migration-time data deletion in ' + f);
   }
   assert.match(adminSql, /private\.require_admin\(\)/);

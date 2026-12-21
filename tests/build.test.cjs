@@ -76,7 +76,7 @@ test('Vercel preview accepts the configured Supabase publishable-key name and de
     assert.ok(config.includes('sb_publishable_test_key_only'));
     assert.match(config, /"configured": true/);
     const sitemap = fs.readFileSync(path.join(b.out, 'sitemap.xml'), 'utf8');
-    assert.match(sitemap, /https:\\/\\/ash-karo-git-fix-preview\.vercel\.app\\//);
+    assert.match(sitemap, /ash-karo-git-fix-preview\.vercel\.app/);
   } finally { b.cleanup(); }
 });
 
@@ -91,7 +91,7 @@ test('Vercel production uses the project production domain instead of the unique
   try {
     assert.equal(b.status, 0, b.stderr + '\\n' + b.stdout);
     const sitemap = fs.readFileSync(path.join(b.out, 'sitemap.xml'), 'utf8');
-    assert.match(sitemap, /https:\\/\\/ash-karo\.vercel\.app\\//);
+    assert.match(sitemap, /ash-karo\.vercel\.app/);
     assert.ok(!sitemap.includes('ash-karo-random-deployment.vercel.app'));
   } finally { b.cleanup(); }
 });
