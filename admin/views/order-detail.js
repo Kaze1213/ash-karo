@@ -37,7 +37,7 @@ export async function renderOrderDetail(orderId) {
   const notes = Array.isArray(order.order_notes) ? order.order_notes.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) : [];
   const history = Array.isArray(order.order_status_history) ? order.order_status_history.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) : [];
   const addr = order.shipping_address || {};
-  const transitions = (TRANSITIONS[order.status] || []).filter((next) => next !== 'refunded' || order.payment_status === 'paid');
+  const transitions = TRANSITIONS[order.status] || [];
   const canRecordRefund = order.payment_status === 'paid' && ['returned', 'cancelled'].includes(order.status);
   const units = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
   const total = Number(order.total_paise) || 0;
