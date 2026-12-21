@@ -71,12 +71,8 @@ function heroTab(host) {
     if (title2.length < 1 || title2.length > 40) errs.title_line2 = 'Headline line 2 is required (1–40 characters).';
     if (!maxLen(subtitle, 120)) errs.subtitle = 'Keep the subheading to 120 characters or fewer.';
     if (!maxLen(text, 400)) errs.text = 'Keep the intro paragraph to 400 characters or fewer.';
-    if (c1l && !c1h) errs.cta1_href = 'Add a link for the primary button or clear its label.';
-    if (!c1l && c1h) errs.cta1_label = 'Add a label for the primary button or clear its link.';
-    if (c1l && !validLink(c1h)) errs.cta1_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
-    if (c2l && !c2h) errs.cta2_href = 'Add a link for the secondary button or clear its label.';
-    if (!c2l && c2h) errs.cta2_label = 'Add a label for the secondary button or clear its link.';
-    if (c2l && !validLink(c2h)) errs.cta2_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
+    if (!c1Hidden && c1h && !validLink(c1h)) errs.cta1_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
+    if (!c2Hidden && c2h && !validLink(c2h)) errs.cta2_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
     const image_url = img.getUrl(); const image_alt = img.getAlt();
     img.showAltError('');
     if (image_url && !image_alt) { img.showAltError('Add alt text describing the hero image.'); errs.form = 'Add alt text for the hero image.'; }
