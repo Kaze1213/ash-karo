@@ -141,6 +141,89 @@ create trigger inventory_movement_type_compat
 before insert on public.inventory_movements
 for each row execute function private.set_inventory_movement_type();
 
+-- Preserve the original order transition helper, but only release held stock
+-- for a cancellation when this order actually reserved it. Physical returns
+-- always add the returned quantity back to inventory.
+create or replace function private.apply_order_status(
+  p_order_id uuid,
+  p_to public.order_status,
+  p_actor uuid,
+  p_note text,
+  p_stock_reason text default 'order_cancelled',
+  p_only_if_unpaid boolean default false
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  o public.orders%rowtype;
+  allowed boolean;
+  it record;
+  qty_after integer;
+  cr record;
+begin
+  select * into o from public.orders where id=p_order_id for update;
+  if not found then raise exception 'ORDER_NOT_FOUND' using errcode='P0002'; end if;
+  if p_only_if_unpaid and o.payment_status <> 'pending' then return false; end if;
+
+  allowed := case o.status
+    when 'Pending' then p_to in ('Confirmed','Cancelled')
+    when 'Confirmed' then p_to in ('Processing','Cancelled')
+    when 'Processing' then p_to in ('Packed','Cancelled')
+    when 'Packed' then p_to in ('Shipped','Cancelled')
+    when 'Shipped' then p_to in ('Delivered','Returned')
+    when 'Delivered' then p_to in ('Returned')
+    when 'Returned' then p_to in ('Refunded')
+    when 'Cancelled' then p_to in ('Refunded')
+    else false end;
+  if not allowed then
+    raise exception 'INVALID_TRANSITION: % -> %',o.status,p_to using errcode='P0001';
+  end if;
+
+  if p_to='Returned' or (p_to='Cancelled' and coalesce(o.stock_reserved,false)) then
+    for it in
+      select variant_id,quantity from public.order_items
+      where order_id=o.id and variant_id is not null order by variant_id
+    loop
+      update public.inventory set quantity=quantity+it.quantity
+       where variant_id=it.variant_id returning quantity into qty_after;
+      if found then
+        insert into public.inventory_movements(
+          variant_id,delta,quantity_after,reason,order_id,actor_id,note
+        ) values(
+          it.variant_id,it.quantity,qty_after,
+          case when p_to='Returned' then 'order_returned' else p_stock_reason end,
+          o.id,p_actor,left(p_note,300)
+        );
+      end if;
+    end loop;
+  end if;
+
+  if p_to='Cancelled' then
+    for cr in
+      delete from public.coupon_redemptions where order_id=o.id returning coupon_id
+    loop
+      update public.coupons set used_count=greatest(used_count-1,0) where id=cr.coupon_id;
+    end loop;
+  end if;
+
+  update public.orders set
+    status=p_to,
+    payment_status=case when p_to='Refunded' and payment_status='paid' then 'refunded' else payment_status end,
+    shipped_at=case when p_to='Shipped' then now() else shipped_at end,
+    delivered_at=case when p_to='Delivered' then now() else delivered_at end,
+    cancelled_at=case when p_to='Cancelled' then now() else cancelled_at end,
+    cancel_reason=case when p_to='Cancelled' then left(p_note,300) else cancel_reason end
+  where id=o.id;
+
+  insert into public.order_status_history(order_id,from_status,to_status,changed_by,note)
+  values(o.id,o.status,p_to,p_actor,left(p_note,500));
+  return true;
+end;
+$function$;
+
 -- Internal cart pricing. When p_lock is true, variant and inventory rows are
 -- locked in the same transaction that creates the order, preventing oversell.
 create or replace function private.price_cart(
@@ -1451,14 +1534,14 @@ begin
 
   insert into public.products(
     id,slug,name,category_id,sku,short_description,description,
-    price_paise,mrp_paise,fabric,fit,care,tags,status,is_active,
+    price_paise,mrp_paise,weight_grams,fabric,fit,care,tags,status,is_active,
     is_featured,is_new,published_at
   ) values(
     v_id,trim(p_product->>'slug'),trim(p_product->>'name'),
     (p_product->>'category_id')::uuid,trim(p_product->>'sku'),
     nullif(trim(coalesce(p_product->>'short_description','')),''),
     nullif(trim(coalesce(p_product->>'description','')),''),
-    v_price,v_mrp,
+    v_price,v_mrp,nullif(p_product->>'weight_grams','')::integer,
     nullif(trim(coalesce(p_product->>'fabric','')),''),
     nullif(trim(coalesce(p_product->>'fit','')),''),
     nullif(trim(coalesce(p_product->>'care','')),''),
@@ -1476,6 +1559,7 @@ begin
     description=excluded.description,
     price_paise=excluded.price_paise,
     mrp_paise=excluded.mrp_paise,
+    weight_grams=excluded.weight_grams,
     fabric=excluded.fabric,
     fit=excluded.fit,
     care=excluded.care,
