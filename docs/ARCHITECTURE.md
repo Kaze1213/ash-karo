@@ -133,7 +133,7 @@ Historical greenfield bootstrap SQL is preserved in `supabase/bootstrap-referenc
 | `bootstrap-reference/0004_storage.sql` | Buckets `product-images`, `site-assets` (public read, 5 MB, jpeg/png/webp) and admin-only insert/update/delete policies. |
 | `bootstrap-reference/0005_seed.sql` | 4 categories (`tshirts`, `shirts`, `jeans`, `cargo`) and neutral default settings. No products, coupons, reviews, business details or published policies. |
 | `bootstrap-reference/0006_admin_product_rpc.sql` | `admin_save_product(p_product, p_variants, p_images)`: atomic product + variant + image save with validation, SKU uniqueness, publish guards; variant deactivation guard. |
-| `bootstrap-reference/0007_checks_and_helpers.sql` | Sequence grants for `order_notes`/`admin_activity_logs`, coupon constraints (percent 1–100, valid window, code format), `best_seller_ids()` (real paid non-cancelled/non-refunded sales only), `admin_inventory_overview()`. |
+| `bootstrap-reference/0007_checks_and_helpers.sql` | Sequence grants for `order_notes`/`admin_activity_logs`, coupon constraints, `best_seller_ids()` and `admin_inventory_overview()` for the clean-room schema only. |\n| `202612210001_existing_supabase_compat.sql` | Active additive compatibility migration for the existing ASH schema; see `docs/EXISTING_SUPABASE_COMPATIBILITY.md` and run the read-only preflight first. |
 
 ### 4.1 Order creation and inventory
 

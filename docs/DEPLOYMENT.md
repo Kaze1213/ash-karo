@@ -66,15 +66,13 @@ needs the CLI or Dashboard function editor.
    Then run `supabase db push`. This migration is additive; it does not modify
    existing products, prices, stock quantities, orders, customers, roles or storage
    objects.
-3. Confirm:
-   * 24 tables in `public`, RLS enabled on every one.
-   * Storage buckets `product-images` and `site-assets` exist (public, 5 MB limit,
-     jpeg/png/webp) with four policies each.
-   * Function grants: `confirm_payment`, `fail_payment`,
-     `release_expired_reservations` executable only by `service_role`.
-4. Run **Dashboard → Advisors → Security Advisor** and resolve anything it reports
-   (see `docs/SECURITY_REVIEW.md` §7). Also run Database → Advisors → Performance
-   Advisor for index suggestions.
+4. Compare the report against the existing project's real table columns,
+   enum labels, RPC signatures, triggers, RLS policies and buckets. Do not expect
+   the greenfield-only 24-table layout or `site-assets` bucket from the archived
+   reference schema.
+5. Only after the preflight has been reviewed and the compatibility branch approved,
+   apply the one additive migration. Then run Dashboard → Advisors → Security
+   Advisor and Database → Advisors → Performance Advisor.
 
 > If you later change schema: add a new migration file; never edit applied ones or
 > drop production data without explicit owner approval + backup.
