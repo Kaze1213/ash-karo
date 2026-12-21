@@ -84,7 +84,7 @@ function infoHtml() {
     '<h1 class="pdp-title">' + esc(p.name) + '</h1>' +
     (p.short_description ? '<p class="pdp-short">' + esc(p.short_description) + '</p>' : '') +
     '<div class="pdp-price-row"><span class="pdp-price" data-pdp-price>' + money(price) + '</span>' + (mrp > price ? '<span class="pdp-mrp">MRP ' + money(mrp) + '</span><span class="pdp-off">' + pct + '% off</span>' : '') + '</div>' +
-    '<p class="pdp-tax-note">Inclusive of all taxes.' + (p.sku ? ' Style code: <span data-pdp-sku>' + esc(p.sku) + '</span>' : '') + '</p>' +
+    (p.sku ? '<p class="pdp-tax-note">Style code: <span data-pdp-sku>' + esc(p.sku) + '</span></p>' : '') +
     (p.colors.length ? '<div class="option-block"><div class="option-head"><span class="option-label">Colour: <strong data-selected-color>' + esc(state.color || '') + '</strong></span></div><div class="color-swatches" role="group" aria-label="Choose colour">' +
       p.colors.map((c) => '<button type="button" class="color-swatch' + (c.name === state.color ? ' is-active' : '') + '" data-color="' + attr(c.name) + '" aria-label="' + attr(c.name) + '" aria-pressed="' + (c.name === state.color) + '" title="' + attr(c.name) + '" style="--swatch:' + attr(c.hex) + '"><span></span></button>').join('') +
       '</div></div>' : '') +
