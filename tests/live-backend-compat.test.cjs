@@ -11,7 +11,7 @@ test('storefront product selection does not require columns added by compatibili
   assert.ok(select, 'PRODUCT_SELECT must remain a static PostgREST select string');
   assert.ok(!select[1].includes('weight_grams'), 'weight_grams is not present before migration 001');
   assert.ok(!select[1].includes('price_override_paise'), 'price_override_paise is not present before migration 001');
-  assert.match(backend, /price_override_paise: row\.price_override_paise \?\? row\.price_paise \?\? null/);
+  assert.match(backend, /price_override_paise: variant\.price_override_paise \?\? variant\.price_paise \?\? null/);
 });
 
 test('admin product saves support both the legacy and migrated variant price columns', () => {

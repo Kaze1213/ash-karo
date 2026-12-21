@@ -21,7 +21,7 @@ test('cart and checkout use server-side quote and order creation, not client tot
   assert.match(checkout, /Store\.api\.createOrder\(/);
   assert.match(checkout, /items: Store\.cart\.map/);
   assert.match(checkout, /runLivePayment\(\)/);
-  assert.match(liveBackend, /rpc\('create_order'/);
+  assert.match(liveBackend, /rpcSoft\('create_order'/);
   assert.match(liveBackend, /sb\.rpc\('quote_cart'/);
   assert.match(storefrontSql, /create or replace function private\.price_cart\(/);
   assert.match(storefrontSql, /for update of v,i/);
