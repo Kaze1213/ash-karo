@@ -844,7 +844,7 @@ begin
 
   perform private.apply_order_status(o.id, 'Confirmed', null, 'Payment received · ' || p_payment_id);
   update public.orders
-     set payment_status = 'paid', reservation_expires_at = null, stock_reserved = false
+     set payment_status = 'paid', reservation_expires_at = null
    where id = o.id;
   update public.payments
      set provider_payment_id = p_payment_id,
@@ -1371,7 +1371,9 @@ language plpgsql
 set search_path = ''
 as $function$
 begin
-  if new.payment_status = 'paid' or new.status in ('Cancelled','Returned','Refunded') then
+  -- Payment confirmation does not put the stock back: it remains allocated
+  -- until an actual cancellation or return releases it.
+  if new.status in ('Cancelled','Returned','Refunded') then
     new.stock_reserved := false;
   end if;
   if new.payment_status = 'paid' then
