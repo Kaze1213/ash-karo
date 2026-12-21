@@ -43,10 +43,12 @@ function heroTab(host) {
       field('heroTitle2', 'title_line2', 'Headline line 2', h.title_line2, 40, 'A full stop is added by the design.') +
       field('heroSubtitle', 'subtitle', 'Subheading', h.subtitle, 120, 'Short supporting line under the headline.', 'adm-field--full') +
       '<div class="adm-field adm-field--full"><label for="heroText">Intro paragraph</label><textarea class="adm-textarea" id="heroText" name="text" maxlength="400" rows="3">' + esc(h.text || '') + '</textarea><p class="adm-field__error" data-err="text" hidden></p></div>' +
-      field('heroCta1Label', 'cta1_label', 'Primary button label', cta1.label, 30, 'Leave both primary fields empty to hide the button.') +
-      field('heroCta1Href', 'cta1_href', 'Primary button link', cta1.href, 300, 'Storefront path like shop.html or a full https:// link.') +
-      field('heroCta2Label', 'cta2_label', 'Secondary button label', cta2.label, 30, 'Leave both secondary fields empty to hide the button.') +
-      field('heroCta2Href', 'cta2_href', 'Secondary button link', cta2.href, 300, 'e.g. shop.html?sort=newest') +
+      field('heroCta1Label', 'cta1_label', 'Primary button label', cta1Hidden ? '' : (cta1.label || 'SHOP NOW'), 30, 'Leave empty to use SHOP NOW. Use the checkbox below to hide it.') +
+      field('heroCta1Href', 'cta1_href', 'Primary button link', cta1Hidden ? '' : (cta1.href || 'shop.html'), 300, 'Leave empty to use the default shop.html destination.') +
+      '<div class="adm-field adm-field--full"><label class="adm-check" for="heroCta1Hidden"><input type="checkbox" id="heroCta1Hidden" name="cta1_hidden"' + (cta1Hidden ? ' checked' : '') + '><span>Hide primary button</span></label></div>' +
+      field('heroCta2Label', 'cta2_label', 'Secondary button label', cta2Hidden ? '' : (cta2.label || 'NEW ARRIVALS'), 30, 'Leave empty to use NEW ARRIVALS. Use the checkbox below to hide it.') +
+      field('heroCta2Href', 'cta2_href', 'Secondary button link', cta2Hidden ? '' : (cta2.href || 'shop.html?sort=newest'), 300, 'Leave empty to use the default new-arrivals destination.') +
+      '<div class="adm-field adm-field--full"><label class="adm-check" for="heroCta2Hidden"><input type="checkbox" id="heroCta2Hidden" name="cta2_hidden"' + (cta2Hidden ? ' checked' : '') + '><span>Hide secondary button</span></label></div>' +
       imageFieldHtml('heroImg', h.image_url || null, h.image_alt || '', { label: 'Hero image (optional)', hint: 'Portrait or landscape editorial photo (JPG, PNG, WebP, max 5 MB). Leave empty to keep the default editorial hero image.' }) +
     '</div>' +
     '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
