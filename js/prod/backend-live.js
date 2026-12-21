@@ -398,18 +398,31 @@ export async function createBackend(config) {
         const existingIds = variantRows.map((v) => v.id).filter((id) => UUID_RE.test(String(id || '')));
         const stockByVariant = new Map();
         if (existingIds.length) {
-          const [inventoryRows, variantRowsCurrent] = await Promise.all([
+          const [inventoryRows, variantRowsCurrent, movementRows, orderItemRows] = await Promise.all([
             sb.from('inventory').select('variant_id,quantity').in('variant_id', existingIds),
-            sb.from('product_variants').select('id,stock').in('id', existingIds)
+            sb.from('product_variants').select('id,stock').in('id', existingIds),
+            sb.from('inventory_movements').select('variant_id').in('variant_id', existingIds),
+            sb.from('order_items').select('variant_id').in('variant_id', existingIds)
           ]);
           const inventories = must(inventoryRows) || [];
           const currentVariants = must(variantRowsCurrent) || [];
+          const movementVariants = new Set((must(movementRows) || []).map((row) => row.variant_id));
+          const orderedVariants = new Set((must(orderItemRows) || []).map((row) => row.variant_id).filter(Boolean));
           const fallbackStock = new Map(currentVariants.map((v) => [v.id, Number(v.stock) || 0]));
           for (const v of currentVariants) stockByVariant.set(v.id, fallbackStock.get(v.id));
-          for (const row of inventories) stockByVariant.set(row.variant_id, Number(row.quantity) || 0);
+          for (const row of inventories) {
+            const inventoryQuantity = Number(row.quantity) || 0;
+            const legacyVariantStock = fallbackStock.get(row.variant_id) || 0;
+            const hasNoStockHistory = !movementVariants.has(row.variant_id) && !orderedVariants.has(row.variant_id);
+            // Old create_inventory_row() made zero-quantity rows without syncing
+            // the already-saved variant stock. Preserve that mirror until the
+            // migration performs the same guarded one-time reconciliation.
+            const isUninitializedLegacyRow = inventoryQuantity === 0 && legacyVariantStock > 0 && hasNoStockHistory;
+            stockByVariant.set(row.variant_id, isUninitializedLegacyRow ? legacyVariantStock : inventoryQuantity);
+          }
         }
-        // Existing variants are never reset to zero by the editor, which does
-        // not submit stock for them. inventory.quantity remains authoritative.
+        // inventory.quantity is authoritative once the row has operational
+        // history. An untouched legacy zero row falls back to variant.stock.
         const safeVariants = variantRows.map((variant) =>
           variant.id && stockByVariant.has(variant.id)
             ? { ...variant, stock: stockByVariant.get(variant.id) }

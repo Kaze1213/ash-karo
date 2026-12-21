@@ -46,8 +46,8 @@ set movement_type = case reason
 end
 where movement_type is null;
 
--- Backfill only genuinely missing inventory rows. Existing quantities are
--- intentionally left untouched until the owner reviews the read-only stock report.
+-- Backfill only genuinely missing inventory rows. Existing non-zero inventory
+-- quantities are never overwritten by this compatibility migration.
 insert into public.inventory(variant_id,quantity)
 select v.id,greatest(coalesce(v.stock,0),0)
 from public.product_variants v
@@ -120,6 +120,54 @@ drop trigger if exists variant_stock_to_inventory on public.product_variants;
 create trigger variant_stock_to_inventory
 after update of stock on public.product_variants
 for each row execute function private.sync_inventory_from_variant();
+
+-- One-time recovery for legacy rows created with quantity=0 by the old
+-- create_inventory_row() trigger. Only recover a positive variant stock mirror
+-- when the variant has no movement ledger and has never appeared in an order.
+-- Existing non-zero inventory, sold variants, and adjusted variants are left alone.
+-- The opening balance is written to inventory_movements for auditability.
+with candidates as materialized (
+  select v.id as variant_id, v.stock
+  from public.product_variants v
+  join public.inventory i on i.variant_id=v.id
+  where i.quantity=0
+    and v.stock>0
+    and not exists (
+      select 1 from public.inventory_movements m
+      where m.variant_id=v.id
+    )
+    and not exists (
+      select 1 from public.order_items oi
+      where oi.variant_id=v.id
+    )
+  for update of v,i
+), reconciled as (
+  update public.inventory i
+     set quantity=c.stock
+    from candidates c
+   where i.variant_id=c.variant_id
+     and i.quantity=0
+  returning i.variant_id, i.quantity
+)
+insert into public.inventory_movements(
+  variant_id,delta,quantity_after,reason,actor_id,note,movement_type
+)
+select
+  r.variant_id,
+  r.quantity,
+  r.quantity,
+  'initial',
+  (
+    select ur.user_id
+    from public.user_roles ur
+    where ur.role::text in ('super_admin','admin')
+    order by case ur.role::text when 'super_admin' then 0 else 1 end
+    limit 1
+  ),
+  'Legacy opening balance copied from product_variants.stock; no order or movement history existed.',
+  'initial'
+from reconciled r
+where r.quantity>0;
 
 create or replace function private.set_inventory_movement_type()
 returns trigger
