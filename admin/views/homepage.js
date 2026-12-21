@@ -30,6 +30,7 @@ function maxLen(value, max) { return String(value == null ? '' : value).trim().l
 function heroTab(host) {
   const h = getSetting('home.hero', {}) || {};
   const cta1 = h.primary_cta || {}; const cta2 = h.secondary_cta || {};
+  const cta1Hidden = cta1.hidden === true; const cta2Hidden = cta2.hidden === true;
   const field = (id, name, label, value, max, hint, cls) => '<div class="adm-field' + (cls ? ' ' + cls : '') + '"><label for="' + id + '">' + esc(label) + '</label>' +
     '<input class="adm-input" id="' + id + '" name="' + name + '" maxlength="' + max + '" value="' + attr(value || '') + '">' + (hint ? '<p class="adm-field__hint">' + esc(hint) + '</p>' : '') +
     '<p class="adm-field__error" data-err="' + name + '" hidden></p></div>';
