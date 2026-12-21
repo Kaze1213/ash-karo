@@ -180,4 +180,9 @@ async function boot() {
   });
 }
 
-boot().catch((err) => { console.error(err); const main = $('#main'); if (main) main.innerHTML = '<div class="container section">' + errorBlock(err.message, 'data-retry') + '</div>'; });
+boot().catch((err) => {
+  console.error(err);
+  const main = $('#main');
+  if (main) main.innerHTML = '<div class="container section">' + errorBlock(err.message, 'data-retry') + '</div>';
+  document.body.removeAttribute('data-home-hero-pending');
+});
