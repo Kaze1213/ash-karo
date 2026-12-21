@@ -132,10 +132,11 @@ async function boot() {
   const main = $('#main');
   if (!Store.api) {
     main.innerHTML = '<div class="container section">' + errorBlock(Store.initError || 'The store is not connected to its backend yet.', 'data-retry') + '</div>';
+    document.body.removeAttribute('data-home-hero-pending');
     $('[data-retry]')?.addEventListener('click', () => location.reload());
     return;
   }
-  const hero = Store.setting('home.hero', {});
+  const hero = normalizeHeroSettings(Store.setting('home.hero', null));
   const sectionsCfg = Store.setting('home.sections', {});
   const order = Array.isArray(sectionsCfg.order) ? sectionsCfg.order : ['categories', 'featured', 'new', 'story', 'trust', 'newsletter'];
   const enabled = sectionsCfg.enabled || {};
