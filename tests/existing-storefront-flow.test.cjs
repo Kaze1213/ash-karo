@@ -120,7 +120,7 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
 
 test('product details and policy accordions sit full-width below the gallery and purchase row', () => {
   assert.match(productPage, /<section class="pdp-details-full" id="productDetails"/);
-  assert.match(productPage, /host\.innerHTML = detailsHtml\(state\.product, Store\.shipping\(\)\.return_window_days\)/);
+  assert.match(productPage, /host\.innerHTML = detailsHtml\(state\.product\)/);
   assert.match(productPage, /renderGallery\(\); renderInfo\(\); renderDetails\(\)/);
   assert.doesNotMatch(productPurchaseBlock, /detailsHtml\(/);
   assert.match(productPurchaseBlock, /data-size-guide/);
