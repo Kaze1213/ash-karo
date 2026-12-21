@@ -70,6 +70,23 @@ test('admin inventory alias dependencies are supplied by migration 001 and repai
   assert.match(storefrontSql, /create or replace function public\.admin_inventory_overview\(/);
 });
 
+test('homepage hero buttons use stable defaults and do not flash before settings hydration', () => {
+  assert.match(homePage, /const DEFAULT_HERO = \{/);
+  assert.match(homePage, /function normalizeHeroSettings\(value\)/);
+  assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
+  assert.match(homePage, /hidden === true/);
+  assert.match(homePage, /removeAttribute\('data-home-hero-pending'\)/);
+  assert.match(pageTemplate, /page\.page === 'home' \? ' data-home-hero-pending'/);
+  assert.match(pageTemplate, /<noscript><style>body\[data-home-hero-pending\] \.hero__actions/);
+  assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__actions\s*\{\s*visibility:\s*hidden/);
+  assert.match(homeAdmin, /cta1_hidden/);
+  assert.match(homeAdmin, /cta2_hidden/);
+  assert.match(homeAdmin, /Hide primary button/);
+  assert.match(homeAdmin, /Hide secondary button/);
+  assert.match(homeAdmin, /primary_cta: \{ label: c1Hidden \? '' : \(c1l \|\| 'SHOP NOW'\)/);
+  assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'NEW ARRIVALS'\)/);
+});
+
 test('checkout/payment confirmation never treats authorization as captured revenue', () => {
   const verify = read('supabase/functions/razorpay-verify/index.ts');
   assert.match(verify, /payment\.status !== "captured"/);
