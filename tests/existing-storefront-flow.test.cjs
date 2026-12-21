@@ -103,6 +103,11 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
   assert.doesNotMatch(checkout, /Guest checkout is available — an account is optional|summary-tax/);
   assert.doesNotMatch(productPage, /Inclusive of all taxes/);
   assert.match(productPage, /Style code:/);
+  assert.match(cart, /Your pieces, ready when you are/);
+  assert.match(cart, /cartCountLabel/);
+  assert.match(checkout, /Guest checkout is available — an account is optional/);
+  assert.match(productLayoutCss, /\.pdp-gallery\s*\{\s*position:\s*static;/);
+  assert.doesNotMatch(productLayoutCss, /\.pdp-gallery\s*\{[^}]*position:\s*sticky/s);
 });
 
 test('checkout/payment confirmation never treats authorization as captured revenue', () => {
