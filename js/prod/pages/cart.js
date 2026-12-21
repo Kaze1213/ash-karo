@@ -22,8 +22,7 @@ function saveCoupon(code) {
 function renderSkeletonShell() {
   $('#main').innerHTML = pageHead({
     crumbs: [{ label: 'Home', href: 'index.html' }, { label: 'Bag' }],
-    eyebrow: 'Your edit / held for you', title: 'Your bag',
-    aside: '<p>Your pieces, ready when you are. Shipping and any discounts are confirmed by the store before payment.</p><p class="page-head__count" id="cartCountLabel" aria-live="polite">Loading…</p>'
+    eyebrow: 'Your edit / held for you', title: 'Your bag'
   }) + '<section class="cart-section" aria-label="Shopping bag"><div class="container" id="cartRoot">' + loadingBlock('Checking your bag…') + '</div>' +
     '<section class="section section--grey cart-recommend" id="cartRecommend" aria-labelledby="cartRecommendHeading" hidden><div class="container"><div class="section-head"><div class="section-head__copy"><p class="eyebrow">More to consider</p><h2 class="section-title" id="cartRecommendHeading">Keep looking<span class="accent">.</span></h2></div><a class="section-link" href="shop.html">Shop all pieces ' + ICONS.arrow + '</a></div><div class="product-grid product-grid--balanced" id="cartRecommendGrid"></div></div></section></section>';
 }
