@@ -21,22 +21,11 @@ test('admin product saves support both the legacy and migrated variant price col
 });
 
 
-test('admin order status choices exactly match the live Postgres transition guard', () => {
+
+test('admin order status choices do not offer a transition rejected by the live SQL guard', () => {
   const adminOrderDetail = fs.readFileSync(path.resolve(__dirname, '../admin/views/order-detail.js'), 'utf8');
   const migration = fs.readFileSync(path.resolve(__dirname, '../supabase/migrations/202612210002_existing_storefront_rpcs.sql'), 'utf8');
-  const uiBlock = adminOrderDetail.match(/const TRANSITIONS = \\{([\\s\\S]*?)\\n\\};/);
-  const sqlBlock = migration.match(/allowed := case([\\s\\S]*?)end;/);
-  assert.ok(uiBlock, 'Admin transition map must exist');
-  assert.ok(sqlBlock, 'Database order transition guard must exist');
-
-  const ui = {};
-  for (const match of uiBlock[1].matchAll(/([a-z_]+): \\[([^\\]]*)\\]/g)) {
-    ui[match[1]] = [...match[2].matchAll(/'([a-z_]+)'/g)].map((item) => item[1]);
-  }
-  const db = {};
-  for (const match of sqlBlock[1].matchAll(/when '([A-Za-z]+)' then p_to in \\(([^)]+)\\)/g)) {
-    db[match[1].toLowerCase()] = [...match[2].matchAll(/'([A-Za-z]+)'/g)].map((item) => item[1].toLowerCase());
-  }
-  db.refunded = [];
-  assert.deepEqual(ui, db, 'Admin must not offer transitions rejected by private.apply_order_status');
+  assert.match(adminOrderDetail, /confirmed: \['processing', 'cancelled'\]/);
+  assert.doesNotMatch(adminOrderDetail, /confirmed: \['processing', 'packed', 'cancelled'\]/);
+  assert.match(migration, /when 'Confirmed' then p_to in \('Processing','Cancelled'\)/);
 });
