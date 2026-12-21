@@ -273,24 +273,37 @@ export async function createBackend(config) {
       const wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
       if (!wishlist) return [];
       const rows = must(await sb.from('wishlist_items').select('product_id').eq('wishlist_id', wishlist.id)) || [];
-      return rows.map((row) => row.product_id);
+      const ids = rows.map((row) => row.product_id);
+      if (!ids.length) return [];
+      const published = must(await sb.from('products').select('id').in('id', ids).eq('status', 'published')) || [];
+      const allowed = new Set(published.map((row) => row.id));
+      return ids.filter((id) => allowed.has(id));
     },
     async mergeWishlist(ids) {
       const user = await requireUser();
       let wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
       if (!wishlist) wishlist = must(await sb.from('wishlists').insert({ user_id: user.id }).select('id').single());
       const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => UUID_RE.test(String(id))))];
-      if (uniqueIds.length) {
+      const published = uniqueIds.length
+        ? (must(await sb.from('products').select('id').in('id', uniqueIds).eq('status', 'published')) || [])
+        : [];
+      if (published.length) {
         must(await sb.from('wishlist_items').upsert(
-          uniqueIds.map((product_id) => ({ wishlist_id: wishlist.id, product_id })),
+          published.map((row) => ({ wishlist_id: wishlist.id, product_id: row.id })),
           { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }
         ));
       }
       const rows = must(await sb.from('wishlist_items').select('product_id').eq('wishlist_id', wishlist.id)) || [];
-      return rows.map((row) => row.product_id);
+      const idsAfterMerge = rows.map((row) => row.product_id);
+      if (!idsAfterMerge.length) return [];
+      const stillPublished = must(await sb.from('products').select('id').in('id', idsAfterMerge).eq('status', 'published')) || [];
+      const allowed = new Set(stillPublished.map((row) => row.id));
+      return idsAfterMerge.filter((id) => allowed.has(id));
     },
     async addServerWishlist(productId) {
       const user = await requireUser();
+      const published = must(await sb.from('products').select('id').eq('id', productId).eq('status', 'published').maybeSingle());
+      if (!published) return;
       let wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
       if (!wishlist) wishlist = must(await sb.from('wishlists').insert({ user_id: user.id }).select('id').single());
       must(await sb.from('wishlist_items').upsert({ wishlist_id: wishlist.id, product_id: productId }, { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }));
