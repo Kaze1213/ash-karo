@@ -3,7 +3,7 @@
    service_role key or Razorpay secret in this file or in window.ASH_CONFIG. */
 import { ApiError } from './util.js';
 
-const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,stock,is_active,sort_order)';
+const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,weight_grams,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,price_override_paise,stock,is_active,sort_order)';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const LEGACY_ORDER_STATUS = {
@@ -64,6 +64,7 @@ function normalizeOrder(row) {
     shipping_address: address,
     status: normalizeStatus(row.status),
     payment_status: normalizeStatus(row.payment_status),
+    dispatched_at: row.dispatched_at ?? row.shipped_at ?? null,
     order_items: items,
     order_notes: row.order_notes || [],
     order_status_history: history
@@ -383,7 +384,7 @@ export async function createBackend(config) {
       const rows = must(await sb.from('orders').select('*, order_items(*), order_status_history(*)').order('created_at', { ascending: false })) || [];
       return rows.map(normalizeOrder);
     },
-    async cancelMyOrder(id, reason) { return rpcSoft('cancel_my_order', { p_order_id: id, p_reason: reason || null }); },
+    async cancelMyOrder(id, reason) { return rpcSoft('customer_cancel_order', { p_order_id: id, p_reason: reason || null }); },
     async requestReturn(id, reason) { return rpcSoft('request_return', { p_order_id: id, p_reason: reason }); },
 
     /* ---------------- admin ---------------- */
@@ -393,12 +394,32 @@ export async function createBackend(config) {
         return (must(await sb.from('products').select('*, category:categories(id,slug,name), product_images(*), product_variants(*)').order('updated_at', { ascending: false })) || []).map(normalizeProduct);
       },
       async saveProduct(payload) {
+        const variantRows = Array.isArray(payload.variants) ? payload.variants : [];
+        const existingIds = variantRows.map((v) => v.id).filter((id) => UUID_RE.test(String(id || '')));
+        const stockByVariant = new Map();
+        if (existingIds.length) {
+          const [inventoryRows, variantRowsCurrent] = await Promise.all([
+            sb.from('inventory').select('variant_id,quantity').in('variant_id', existingIds),
+            sb.from('product_variants').select('id,stock').in('id', existingIds)
+          ]);
+          const inventories = must(inventoryRows) || [];
+          const currentVariants = must(variantRowsCurrent) || [];
+          const fallbackStock = new Map(currentVariants.map((v) => [v.id, Number(v.stock) || 0]));
+          for (const v of currentVariants) stockByVariant.set(v.id, fallbackStock.get(v.id));
+          for (const row of inventories) stockByVariant.set(row.variant_id, Number(row.quantity) || 0);
+        }
+        // Existing variants are never reset to zero by the editor, which does
+        // not submit stock for them. inventory.quantity remains authoritative.
+        const safeVariants = variantRows.map((variant) =>
+          variant.id && stockByVariant.has(variant.id)
+            ? { ...variant, stock: stockByVariant.get(variant.id) }
+            : variant
+        );
         const productId = await rpcCall('admin_save_catalogue_product', {
-          p_product: payload.product, p_variants: payload.variants, p_images: payload.images
+          p_product: payload.product, p_variants: safeVariants, p_images: payload.images
         });
-        // The existing ASH RPC writes legacy price_paise. The compatibility
-        // trigger keeps this editor alias aligned with that existing column.
-        for (const variant of (payload.variants || [])) {
+        // The legacy catalogue RPC and the new editor alias are kept in sync.
+        for (const variant of safeVariants) {
           if (!variant?.sku) continue;
           must(await sb.from('product_variants')
             .update({ price_override_paise: variant.price_override_paise ?? null })
