@@ -4,9 +4,7 @@
 
 /* Shop toolbar */
 .shop-toolbar {
-  position: sticky;
-  top: var(--header-h);
-  z-index: 60;
+  position: static;
   border-bottom: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.97);
 }
