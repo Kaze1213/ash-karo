@@ -158,7 +158,6 @@ function summaryHtml(q) {
     (savings > 0 ? '<div class="summary-line summary-line--saving"><span>You save on MRP</span><strong>' + money(savings) + '</strong></div>' : '') +
     '<div class="summary-line"><span>Shipping</span><strong>' + (q.shipping_paise > 0 ? money(q.shipping_paise) : 'FREE') + '</strong></div>' +
     '<div class="summary-line summary-line--total"><span>Total</span><strong data-cart-total>' + money(q.total_paise) + '</strong></div></div>' +
-    '<p class="summary-tax">Inclusive of all taxes. Final price, discounts and stock are re-verified by the store when you place the order.</p>' +
     '<div class="coupon-box">' +
     (q.coupon?.code
       ? '<div class="coupon-applied"><div><span class="eyebrow">Coupon applied</span><strong>' + esc(q.coupon.code) + '</strong><p>You save ' + money(q.coupon.discount_paise) + ' on this order.</p></div><button class="btn btn--light btn--sm" type="button" data-remove-coupon>Remove</button></div>'
