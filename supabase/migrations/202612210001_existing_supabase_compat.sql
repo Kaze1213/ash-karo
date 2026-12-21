@@ -32,6 +32,12 @@ alter table public.products
 alter table public.product_variants
   add column if not exists price_override_paise integer;
 
+-- The existing admin_save_catalogue_product RPC uses ON CONFLICT
+-- (product_id, sku). The legacy schema has global UNIQUE(sku), which does not
+-- satisfy PostgreSQL's composite conflict-target inference.
+create unique index if not exists product_variants_product_id_sku_compat_idx
+  on public.product_variants(product_id, sku);
+
 update public.product_variants
 set price_override_paise = price_paise
 where price_override_paise is null and price_paise is not null;
