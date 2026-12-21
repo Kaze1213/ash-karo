@@ -92,10 +92,10 @@ export async function renderOrderDetail(orderId) {
       '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
       '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="odStatusSave">UPDATE STATUS</button></div>' +
     '</form>';
-  } else if (transitions.includes('refunded')) {
-    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">This order is awaiting a refund. Record it with the Razorpay reference in the “Record refund” section below — that sets the order and payment status to Refunded.</p>';
+  } else if (canRecordRefund) {
+    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">The order is eligible for a refund. Process it in Razorpay first, then record the refund reference in the section below.</p>';
   } else {
-    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">' + (order.status === 'refunded' ? 'This order is fully closed — it was refunded and no further status changes are possible.' : 'This order is cancelled. Stock and coupon usage were released; no further status changes are possible.') + '</p>';
+    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">' + (order.status === 'refunded' ? 'This order is fully closed — it was refunded and no further status changes are possible.' : 'No further status changes are available for this order.') + '</p>';
   }
 
   const refundFormHtml = canRecordRefund
