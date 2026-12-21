@@ -278,8 +278,7 @@
 }
 
 .pdp-gallery {
-  position: sticky;
-  top: calc(var(--header-h) + 16px);
+  position: static;
   min-width: 0;
 }
 
