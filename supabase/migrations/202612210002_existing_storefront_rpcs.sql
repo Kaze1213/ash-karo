@@ -880,7 +880,7 @@ begin
 
   select * into p from public.payments
   where order_id = o.id and (p_provider_order_id is null or provider_order_id = p_provider_order_id)
-    and status in ('created','failed')
+    and status in ('created','authorized','failed')
   order by created_at desc limit 1 for update;
   if found then
     update public.payments
@@ -923,7 +923,7 @@ begin
      where id = o.id;
     update public.payments
        set status = 'failed', failure_reason = 'Reservation expired', updated_at = now()
-     where order_id = o.id and status in ('created','failed');
+     where order_id = o.id and status in ('created','authorized','failed');
     v_count := v_count + 1;
   end loop;
   return v_count;
