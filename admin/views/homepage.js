@@ -84,7 +84,8 @@ function heroTab(host) {
       await saveSetting('home.hero', {
         kicker, title_line1: title1, title_line2: title2, subtitle, text,
         image_url: image_url || null, image_alt: image_url ? image_alt : '', tag,
-        primary_cta: { label: c1l, href: c1l ? c1h : '' }, secondary_cta: { label: c2l, href: c2l ? c2h : '' }
+        primary_cta: { label: c1Hidden ? '' : (c1l || 'SHOP NOW'), href: c1Hidden ? '' : (c1h || 'shop.html'), hidden: c1Hidden },
+        secondary_cta: { label: c2Hidden ? '' : (c2l || 'NEW ARRIVALS'), href: c2Hidden ? '' : (c2h || 'shop.html?sort=newest'), hidden: c2Hidden }
       }, { is_public: true });
       toast('Hero saved.');
     } catch (err) { c.markError(form, 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
