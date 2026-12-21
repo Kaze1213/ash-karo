@@ -158,7 +158,6 @@ function renderResults() {
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   if (state.page > pages) state.page = pages;
   const slice = rows.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
-  if (count) count.textContent = state.loading ? '' : rows.length + (rows.length === 1 ? ' piece' : ' pieces');
   const clearBtn = $('[data-clear-filters]'); if (clearBtn) clearBtn.hidden = !hasActiveFilters();
   const toggle = $('[data-toggle-filters]'); if (toggle) toggle.textContent = (hasActiveFilters() ? 'Filters • ' : 'Filters');
   if (!rows.length) {
