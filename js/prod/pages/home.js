@@ -10,6 +10,34 @@ const TRUST_ICONS = [ICONS.shield, ICONS.refresh, ICONS.star, ICONS.truck];
 const HERO_IMAGE = '/assets/home-hero.jpg';
 const HERO_IMAGE_ALT = 'Model wearing a black oversized T-shirt and light cargo trousers against a concrete wall';
 
+const DEFAULT_HERO = {
+  kicker: 'PREMIUM LOOK. AFFORDABLE PRICES.',
+  title_line1: 'STYLE THAT',
+  title_line2: 'DEFINES YOU',
+  subtitle: 'Everyday essentials. Modern fits. Honest prices.',
+  primary_cta: { label: 'SHOP NOW', href: 'shop.html' },
+  secondary_cta: { label: 'NEW ARRIVALS', href: 'shop.html?sort=newest' }
+};
+
+function normalizeHeroSettings(value) {
+  const saved = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const normalizeCta = (value, fallback) => {
+    const cta = value && typeof value === 'object' ? value : {};
+    if (cta.hidden === true) return { label: '', href: '', hidden: true };
+    return {
+      label: String(cta.label || '').trim() || fallback.label,
+      href: String(cta.href || '').trim() || fallback.href,
+      hidden: false
+    };
+  };
+  return {
+    ...DEFAULT_HERO,
+    ...saved,
+    primary_cta: normalizeCta(saved.primary_cta, DEFAULT_HERO.primary_cta),
+    secondary_cta: normalizeCta(saved.secondary_cta, DEFAULT_HERO.secondary_cta)
+  };
+}
+
 function heroHtml(h) {
   const imgUrl = h.image_url || HERO_IMAGE;
   const imgAlt = h.image_url ? (h.image_alt || '') : HERO_IMAGE_ALT;
