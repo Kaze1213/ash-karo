@@ -90,6 +90,20 @@ test('homepage hero buttons use stable defaults and do not flash before settings
   assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'NEW ARRIVALS'\)/);
 });
 
+test('removes only the redundant shop, tax and page-header helper copy', () => {
+  assert.doesNotMatch(shopPage, /Browse every published piece/);
+  assert.doesNotMatch(shopPage, /Prices include applicable taxes/);
+  assert.doesNotMatch(shopPage, /shopCount/);
+  assert.match(shopPage, /data-toggle-filters/);
+  assert.match(shopPage, /data-category-filter/);
+  assert.match(shopPage, /showContextHeading/);
+  assert.match(commonPages, /const heading = eyebrow \|\| title \|\| aside/);
+  assert.doesNotMatch(cart, /Your pieces, ready when you are|cartCountLabel|summary-tax/);
+  assert.doesNotMatch(checkout, /Guest checkout is available — an account is optional|summary-tax/);
+  assert.doesNotMatch(productPage, /Inclusive of all taxes/);
+  assert.match(productPage, /Style code:/);
+});
+
 test('checkout/payment confirmation never treats authorization as captured revenue', () => {
   const verify = read('supabase/functions/razorpay-verify/index.ts');
   assert.match(verify, /payment\.status !== "captured"/);
