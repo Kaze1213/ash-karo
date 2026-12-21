@@ -21,7 +21,8 @@ try { state.coupon = sessionStorage.getItem(COUPON_KEY) || ''; } catch { /* igno
 function readPage() {
   const crumbs = [{ label: 'Home', href: 'index.html' }, { label: 'Bag', href: 'cart.html' }, { label: 'Checkout' }];
   return pageHead({
-    crumbs, eyebrow: 'Secure checkout', title: 'Checkout'
+    crumbs, eyebrow: 'Secure checkout', title: 'Checkout',
+    aside: '<p>Guest checkout is available — an account is optional. Your details are used only to process and deliver this order.</p>'
   }) + '<section class="checkout-section" aria-label="Checkout"><div class="container" id="checkoutRoot">' + loadingBlock('Preparing checkout…') + '</div></section>';
 }
 
