@@ -6,7 +6,7 @@ const { esc, attr, money, toast, SLUG_RE, slugify, HEX_RE } = c;
 const MAX_IMAGES = 8;
 const MAX_ALT = 160;
 const SKU_PRODUCT_RE = /^[A-Z0-9][A-Z0-9_-]{1,49}$/;
-const SKU_VARIANT_RE = /^[A-Z0-9][A-Z0-9_-]{1,79}$/;
+const SKU_VARIANT_RE = /^[A-Z0-9][A-Z0-9-]{1,39}$/;
 let keySeq = 0;
 function k() { keySeq += 1; return 'k' + Date.now().toString(36) + keySeq.toString(36); }
 function fieldErr(name, msg) {
@@ -191,7 +191,7 @@ export async function renderProductEditor(productId) {
         '<td><input class="adm-input" data-v="size" maxlength="20" value="' + attr(item.size) + '" aria-label="Size" placeholder="M"></td>' +
         '<td><input class="adm-input" data-v="color" maxlength="40" value="' + attr(item.color) + '" aria-label="Colour name" placeholder="Black"></td>' +
         '<td><div class="adm-color-cell"><input type="color" data-v="picker" value="' + attr(HEX_RE.test(item.color_hex) ? item.color_hex : '#0c0c0d') + '" aria-label="Pick colour"><input class="adm-input" data-v="hex" maxlength="7" value="' + attr(item.color_hex) + '" aria-label="Colour hex" spellcheck="false"></div></td>' +
-        '<td><input class="adm-input" data-v="sku" maxlength="80" value="' + attr(item.sku) + '" aria-label="Variant SKU" placeholder="ASH-TS-001-BLK-M" spellcheck="false" style="text-transform:uppercase;min-width:130px"></td>' +
+        '<td><input class="adm-input" data-v="sku" maxlength="40" value="' + attr(item.sku) + '" aria-label="Variant SKU" placeholder="ASH-TS-001-BLK-M" spellcheck="false" style="text-transform:uppercase;min-width:130px"></td>' +
         '<td><input class="adm-input" data-v="price" inputmode="decimal" value="' + attr(item.price) + '" aria-label="Price override in rupees" placeholder="' + attr(String((p.price_paise || 0) / 100 || '')) + '" style="min-width:78px"></td>' +
         '<td class="stock-cell">' + (item.existing
           ? '<span title="Adjust stock in Inventory">' + esc(String(item.stock)) + ' <span class="adm-small adm-muted">· via Inventory</span></span>'
@@ -384,7 +384,7 @@ export async function renderProductEditor(productId) {
       let ov = null;
       if (size.length < 1 || size.length > 20) varErr.push(label + ': enter a size (1–20 characters).');
       if (color.length < 1 || color.length > 40) varErr.push(label + ': enter a colour name (1–40 characters).');
-      if (!SKU_VARIANT_RE.test(vsku)) varErr.push(label + ': variant SKU must be 2–80 characters (A–Z, 0–9, hyphen, underscore).');
+      if (!SKU_VARIANT_RE.test(vsku)) varErr.push(label + ': variant SKU must be 2–40 characters (A–Z, 0–9 and hyphen).');
       if (!HEX_RE.test(hex)) varErr.push(label + ': colour hex must look like #0c0c0d.');
       if (overrideRaw !== '') { ov = c.parseRupees(overrideRaw); if (ov == null) varErr.push(label + ': price override must be a valid amount greater than zero, or blank to use the product price.'); }
       const pairKey = (size + '|' + color).toLowerCase();
