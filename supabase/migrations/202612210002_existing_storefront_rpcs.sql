@@ -1375,6 +1375,7 @@ begin
   -- until an actual cancellation or return releases it.
   if new.status in ('Cancelled','Returned','Refunded') then
     new.stock_reserved := false;
+    new.reservation_expires_at := null;
   end if;
   if new.payment_status = 'paid' then
     new.reservation_expires_at := null;
