@@ -99,8 +99,11 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
   assert.match(shopPage, /data-category-filter/);
   assert.match(shopPage, /showContextHeading/);
   assert.match(commonPages, /const heading = eyebrow \|\| title \|\| aside/);
-  assert.doesNotMatch(cart, /Your pieces, ready when you are|cartCountLabel|summary-tax/);
-  assert.doesNotMatch(checkout, /Guest checkout is available — an account is optional|summary-tax/);
+  assert.match(cart, /Your pieces, ready when you are/);
+  assert.match(cart, /cartCountLabel/);
+  assert.doesNotMatch(cart, /summary-tax/);
+  assert.match(checkout, /Guest checkout is available — an account is optional/);
+  assert.doesNotMatch(checkout, /summary-tax/);
   assert.doesNotMatch(productPage, /Inclusive of all taxes/);
   assert.match(productPage, /Style code:/);
   assert.match(cart, /Your pieces, ready when you are/);
