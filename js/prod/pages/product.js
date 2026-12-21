@@ -104,8 +104,7 @@ function infoHtml() {
     '<div class="pdp-perk">' + ICONS.truck + '<div><strong>Shipping</strong><span>' + (shipping.fee_paise > 0 ? 'Calculated at checkout' + (shipping.free_threshold_paise > 0 ? ' · free above ' + money(shipping.free_threshold_paise) : '') : 'Shipping details shown at checkout') + '</span></div></div>' +
     '<div class="pdp-perk">' + ICONS.refresh + '<div><strong>Returns</strong><span>' + (returnDays > 0 ? returnDays + '-day return window on eligible orders' : 'See our returns policy or contact support') + '</span></div></div>' +
     '<div class="pdp-perk">' + ICONS.shield + '<div><strong>Secure payment</strong><span>Payments processed by Razorpay when online checkout is enabled.</span></div></div>' +
-    '</div>' +
-    detailsHtml(p, returnDays);
+    '</div>';
 }
 
 function detailsHtml(p, returnDays) {
@@ -124,6 +123,25 @@ function detailsHtml(p, returnDays) {
     '<details class="pdp-detail"><summary>Returns &amp; refunds<span class="pdp-detail__icon" aria-hidden="true">' + ICONS.plus + '</span></summary><div class="pdp-detail__body">' + returnsAnswer + '</div></details>' +
     '<details class="pdp-detail"><summary>Size guide<span class="pdp-detail__icon" aria-hidden="true">' + ICONS.plus + '</span></summary><div class="pdp-detail__body"><p>Not sure about sizing? <button type="button" class="text-link" data-size-guide>Open the size guide</button> for measurements and fit notes.</p></div></details>' +
     '</div>';
+}
+
+function renderDetails() {
+  const host = $('#productDetails');
+  if (!host || !state.product) return;
+  host.innerHTML = detailsHtml(state.product, Store.shipping().return_window_days);
+  wireDetails();
+}
+
+function wireDetails() {
+  const host = $('#productDetails');
+  if (!host || host.dataset.wired === '1') return;
+  host.dataset.wired = '1';
+  host.addEventListener('click', (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('[data-size-guide]')) {
+      openSizeGuide(state.product, state.product.category?.slug);
+    }
+  });
 }
 
 function renderInfo() {
@@ -232,9 +250,11 @@ async function boot() {
     main.innerHTML = '<div class="container pdp-wrap"><div class="pdp-main" id="productView"><div class="pdp-layout">' +
       '<div class="pdp-gallery" id="productGallery" aria-label="Product images"></div>' +
       '<div class="pdp-info" id="productInfo"></div>' +
-      '</div></div></div>' +
+      '</div>' +
+      '<section class="pdp-details-full" id="productDetails" aria-label="Product details"></section>' +
+      '</div></div>' +
       '<section class="related" data-related-section hidden aria-labelledby="relatedHeading"><div class="container"><div class="section-head"><div class="section-head__copy"><p class="eyebrow">Complete the look</p><h2 class="section-title" id="relatedHeading">You may also like<span class="accent">.</span></h2></div><a class="section-link" href="shop.html">Shop all pieces ' + ICONS.arrow + '</a></div><div class="product-grid product-grid--balanced" data-related-products></div></div></section>';
-    renderGallery(); wireInfo(); wireInfo(); renderInfo();
+    renderGallery(); renderInfo(); renderDetails();
     loadRelated();
   } catch (err) {
     $('#main').innerHTML = '<div class="container section">' + errorBlock(err?.message || 'Could not load this product.', 'data-retry') + '</div>';
