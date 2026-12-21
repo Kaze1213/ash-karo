@@ -107,7 +107,9 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
   assert.match(checkout, /Guest checkout is available — an account is optional/);
   assert.doesNotMatch(checkout, /summary-tax/);
   assert.doesNotMatch(productPage, /Inclusive of all taxes/);
-  assert.match(productPage, /Style code:/);
+  assert.doesNotMatch(productPage, /Style code:|data-pdp-sku/);
+  assert.doesNotMatch(productPage, /pdp-detail__icon/);
+  assert.match(productPage, /summary::after/);
   assert.match(productLayoutCss, /\.pdp-gallery\s*\{\s*position:\s*static;/);
   assert.doesNotMatch(productLayoutCss, /\.pdp-gallery\s*\{[^}]*position:\s*sticky/s);
   assert.match(shopToolbarRule, /position:\s*static/);
