@@ -3,7 +3,10 @@
    service_role key or Razorpay secret in this file or in window.ASH_CONFIG. */
 import { ApiError } from './util.js';
 
-const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,weight_grams,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,price_override_paise,stock,is_active,sort_order)';
+// Keep the storefront readable against the pre-migration Supabase schema. The
+// weight_grams and price_override_paise aliases are added by migration 001; the
+// normalizer below falls back to legacy product/variant fields until it is applied.
+const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,stock,is_active,sort_order)';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const LEGACY_ORDER_STATUS = {
@@ -425,16 +428,37 @@ export async function createBackend(config) {
             ? { ...variant, stock: stockByVariant.get(variant.id) }
             : variant
         );
+        // Send both field names: the existing RPC expects legacy price_paise,
+        // while the migrated RPC uses price_override_paise.
+        const rpcVariants = safeVariants.map((variant) => ({
+          ...variant,
+          price_paise: variant.price_override_paise ?? variant.price_paise ?? null
+        }));
         const productId = await rpcCall('admin_save_catalogue_product', {
-          p_product: payload.product, p_variants: safeVariants, p_images: payload.images
+          p_product: payload.product, p_variants: rpcVariants, p_images: payload.images
         });
-        // The legacy catalogue RPC and the new editor alias are kept in sync.
+        // Keep the new alias in sync after migration. Before migration, fall back
+        // to the existing price_paise column instead of failing product saves.
         for (const variant of safeVariants) {
           if (!variant?.sku) continue;
-          must(await sb.from('product_variants')
+          const aliasUpdate = await sb.from('product_variants')
             .update({ price_override_paise: variant.price_override_paise ?? null })
             .eq('product_id', productId)
-            .eq('sku', variant.sku));
+            .eq('sku', variant.sku);
+          const aliasError = aliasUpdate.error;
+          const aliasColumnMissing = aliasError && (
+            aliasError.code === '42703' ||
+            aliasError.code === 'PGRST204' ||
+            /price_override_paise.*(does not exist|could not find)|could not find.*price_override_paise/i.test(aliasError.message || '')
+          );
+          if (aliasColumnMissing) {
+            must(await sb.from('product_variants')
+              .update({ price_paise: variant.price_override_paise ?? variant.price_paise ?? null })
+              .eq('product_id', productId)
+              .eq('sku', variant.sku));
+          } else {
+            must(aliasUpdate);
+          }
         }
         return productId;
       },
