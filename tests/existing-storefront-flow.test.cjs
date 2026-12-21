@@ -32,6 +32,9 @@ test('cart and checkout use server-side quote and order creation, not client tot
   assert.match(storefrontSql, /update public\.inventory[\s\S]*quantity = quantity - v_qty/);
   assert.match(storefrontSql, /insert into public\.inventory_movements\(/);
   assert.match(storefrontSql, /insert into public\.payments\(order_id, provider, status, amount_paise, currency\)/);
+  assert.match(cart, /if \(!Store\.paymentsEnabled\(\)\)/);
+  assert.match(cart, /Checkout unavailable/);
+  assert.match(checkout, /if \(!Store\.paymentsEnabled\(\)\)/);
 });
 
 test('admin dashboard, inventory and order details are connected to live RPCs', () => {

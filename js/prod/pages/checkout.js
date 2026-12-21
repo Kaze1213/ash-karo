@@ -106,6 +106,7 @@ function formHtml() {
 function render() {
   const root = $('#checkoutRoot'); if (!root) return;
   if (state.loading) { root.innerHTML = loadingBlock('Preparing checkout…'); return; }
+  if (!Store.paymentsEnabled() && !state.order) { root.innerHTML = payBlockedHtml(); return; }
   if (!state.quote && !state.order) {
     if (state.quoteError) { root.innerHTML = errorBlock(state.quoteError, 'data-retry-quote') + '<p class="center-note"><a class="text-link" href="cart.html">Back to bag</a></p>'; return; }
     root.innerHTML = '<div class="checkout-empty-wrap">' + emptyState(ICONS.bag, 'Nothing to check out.', 'Your bag is empty. Add a piece or two and come back when you are ready.', '<a class="btn btn--dark" href="shop.html">Shop the collection</a>') + '</div>';
@@ -163,6 +164,11 @@ function applyServerError(res) {
 }
 
 async function placeOrder() {
+  if (!Store.paymentsEnabled()) {
+    state.notice = 'Online ordering is not open yet. Your bag is still saved on this device.';
+    render();
+    return;
+  }
   if (state.placing) return;
   const form = $('#checkoutForm'); if (!form) return;
   collectForm(); clearErrors(form); state.notice = '';
@@ -238,6 +244,10 @@ async function runLivePayment() {
 }
 
 async function refreshQuote() {
+  if (!Store.paymentsEnabled()) {
+    state.quote = null; state.quoteError = ''; state.loading = false; render();
+    return;
+  }
   state.loading = true; state.quoteError = '';
   try {
     if (!Store.cart.length) { state.quote = null; state.loading = false; render(); return; }

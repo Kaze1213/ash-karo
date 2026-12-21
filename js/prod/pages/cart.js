@@ -12,6 +12,7 @@ const COUPON_KEY = 'ash.coupon.v1';
 let couponCode = '';
 try { couponCode = sessionStorage.getItem(COUPON_KEY) || ''; } catch { /* ignore */ }
 let quote = null; let loading = true; let quoteError = ''; let removedNotice = '';
+let blockedCatalog = new Map();
 
 function saveCoupon(code) {
   couponCode = code || '';
@@ -65,6 +66,46 @@ async function fetchQuote() {
   } catch (err) {
     quote = null; quoteError = err?.message || 'Could not price your bag. Check your connection and try again.';
   } finally { loading = false; }
+}
+
+
+async function loadBlockedCatalog() {
+  blockedCatalog = new Map();
+  try {
+    const result = await Store.api.listProducts({});
+    for (const product of result.items || []) {
+      for (const variant of product.product_variants || []) {
+        blockedCatalog.set(variant.id, { product, variant });
+      }
+    }
+  } catch { /* the bag remains visible even if catalogue details are unavailable */ }
+}
+
+function blockedBagHtml() {
+  const count = Store.cart.reduce((sum, item) => sum + item.qty, 0);
+  const lines = Store.cart.map((item) => {
+    const found = blockedCatalog.get(item.variant_id);
+    const product = found?.product;
+    const variant = found?.variant;
+    const title = product?.name || 'Saved item';
+    const details = [variant?.color, variant?.size].filter(Boolean).join(' / ');
+    const href = product?.slug ? 'product.html?slug=' + encodeURIComponent(product.slug) : 'shop.html';
+    return '<article class="cart-line" data-variant="' + attr(item.variant_id) + '">' +
+      '<div class="cart-line__body"><a class="cart-line__name" href="' + attr(href) + '">' + esc(title) + '</a>' +
+      '<p class="cart-line__meta">' + esc(details || 'Product details will be confirmed when ordering opens.') + '</p>' +
+      '<div class="cart-line__controls"><div class="qty-control qty-control--sm" role="group" aria-label="Quantity for ' + attr(title) + '">' +
+      '<button class="qty-btn" type="button" data-cart-dec="' + attr(item.variant_id) + '"' + (item.qty <= 1 ? ' disabled' : '') + ' aria-label="Decrease quantity">−</button>' +
+      '<span class="qty-value" aria-live="polite">' + item.qty + '</span>' +
+      '<button class="qty-btn" type="button" data-cart-inc="' + attr(item.variant_id) + '"' + (item.qty >= 10 ? ' disabled' : '') + ' aria-label="Increase quantity">+</button>' +
+      '</div><button class="text-link cart-line__remove" type="button" data-cart-remove="' + attr(item.variant_id) + '">Remove</button></div></div></article>';
+  }).join('');
+  return '<div class="cart-layout"><div><div class="cart-items-head"><span>Your saved pieces (' + count + ')</span><span>Quantity</span></div>' +
+    '<div id="cartItems">' + lines + '</div><a class="cart-continue" href="shop.html">' + ICONS.arrowLeft + ' Continue shopping</a></div>' +
+    '<section class="order-summary" aria-labelledby="cartSummaryTitle"><h2 class="order-summary__title" id="cartSummaryTitle">Ordering status</h2>' +
+    '<div class="notice notice--warn" role="status"><p><strong>Online ordering is not open yet.</strong> Your bag is saved on this device. Prices, shipping and stock will be rechecked by the store when checkout is enabled.</p></div>' +
+    '<button class="btn btn--dark btn--block" type="button" disabled aria-disabled="true">Checkout unavailable</button>' +
+    '<p class="summary-secure">' + ICONS.shield + ' No order or payment has been placed.</p>' +
+    '<div class="summary-links"><a href="contact.html">Contact us</a><a href="shop.html">Browse collection</a></div></section></div>';
 }
 
 function shippingMeterHtml(q) {
@@ -141,6 +182,10 @@ function render() {
     if (recommend) loadRecommend();
     return;
   }
+  if (!Store.paymentsEnabled()) {
+    root.innerHTML = blockedBagHtml();
+    return;
+  }
   if (quoteError || !quote) {
     root.innerHTML = errorBlock(quoteError || 'Could not price your bag.', 'data-retry-quote') +
       '<div class="cart-error-actions"><button class="btn btn--dark" type="button" data-retry-quote>Try again</button>' +
@@ -167,6 +212,12 @@ async function loadRecommend() {
 
 async function refresh(newCoupon) {
   if (newCoupon !== undefined) saveCoupon(newCoupon);
+  if (!Store.paymentsEnabled()) {
+    loading = true; quote = null; quoteError = ''; render();
+    await loadBlockedCatalog();
+    loading = false; render();
+    return;
+  }
   loading = true; render();
   await fetchQuote();
   render();
