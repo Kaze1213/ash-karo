@@ -12,8 +12,8 @@
                                        │ PostgREST / Auth / Storage    │ Edge Function calls
                                        ▼                               ▼
                        ┌──────────────────────────── Supabase ───────────────────────────┐
-                       │ Postgres 24 tables · RLS on all · SECURITY DEFINER RPCs          │
-                       │ Auth (email/password + verification) · Storage (2 buckets)       │
+                       │ Existing ASH Postgres schema · RLS · SECURITY DEFINER RPCs          │
+                       │ Auth (email/password + verification) · Storage (existing product-images bucket; verify other buckets)       │
                        │ Edge Functions (Deno):                                          │
                        │   razorpay-create  razorpay-verify  razorpay-webhook             │
                        │   notify-order     cleanup-reservations                          │

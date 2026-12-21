@@ -19,8 +19,8 @@ verified by you on real infrastructure before accepting real orders.
 
 | Item | Needed for |
 | --- | --- |
-| Supabase account + new project (free tier works to start) | DB, Auth, Storage, Edge Functions |
-| Supabase CLI (`npm i -g supabase`, or `npx supabase`) | pushing migrations/functions.** [BLOCKED in build env]** |
+| Existing ASH Supabase project (do not create a replacement) | DB, Auth, Storage, Edge Functions |
+| Supabase CLI (`npm i -g supabase`, or `npx supabase`) | inspect/apply the additive compatibility migration and deploy functions after schema review |
 | Razorpay account (**test mode first**) | online payments |
 | Cloudflare account + GitHub repo access | Pages hosting |
 | Real business details: legal name, support email/phone, business address, socials, GSTIN (if applicable), confirmed shipping/returns/cancellation/privacy/terms text, approved size charts | store profile + policy pages (launch blockers) |
@@ -42,7 +42,7 @@ needs the CLI or Dashboard function editor.
 
 ---
 
-## 1. Supabase project & database **[BLOCKED until credentials]**
+## 1. Existing Supabase project & database **[PREFLIGHT REQUIRED]**
 
 1. Use the existing ASH Supabase project. Do not create a replacement project and
    do not overwrite its schema. Its migration history already contains

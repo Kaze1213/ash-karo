@@ -6,9 +6,10 @@ storefront and admin dashboard in vanilla HTML/CSS/ES modules, backed by Supabas
 hosted checkout, ready to deploy on Cloudflare Pages or Vercel (`vercel.json`).
 
 > **Current status:** all code, migrations, policies and tests are complete in this
-> repository, but **nothing is live yet**. No Supabase project, Razorpay account,
-> Cloudflare Pages project, business details or real product photos were provided,
-> so the live parts are marked **BLOCKED / NOT TESTED** in `docs/TEST_REPORT.md`.
+> repository, but **nothing is live yet**. An existing Supabase project is available, but this repository has not yet been
+> executed against its live RPCs, RLS policies, Storage or Auth. Razorpay, hosting,
+> business details and real product photos are also still launch dependencies. Live
+> checks remain **BLOCKED / NOT TESTED** in `docs/TEST_REPORT.md`.
 > Follow `docs/DEPLOYMENT.md` for the existing-project preflight and safe migration path. The live Supabase integration is not considered verified until the preflight report and real RPC tests pass.
 
 ## What is in this repository
