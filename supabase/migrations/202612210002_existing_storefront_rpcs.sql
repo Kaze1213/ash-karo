@@ -1605,7 +1605,7 @@ begin
   select
     v_id,
     item->>'url',
-    coalesce(nullif(item->>'storage_path',''),item->>'url'),
+    nullif(item->>'storage_path',''),
     nullif(item->>'alt_text',''),
     nullif(item->>'color',''),
     coalesce((item->>'sort_order')::integer,0),
