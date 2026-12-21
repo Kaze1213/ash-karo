@@ -165,6 +165,8 @@ test('configured production build emits SEO, headers and no test/demo artefacts'
       assert.ok(!/aggregateRating|ratingValue|reviewCount/.test(html), page + ' must not emit fake review structured data');
     }
     const indexHtml = fs.readFileSync(path.join(b.out, 'index.html'), 'utf8');
+    assert.match(indexHtml, /<body data-page="home" data-home-hero-pending>/);
+    assert.match(indexHtml, /<noscript><style>body\[data-home-hero-pending\] \.hero__actions/);
     const ld = JSON.parse(indexHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     assert.equal(ld['@type'], 'WebSite');
     assert.equal(ld.url, 'https://shop.example.test/');
