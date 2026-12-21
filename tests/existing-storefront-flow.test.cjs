@@ -1,0 +1,71 @@
+/* Static contracts for the live storefront/admin/order flow.
+   These checks validate source wiring only; they do not execute PostgreSQL,
+   RLS, Edge Functions or real Razorpay. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
+const checkout = read('js/prod/pages/checkout.js');
+const cart = read('js/prod/pages/cart.js');
+const dashboard = read('admin/views/dashboard.js');
+const orderDetail = read('admin/views/order-detail.js');
+const inventory = read('admin/views/inventory.js');
+const liveBackend = read('js/prod/backend-live.js');
+const storefrontSql = read('supabase/migrations/202612210002_existing_storefront_rpcs.sql');
+const repairSql = read('supabase/migrations/202612210003_existing_schema_repair.sql');
+
+test('cart and checkout use server-side quote and order creation, not client totals', () => {
+  assert.match(cart, /Store\.quote\(/);
+  assert.match(checkout, /Store\.api\.createOrder\(/);
+  assert.match(checkout, /items: Store\.cart\.map/);
+  assert.match(checkout, /runLivePayment\(\)/);
+  assert.match(liveBackend, /rpc\('create_order'/);
+  assert.match(liveBackend, /sb\.rpc\('quote_cart'/);
+  assert.match(storefrontSql, /create or replace function private\.price_cart\(/);
+  assert.match(storefrontSql, /for update of v,i/);
+  assert.match(storefrontSql, /create or replace function public\.quote_cart\(/);
+  assert.match(storefrontSql, /create or replace function public\.create_order\(/);
+  assert.match(storefrontSql, /insert into public\.orders\(/);
+  assert.match(storefrontSql, /insert into public\.order_items\(/);
+  assert.match(storefrontSql, /update public\.inventory[\s\S]*quantity = quantity - v_qty/);
+  assert.match(storefrontSql, /insert into public\.inventory_movements\(/);
+  assert.match(storefrontSql, /insert into public\.payments\(order_id, provider, status, amount_paise, currency\)/);
+});
+
+test('admin dashboard, inventory and order details are connected to live RPCs', () => {
+  assert.match(dashboard, /c\.admin\(\)\.stats\(\)/);
+  assert.match(liveBackend, /rpcCall\('admin_dashboard_stats'\)/);
+  assert.match(inventory, /c\.admin\(\)\.inventoryOverview\(\)/);
+  assert.match(liveBackend, /rpcCall\('admin_inventory_overview'\)/);
+  assert.match(orderDetail, /c\.admin\(\)\.updateOrderStatus/);
+  assert.match(orderDetail, /c\.admin\(\)\.markRefund/);
+  assert.match(orderDetail, /c\.admin\(\)\.addOrderNote/);
+  assert.match(liveBackend, /rpcCall\('admin_update_order_status'/);
+  assert.match(liveBackend, /rpcCall\('admin_mark_refund'/);
+});
+
+test('order lifecycle reserves stock, preserves paid allocations and releases only on cancellation/return', () => {
+  assert.match(storefrontSql, /stock_reserved boolean not null default false/);
+  assert.match(storefrontSql, /if p_to='Returned' or \(p_to='Cancelled' and coalesce\(o\.stock_reserved,false\)\) then/);
+  assert.match(storefrontSql, /if new\.status in \('Cancelled','Returned','Refunded'\) then/);
+  assert.match(storefrontSql, /if new\.payment_status = 'paid' then[\s\S]*reservation_expires_at := null/);
+  assert.match(storefrontSql, /create or replace function public\.release_expired_reservations\(/);
+  assert.match(storefrontSql, /for update skip locked/);
+});
+
+test('admin inventory alias dependencies are supplied by migration 001 and repair migration 003', () => {
+  const first = read('supabase/migrations/202612210001_existing_supabase_compat.sql');
+  assert.match(first, /add column if not exists price_override_paise/);
+  assert.match(repairSql, /add column if not exists price_override_paise/);
+  assert.match(storefrontSql, /coalesce\(v\.price_override_paise, v\.price_paise/);
+  assert.match(storefrontSql, /create or replace function public\.admin_inventory_overview\(/);
+});
+
+test('checkout/payment confirmation never treats authorization as captured revenue', () => {
+  const verify = read('supabase/functions/razorpay-verify/index.ts');
+  assert.match(verify, /payment\.status !== "captured"/);
+  assert.ok(!/\["captured",\s*"authorized"\]\.includes\(payment\.status\)/.test(verify));
+  assert.match(storefrontSql, /status = 'captured'/);
+});
