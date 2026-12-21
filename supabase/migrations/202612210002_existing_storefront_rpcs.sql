@@ -822,9 +822,6 @@ begin
   loop
     perform private.apply_order_status(o.id, 'Cancelled', null,
       'Payment window expired', 'order_expired', true);
-    if private.release_order_coupon is not null then
-      null;
-    end if;
     update public.orders
        set stock_reserved = false, cancel_reason = 'Payment window expired'
      where id = o.id;
@@ -1270,6 +1267,252 @@ begin
 end;
 $function$;
 
+-- Keep the reservation flag in step with order/payment state.
+create or replace function private.sync_order_reservation_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if new.payment_status = 'paid' or new.status in ('Cancelled','Returned','Refunded') then
+    new.stock_reserved := false;
+  end if;
+  if new.payment_status = 'paid' then
+    new.reservation_expires_at := null;
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists orders_reservation_state_compat on public.orders;
+create trigger orders_reservation_state_compat
+before update of status, payment_status on public.orders
+for each row execute function private.sync_order_reservation_state();
+
+-- Customer cancellation returns a useful JSON result for the storefront.
+create or replace function public.customer_cancel_order(p_order_id uuid,p_reason text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  o public.orders%rowtype;
+  v_reason text := coalesce(nullif(btrim(p_reason),''),'Cancelled by customer');
+begin
+  if auth.uid() is null then
+    return jsonb_build_object('ok',false,'code','UNAUTHORIZED','error','Please sign in to cancel this order.');
+  end if;
+  select * into o from public.orders where id=p_order_id and user_id=auth.uid() for update;
+  if not found then
+    return jsonb_build_object('ok',false,'code','NOT_FOUND','error','Order not found.');
+  end if;
+  if o.status not in ('Pending','Confirmed') then
+    return jsonb_build_object('ok',false,'code','NOT_CANCELLABLE','error','This order can no longer be cancelled online.');
+  end if;
+  perform private.apply_order_status(o.id,'Cancelled',auth.uid(),left(v_reason,300),'order_cancelled',false);
+  return jsonb_build_object('ok',true,'status','cancelled','payment_status',o.payment_status);
+end;
+$function$;
+
+-- Enforce the database's actual order_status enum and payment rules.
+create or replace function public.admin_update_order_status(
+  p_order_id uuid,
+  p_status public.order_status,
+  p_note text default null,
+  p_courier text default null,
+  p_tracking_number text default null,
+  p_tracking_url text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_uid uuid := auth.uid();
+  o public.orders%rowtype;
+begin
+  if v_uid is null or not private.is_staff() then
+    raise exception 'FORBIDDEN' using errcode='42501';
+  end if;
+  select * into o from public.orders where id=p_order_id for update;
+  if not found then raise exception 'ORDER_NOT_FOUND' using errcode='P0002'; end if;
+  if p_status='Confirmed' and o.payment_status <> 'paid' then
+    raise exception 'PAYMENT_REQUIRED: only paid orders can be confirmed' using errcode='P0001';
+  end if;
+  if p_status='Refunded' and not private.is_admin() then
+    raise exception 'FORBIDDEN' using errcode='42501';
+  end if;
+  perform private.apply_order_status(p_order_id,p_status,v_uid,p_note);
+  if p_status='Shipped' then
+    update public.orders
+       set courier_name=left(coalesce(p_courier,''),80),
+           tracking_number=left(coalesce(p_tracking_number,''),80),
+           tracking_url=left(coalesce(p_tracking_url,''),300)
+     where id=p_order_id;
+  end if;
+  insert into public.admin_activity_logs(admin_id,action,entity_type,entity_id,details)
+  values(v_uid,'order.status','order',p_order_id::text,
+    jsonb_build_object('order_number',o.order_number,'from',o.status,'to',p_status,'note',p_note));
+end;
+$function$;
+
+-- Product editor compatibility. It temporarily keeps the product as a draft
+-- while replacing images/variants, then lets the publish-guard validate the
+-- completed product at the end of the transaction.
+create or replace function public.admin_save_catalogue_product(
+  p_product jsonb,
+  p_variants jsonb,
+  p_images jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_id uuid;
+  v_status text;
+  v_skus text[];
+  v_tags text[];
+  v_price integer;
+  v_mrp integer;
+  v_image_count integer;
+  v_variant_count integer;
+begin
+  if not public.is_store_admin() then
+    raise exception 'Only an authorised ASH administrator can save products.';
+  end if;
+  if p_product is null or jsonb_typeof(p_product) <> 'object' then
+    raise exception 'Product details are missing.';
+  end if;
+  v_id := coalesce(nullif(p_product->>'id','')::uuid,gen_random_uuid());
+  v_status := coalesce(nullif(p_product->>'status',''),'draft');
+  v_price := coalesce((p_product->>'price_paise')::integer,0);
+  v_mrp := coalesce((p_product->>'mrp_paise')::integer,v_price);
+  v_tags := array(select jsonb_array_elements_text(coalesce(p_product->'tags','[]'::jsonb)));
+  v_skus := array(
+    select item->>'sku'
+    from jsonb_array_elements(coalesce(p_variants,'[]'::jsonb)) as entries(item)
+    where coalesce(item->>'sku','') <> ''
+  );
+  v_image_count := jsonb_array_length(coalesce(p_images,'[]'::jsonb));
+  v_variant_count := jsonb_array_length(coalesce(p_variants,'[]'::jsonb));
+
+  if v_status not in ('draft','published','archived') then
+    raise exception 'Invalid product status.';
+  end if;
+  if v_price <= 0 or v_mrp < v_price then
+    raise exception 'Selling price and MRP are invalid.';
+  end if;
+  if not exists(
+    select 1 from public.categories c
+    where c.id=(p_product->>'category_id')::uuid and c.is_active=true
+  ) then
+    raise exception 'Choose an active product category.';
+  end if;
+  if v_status='published' and (v_variant_count=0 or v_image_count=0) then
+    raise exception 'Published products need at least one variant and photograph.';
+  end if;
+
+  insert into public.products(
+    id,slug,name,category_id,sku,short_description,description,
+    price_paise,mrp_paise,fabric,fit,care,tags,status,is_active,
+    is_featured,is_new,published_at
+  ) values(
+    v_id,trim(p_product->>'slug'),trim(p_product->>'name'),
+    (p_product->>'category_id')::uuid,trim(p_product->>'sku'),
+    nullif(trim(coalesce(p_product->>'short_description','')),''),
+    nullif(trim(coalesce(p_product->>'description','')),''),
+    v_price,v_mrp,
+    nullif(trim(coalesce(p_product->>'fabric','')),''),
+    nullif(trim(coalesce(p_product->>'fit','')),''),
+    nullif(trim(coalesce(p_product->>'care','')),''),
+    v_tags,'draft',false,
+    coalesce((p_product->>'is_featured')::boolean,false),
+    coalesce((p_product->>'is_new')::boolean,false),
+    null
+  )
+  on conflict(id) do update set
+    slug=excluded.slug,
+    name=excluded.name,
+    category_id=excluded.category_id,
+    sku=excluded.sku,
+    short_description=excluded.short_description,
+    description=excluded.description,
+    price_paise=excluded.price_paise,
+    mrp_paise=excluded.mrp_paise,
+    fabric=excluded.fabric,
+    fit=excluded.fit,
+    care=excluded.care,
+    tags=excluded.tags,
+    status='draft',
+    is_active=false,
+    is_featured=excluded.is_featured,
+    is_new=excluded.is_new;
+
+  insert into public.product_variants(
+    product_id,sku,size,color,color_hex,stock,in_stock,is_low_stock,is_active,
+    sort_order,price_override_paise
+  )
+  select
+    v_id,
+    item->>'sku',
+    item->>'size',
+    item->>'color',
+    coalesce(nullif(item->>'color_hex',''),'#333333'),
+    greatest(coalesce((item->>'stock')::integer,0),0),
+    greatest(coalesce((item->>'stock')::integer,0),0)>0,
+    false,
+    coalesce((item->>'is_active')::boolean,true),
+    coalesce((item->>'sort_order')::integer,0),
+    nullif(item->>'price_override_paise','')::integer
+  from jsonb_array_elements(coalesce(p_variants,'[]'::jsonb)) as entries(item)
+  where coalesce(item->>'sku','') <> ''
+  on conflict(product_id,sku) do update set
+    size=excluded.size,
+    color=excluded.color,
+    color_hex=excluded.color_hex,
+    stock=excluded.stock,
+    is_active=excluded.is_active,
+    sort_order=excluded.sort_order,
+    price_override_paise=excluded.price_override_paise;
+
+  update public.product_variants
+     set is_active=false
+   where product_id=v_id and not (sku=any(v_skus));
+
+  delete from public.product_images where product_id=v_id;
+  insert into public.product_images(product_id,url,storage_path,alt_text,color,sort_order,is_primary)
+  select
+    v_id,
+    item->>'url',
+    coalesce(nullif(item->>'storage_path',''),item->>'url'),
+    nullif(item->>'alt_text',''),
+    nullif(item->>'color',''),
+    coalesce((item->>'sort_order')::integer,0),
+    coalesce((item->>'is_primary')::boolean,false)
+  from jsonb_array_elements(coalesce(p_images,'[]'::jsonb)) as entries(item)
+  where coalesce(item->>'url','') <> '';
+
+  update public.products
+     set status=v_status,
+         is_active=(v_status='published'),
+         published_at=case
+           when v_status='published' then coalesce(published_at,now())
+           else null
+         end
+   where id=v_id;
+
+  insert into public.admin_activity_logs(admin_id,action,entity_type,entity_id,details)
+  values(auth.uid(),'product.save','product',v_id::text,
+    jsonb_build_object('name',p_product->>'name','status',v_status));
+
+  return v_id;
+end;
+$function$;
+
 -- Service-role-only RPCs are intentionally not granted to anon/authenticated.
 revoke all on function private.price_cart(jsonb,text,uuid,text,boolean) from public, anon, authenticated;
 grant execute on function public.quote_cart(jsonb,text) to anon, authenticated;
@@ -1278,6 +1521,9 @@ grant execute on function public.get_order(uuid,uuid) to anon, authenticated;
 grant execute on function public.track_order(text,text) to anon, authenticated;
 grant execute on function public.best_seller_ids(integer) to anon, authenticated;
 grant execute on function public.request_return(uuid,text) to authenticated;
+grant execute on function public.customer_cancel_order(uuid,text) to authenticated;
+grant execute on function public.admin_update_order_status(uuid,public.order_status,text,text,text,text) to authenticated;
+grant execute on function public.admin_save_catalogue_product(jsonb,jsonb,jsonb) to authenticated;
 grant execute on function public.subscribe_newsletter(text) to anon, authenticated;
 grant execute on function public.admin_inventory_overview() to authenticated;
 grant execute on function public.admin_adjust_inventory(uuid,integer,text,text) to authenticated;
