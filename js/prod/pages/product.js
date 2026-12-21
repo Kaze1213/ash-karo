@@ -106,41 +106,19 @@ function infoHtml() {
     '</div>';
 }
 
-function detailsHtml(p, returnDays) {
+function detailsHtml(p) {
   const rows = [];
   if (p.description) rows.push(['Description', '<p>' + esc(p.description).replace(/\n/g, '<br>') + '</p>']);
   if (p.fabric) rows.push(['Fabric', '<p>' + esc(p.fabric) + '</p>']);
   if (p.fit) rows.push(['Fit', '<p>' + esc(p.fit) + '</p>']);
-  if (p.care) rows.push(['Care', '<p>' + esc(p.care) + '</p>']);
-  if (Array.isArray(p.tags) && p.tags.length) rows.push(['Tags', '<p>' + p.tags.map((t) => esc(t)).join(' · ') + '</p>']);
   const acc = rows.map(([title, body], i) => '<details class="pdp-detail"' + (i === 0 ? ' open' : '') + '><summary>' + esc(title) + '</summary><div class="pdp-detail__body">' + body + '</div></details>').join('');
-  const shippingAnswer = '<p>Shipping charges and any free-shipping threshold are shown in your bag and at checkout before you pay. Orders are packed and handed to a courier after payment is confirmed. Tracking details appear on your order once the store marks it as shipped.</p><p><a class="text-link" href="shipping-policy.html">Read the shipping policy</a></p>';
-  const returnsAnswer = '<p>' + (returnDays > 0 ? 'Return requests can be raised from your account within ' + returnDays + ' days of delivery, subject to the returns policy.' : 'Return eligibility and the return window are set by the store. Check the returns policy or contact support before ordering.') + '</p><p><a class="text-link" href="returns-policy.html">Read the returns &amp; refunds policy</a></p>';
-  return (acc ? '<div class="pdp-details">' + acc + '</div>' : '') +
-    '<div class="pdp-accordions">' +
-    '<details class="pdp-detail"><summary>Shipping</summary><div class="pdp-detail__body">' + shippingAnswer + '</div></details>' +
-    '<details class="pdp-detail"><summary>Returns &amp; refunds</summary><div class="pdp-detail__body">' + returnsAnswer + '</div></details>' +
-    '<details class="pdp-detail"><summary>Size guide</summary><div class="pdp-detail__body"><p>Not sure about sizing? <button type="button" class="text-link" data-size-guide>Open the size guide</button> for measurements and fit notes.</p></div></details>' +
-    '</div>';
+  return acc ? '<div class="pdp-details">' + acc + '</div>' : '';
 }
 
 function renderDetails() {
   const host = $('#productDetails');
   if (!host || !state.product) return;
-  host.innerHTML = detailsHtml(state.product, Store.shipping().return_window_days);
-  wireDetails();
-}
-
-function wireDetails() {
-  const host = $('#productDetails');
-  if (!host || host.dataset.wired === '1') return;
-  host.dataset.wired = '1';
-  host.addEventListener('click', (e) => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (target?.closest('[data-size-guide]')) {
-      openSizeGuide(state.product, state.product.category?.slug);
-    }
-  });
+  host.innerHTML = detailsHtml(state.product);
 }
 
 function renderInfo() {
