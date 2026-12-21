@@ -3,9 +3,72 @@
    service_role key or Razorpay secret in this file or in window.ASH_CONFIG. */
 import { ApiError } from './util.js';
 
-const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,weight_grams,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_override_paise,stock,is_active,sort_order)';
+const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,stock,is_active,sort_order)';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const LEGACY_ORDER_STATUS = {
+  pending: 'Pending', confirmed: 'Confirmed', processing: 'Processing', packed: 'Packed',
+  shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled',
+  returned: 'Returned', refunded: 'Refunded'
+};
+
+function normalizeStatus(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, '_');
+}
+
+function normalizeCategory(row) {
+  return row ? { ...row, show_in_nav: row.show_in_nav !== false } : row;
+}
+
+function normalizeProduct(row) {
+  if (!row) return row;
+  return {
+    ...row,
+    weight_grams: row.weight_grams ?? null,
+    product_variants: (row.product_variants || []).map((variant) => ({
+      ...variant,
+      price_override_paise: variant.price_override_paise ?? variant.price_paise ?? null
+    }))
+  };
+}
+
+function normalizeOrder(row) {
+  if (!row) return row;
+  const address = row.shipping_address || {
+    full_name: row.shipping_name || row.customer_name || row.full_name || '',
+    phone: row.shipping_phone || row.customer_phone || row.phone || '',
+    line1: row.shipping_line1 || row.line1 || '',
+    line2: row.shipping_line2 || row.line2 || '',
+    landmark: row.shipping_landmark || row.landmark || '',
+    city: row.shipping_city || row.city || '',
+    state: row.shipping_state || row.state || '',
+    pincode: row.shipping_pincode || row.pincode || '',
+    country: row.shipping_country || row.country || 'IN'
+  };
+  const items = (row.order_items || []).map((item) => ({
+    ...item,
+    qty: item.qty ?? item.quantity ?? 0,
+    image_url: item.image_url ?? item.image_path ?? null
+  })).sort((a, b) => (a.id || 0) - (b.id || 0));
+  const history = (row.order_status_history || []).map((item) => ({
+    ...item,
+    status: normalizeStatus(item.status ?? item.to_status),
+    from_status: item.from_status ? normalizeStatus(item.from_status) : null,
+    to_status: item.to_status ? normalizeStatus(item.to_status) : undefined
+  })).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  return {
+    ...row,
+    full_name: row.full_name || row.customer_name || row.shipping_name || '',
+    email: row.email || row.customer_email || '',
+    phone: row.phone || row.customer_phone || row.shipping_phone || '',
+    shipping_address: address,
+    status: normalizeStatus(row.status),
+    payment_status: normalizeStatus(row.payment_status),
+    order_items: items,
+    order_notes: row.order_notes || [],
+    order_status_history: history
+  };
+}
 
 function friendly(error) {
   const msg = String(error?.message || 'Request failed.');
@@ -71,7 +134,7 @@ export async function createBackend(config) {
       return out;
     },
     async listCategories() {
-      return must(await sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true })) || [];
+      return (must(await sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true })) || []).map(normalizeCategory);
     },
     async listProducts(params = {}) {
       let q = sb.from('products').select(PRODUCT_SELECT).eq('status', 'published');
@@ -85,7 +148,7 @@ export async function createBackend(config) {
       if (params.featured) q = q.eq('is_featured', true);
       if (params.isNew) q = q.eq('is_new', true);
       const rows = must(await q.order('created_at', { ascending: false })) || [];
-      return { items: rows, total: rows.length };
+      return { items: rows.map(normalizeProduct), total: rows.length };
     },
     async getBestSellerIds() {
       const res = await sb.rpc('best_seller_ids', { p_limit: 200 });
@@ -99,7 +162,7 @@ export async function createBackend(config) {
         ? await sb.from('products').select(PRODUCT_SELECT).eq('id', key).maybeSingle()
         : await sb.from('products').select(PRODUCT_SELECT).eq('slug', key).maybeSingle();
       if (res.error) { if (res.error.code === 'PGRST116') return null; throw new ApiError(friendly(res.error), res.error.code); }
-      return res.data || null;
+      return normalizeProduct(res.data) || null;
     },
     async quoteCart(items, coupon) {
       const res = await sb.rpc('quote_cart', { p_items: items, p_coupon: coupon || null });
@@ -187,7 +250,7 @@ export async function createBackend(config) {
     async isAdmin() {
       const user = await currentUser();
       if (!user) return false;
-      const { data, error } = await sb.from('user_roles').select('role').eq('user_id', user.id).eq('role', 'admin').maybeSingle();
+      const { data, error } = await sb.from('user_roles').select('role').eq('user_id', user.id).in('role', ['super_admin', 'admin']).limit(1).maybeSingle();
       return !error && Boolean(data);
     },
     async getProfile() {
@@ -209,12 +272,14 @@ export async function createBackend(config) {
     async mergeWishlist(ids) { return (await rpcCall('merge_wishlist', { p_product_ids: ids })).product_ids || []; },
     async addServerWishlist(productId) {
       const user = await requireUser();
-      must(await sb.from('wishlists').upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true }));
-      must(await sb.from('wishlist_items').upsert({ wishlist_id: user.id, product_id: productId }, { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }));
+      let wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (!wishlist) wishlist = must(await sb.from('wishlists').insert({ user_id: user.id }).select('id').single());
+      must(await sb.from('wishlist_items').upsert({ wishlist_id: wishlist.id, product_id: productId }, { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }));
     },
     async removeServerWishlist(productId) {
       const user = await requireUser();
-      must(await sb.from('wishlist_items').delete().eq('wishlist_id', user.id).eq('product_id', productId));
+      const wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (wishlist) must(await sb.from('wishlist_items').delete().eq('wishlist_id', wishlist.id).eq('product_id', productId));
     },
     async getServerCart() {
       const res = await rpcSoft('get_cart');
@@ -252,11 +317,7 @@ export async function createBackend(config) {
     },
     async getMyOrders() {
       const rows = must(await sb.from('orders').select('*, order_items(*), order_status_history(*)').order('created_at', { ascending: false })) || [];
-      return rows.map((o) => ({
-        ...o,
-        order_items: (o.order_items || []).slice().sort((a, b) => (a.id || 0) - (b.id || 0)),
-        order_status_history: (o.order_status_history || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-      }));
+      return rows.map(normalizeOrder);
     },
     async cancelMyOrder(id, reason) { return rpcSoft('cancel_my_order', { p_order_id: id, p_reason: reason || null }); },
     async requestReturn(id, reason) { return rpcSoft('request_return', { p_order_id: id, p_reason: reason }); },
@@ -265,10 +326,10 @@ export async function createBackend(config) {
     admin: {
       async stats() { return rpcCall('admin_dashboard_stats'); },
       async listProducts() {
-        return must(await sb.from('products').select('*, category:categories(id,slug,name), product_images(*), product_variants(*)').order('updated_at', { ascending: false })) || [];
+        return (must(await sb.from('products').select('*, category:categories(id,slug,name), product_images(*), product_variants(*)').order('updated_at', { ascending: false })) || []).map(normalizeProduct);
       },
       async saveProduct(payload) {
-        return rpcCall('admin_save_product', { p_product: payload.product, p_variants: payload.variants, p_images: payload.images });
+        return rpcCall('admin_save_catalogue_product', { p_product: payload.product, p_variants: payload.variants, p_images: payload.images });
       },
       async deleteProduct(id) { return rpcCall('admin_delete_product', { p_product_id: id }); },
       async duplicateProduct(id) { return rpcCall('admin_duplicate_product', { p_product_id: id }); },
@@ -284,7 +345,7 @@ export async function createBackend(config) {
         const { data } = sb.storage.from(bucket).getPublicUrl(path);
         return { url: data.publicUrl, path };
       },
-      async listCategories() { return must(await sb.from('categories').select('*').order('sort_order', { ascending: true })) || []; },
+      async listCategories() { return (must(await sb.from('categories').select('*').order('sort_order', { ascending: true })) || []).map(normalizeCategory); },
       async saveCategory(cat) {
         const payload = {
           slug: cat.slug, name: cat.name, description: cat.description || null, image_url: cat.image_url || null,
@@ -299,11 +360,13 @@ export async function createBackend(config) {
         must(await sb.from('categories').delete().eq('id', id));
       },
       async listOrders() {
-        return must(await sb.from('orders').select('*, order_items(*), payments(*), order_notes(*), order_status_history(*)').order('created_at', { ascending: false }).limit(500)) || [];
+        return (must(await sb.from('orders').select('*, order_items(*), payments(*), order_notes(*), order_status_history(*)').order('created_at', { ascending: false }).limit(500)) || []).map(normalizeOrder);
       },
       async updateOrderStatus(id, status, opts = {}) {
+        const legacyStatus = LEGACY_ORDER_STATUS[normalizeStatus(status)];
+        if (!legacyStatus) throw new ApiError('This order status is not available in the current Supabase order_status enum.', 'STATUS_UNSUPPORTED');
         return rpcCall('admin_update_order_status', {
-          p_order_id: id, p_status: status, p_note: opts.note || null, p_courier: opts.courier || null,
+          p_order_id: id, p_status: legacyStatus, p_note: opts.note || null, p_courier: opts.courier || null,
           p_tracking: opts.tracking || null, p_tracking_url: opts.tracking_url || null
         });
       },
@@ -321,7 +384,7 @@ export async function createBackend(config) {
         return rpcCall('admin_adjust_inventory', { p_variant_id: variantId, p_delta: delta, p_reason: reason, p_note: note || null });
       },
       async listCustomers(search) { return (await rpcCall('admin_list_customers', { p_search: search || null })).customers || []; },
-      async listCoupons() { return must(await sb.from('coupons').select('*').order('created_at', { ascending: false })) || []; },
+      async listCoupons() { return (must(await sb.from('coupons').select('*').order('created_at', { ascending: false })) || []).map((row) => ({ ...row, per_customer_limit: row.per_customer_limit ?? row.per_user_limit ?? 1 })); },
       async saveCoupon(coupon) {
         const payload = {
           code: String(coupon.code || '').trim().toUpperCase(), description: coupon.description || null,
@@ -330,7 +393,7 @@ export async function createBackend(config) {
           max_discount_paise: coupon.max_discount_paise ? Number(coupon.max_discount_paise) : null,
           starts_at: coupon.starts_at || null, expires_at: coupon.expires_at || null,
           usage_limit: coupon.usage_limit ? Number(coupon.usage_limit) : null,
-          per_customer_limit: coupon.per_customer_limit == null || coupon.per_customer_limit === '' ? 1 : Number(coupon.per_customer_limit),
+          per_user_limit: coupon.per_customer_limit == null || coupon.per_customer_limit === '' ? 1 : Number(coupon.per_customer_limit),
           is_active: coupon.is_active !== false
         };
         if (coupon.id) return must(await sb.from('coupons').update(payload).eq('id', coupon.id).select('*').single());

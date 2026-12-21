@@ -9,7 +9,7 @@ hosted checkout, ready to deploy on Cloudflare Pages or Vercel (`vercel.json`).
 > repository, but **nothing is live yet**. No Supabase project, Razorpay account,
 > Cloudflare Pages project, business details or real product photos were provided,
 > so the live parts are marked **BLOCKED / NOT TESTED** in `docs/TEST_REPORT.md`.
-> Follow `docs/DEPLOYMENT.md` to launch.
+> Follow `docs/DEPLOYMENT.md` for the existing-project preflight and safe migration path. The live Supabase integration is not considered verified until the preflight report and real RPC tests pass.
 
 ## What is in this repository
 
@@ -19,7 +19,7 @@ hosted checkout, ready to deploy on Cloudflare Pages or Vercel (`vercel.json`).
 | Storefront runtime | `js/prod/` | `store.js` (API facade), `backend-live.js` (Supabase), `backend-mock.js` (test-only), `shell.js`, `util.js`, `pay.js`, `pages/*` |
 | Admin dashboard (SPA) | `admin/` | Real admin at `/admin` with hash routes |
 | Styling | `css/base.css`, `components.css`, `home.css`, `shop.css`, `checkout.css` + `css/prod.css` | ASH CSS files (restyled Dec 2026 to the owner's reference: monochrome palette, overlay header, Big Shoulders Display hero, 3-card collection grid) + production component additions |
-| Database migrations | `supabase/migrations/0001…0007` | Schema, functions/RPCs, RLS/grants, storage, seed, admin product RPC, follow-up fixes |
+| Database compatibility | `supabase/migrations/202612210001_existing_supabase_compat.sql` | Additive compatibility migration for the existing ASH Supabase schema; old clean-room bootstrap SQL is archived under `supabase/bootstrap-reference/` and must not be pushed to the existing project |
 | Edge Functions (Deno) | `supabase/functions/` | `razorpay-create`, `razorpay-verify`, `razorpay-webhook`, `notify-order`, `cleanup-reservations`, `_shared/util.ts` |
 | Build & local tooling | `scripts/` | `build.mjs`, `serve.mjs`, `e2e.mjs`, `pages.mjs` |
 | Tests | `tests/` | `tests/*.test.cjs` (Node test runner) + `tests/e2e/*.cjs` (Playwright, mock build only) |

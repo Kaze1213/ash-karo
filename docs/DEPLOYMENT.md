@@ -27,28 +27,45 @@ verified by you on real infrastructure before accepting real orders.
 | Real product photographs (JPEG/PNG/WebP, ≤ 5 MB each) | catalogue publishing (DB blocks publishing without them) |
 | Optional: Resend account + verified sender domain; Meta WhatsApp Cloud API app/template | email/WhatsApp notifications |
 
-If you don't have the Supabase CLI locally, you can run the SQL migrations by
-pasting `supabase/migrations/0001…0007` in order into the Supabase SQL Editor.
-Function deployment needs the CLI or Dashboard function editor.
+**Existing ASH Supabase project: do not run the old `0001…0007` bootstrap SQL.**
+Those files describe a separate clean-room schema and do not match the database
+already holding your products, orders, roles and inventory. They are now kept under
+`supabase/bootstrap-reference/` for reference only.
+
+For the existing project, first run the read-only report in
+`supabase/EXISTING_PROJECT_PREFLIGHT.sql`. The only active migration in this branch
+is the additive `202612210001_existing_supabase_compat.sql`; it adds the missing
+catalogue aliases and admin support tables without replacing your existing schema.
+Do not deploy Edge Functions or enable checkout until the function report confirms
+the order/payment RPCs and their signatures match this frontend. Function deployment
+needs the CLI or Dashboard function editor.
 
 ---
 
 ## 1. Supabase project & database **[BLOCKED until credentials]**
 
-1. Create a project at https://supabase.com/dashboard (note the project ref, e.g.
-   `abcdefghijklmnop`; region closest to India, e.g. Mumbai/Singapore).
-2. Link and push (migrations are additive; there is nothing to delete):
+1. Use the existing ASH Supabase project. Do not create a replacement project and
+   do not overwrite its schema. Its migration history already contains
+   `20261218171105`, `20261218171208`, and `20261218171232`; the old numbered
+   bootstrap files did not come from that history.
+2. Run `supabase/EXISTING_PROJECT_PREFLIGHT.sql` once in SQL Editor and save the
+   single JSON result. It confirms the remaining RPC signatures, enum labels,
+   triggers, constraints, RLS policies and Storage state.
+3. After merging this compatibility branch, link the project and inspect migration
+   status before pushing:
 
    ```bash
    supabase login
-   supabase link --project-ref <project-ref>
-   supabase db push
+   supabase link --project-ref <your-existing-project-ref>
+   supabase migration list
    ```
 
-   Or SQL Editor: run `0001_schema.sql`, `0002_functions.sql`,
-   `0003_rls_grants.sql`, `0004_storage.sql`, `0005_seed.sql`,
-   `0006_admin_product_rpc.sql`, `0007_checks_and_helpers.sql` in that order.
-   All are safe on a fresh project; `0005` uses `on conflict do nothing`.
+   Confirm the only pending migration is
+   `202612210001_existing_supabase_compat.sql`. If any `0001`–`0007` migration
+   appears, stop: the local checkout is wrong or the old files are still active.
+   Then run `supabase db push`. This migration is additive; it does not modify
+   existing products, prices, stock quantities, orders, customers, roles or storage
+   objects.
 3. Confirm:
    * 24 tables in `public`, RLS enabled on every one.
    * Storage buckets `product-images` and `site-assets` exist (public, 5 MB limit,
@@ -135,8 +152,10 @@ rate limits/CAPTCHA as appropriate for your traffic.
 
 ## 4. First admin account (one-time, no public admin signup)
 
-The user must exist in Supabase Auth **and** have a row in `public.user_roles`
-with `role = 'admin'`. There is no UI/API to grant admin.
+The user must exist in Supabase Auth and have a row in `public.user_roles` with
+`role = 'super_admin'` or `role = 'admin'`. The current owner already has
+`super_admin`; do not insert a duplicate or downgrade that role. There is no UI/API
+to grant admin.
 
 1. Create the owner's account: either register at `https://<domain>/register.html`
    and click the confirmation email, or Dashboard → Authentication → Users → **Add
@@ -152,7 +171,7 @@ with `role = 'admin'`. There is no UI/API to grant admin.
    -- verify
    select u.id, u.email, r.role
    from auth.users u join public.user_roles r on r.user_id = u.id
-   where r.role = 'admin';
+   where r.role in ('super_admin', 'admin');
    ```
 
 4. Sign in at `https://<domain>/admin/` with that email/password. Customer accounts
