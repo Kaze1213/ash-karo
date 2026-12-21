@@ -152,9 +152,8 @@ function renderShellState() {
 
 function renderResults() {
   const grid = $('#shopGrid'); if (!grid) return;
-  const count = $('#shopCount');
-  if (state.loading) { grid.innerHTML = skeletonCards(6); if (count) count.textContent = 'Loading…'; return; }
-  if (state.error) { grid.innerHTML = errorBlock(state.error, 'data-retry-shop'); if (count) count.textContent = ''; return; }
+  if (state.loading) { grid.innerHTML = skeletonCards(6); return; }
+  if (state.error) { grid.innerHTML = errorBlock(state.error, 'data-retry-shop'); return; }
   const rows = filtered();
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   if (state.page > pages) state.page = pages;
