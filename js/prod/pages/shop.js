@@ -124,7 +124,7 @@ function renderShellState() {
     '<button class="shop-clear" type="button" data-clear-filters' + (hasActiveFilters() ? '' : ' hidden') + '>Clear all</button>' +
     '</div></div></div>' +
     '<section class="shop-section" aria-label="Products"><div class="container">' +
-    '<div class="shop-count-row"><p>Prices include applicable taxes. ' + (shipping.fee_paise > 0 ? (shipping.free_threshold_paise > 0 ? 'Shipping calculated at checkout — free above ' + money(shipping.free_threshold_paise) + '.' : 'Shipping calculated at checkout.') : 'Shipping charges, if any, are shown at checkout.') + '</p>' +
+    '<div class="shop-count-row">' +
     '<button class="text-link shop-filter-toggle" type="button" data-toggle-filters aria-expanded="false" aria-controls="shopFilters">Filters</button></div>' +
     '<div class="shop-layout">' +
     '<aside class="shop-filters-panel" id="shopFilters" aria-label="Product filters">' +
