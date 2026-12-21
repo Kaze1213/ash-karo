@@ -4,7 +4,7 @@
 import { Store } from '../store.js';
 import { initShell, openModal } from '../shell.js';
 import {
-  $, $$, esc, attr, ICONS, normalizeProduct, productCard, skeletonCards, emptyState, errorBlock, money, debounce
+  $, $, esc, attr, ICONS, normalizeProduct, productCard, skeletonCards, emptyState, errorBlock, debounce
 } from '../util.js';
 import { bootPage, pageHead, safeRedirect } from './common.js';
 
