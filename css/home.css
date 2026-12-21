@@ -2,6 +2,12 @@
    Ashcollection — homepage
    ========================================================= */
 
+/* Hide the static fallback buttons until the settings-backed hero is ready.
+   * This prevents the first-paint buttons from flashing and then being replaced. */
+body[data-home-hero-pending] .hero__actions {
+  visibility: hidden;
+}
+
 /* Hero */
 .hero {
   position: relative;
