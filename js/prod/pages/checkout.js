@@ -58,7 +58,6 @@ function summaryHtml(q) {
     (savings > 0 ? '<div class="summary-line summary-line--saving"><span>You save on MRP</span><strong>' + money(savings) + '</strong></div>' : '') +
     '<div class="summary-line"><span>Shipping</span><strong>' + (q.shipping_paise > 0 ? money(q.shipping_paise) : 'FREE') + '</strong></div>' +
     '<div class="summary-line summary-line--total"><span>Total payable</span><strong>' + money(q.total_paise) + '</strong></div></div>' +
-    '<p class="summary-tax">Inclusive of all taxes. The store re-verifies prices, coupon and stock when the order is placed.</p>' +
     '<div class="checkout-reassurance"><span>' + ICONS.shield + ' Payment handled by Razorpay</span><span>' + ICONS.truck + ' Tracking added when your order ships</span></div>' +
     '<div class="summary-links"><a href="cart.html">Edit bag</a><a href="contact.html">Need help?</a></div>' +
     '</section></div>';
