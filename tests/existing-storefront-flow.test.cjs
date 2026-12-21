@@ -17,6 +17,8 @@ const storefrontSql = read('supabase/migrations/202612210002_existing_storefront
 const repairSql = read('supabase/migrations/202612210003_existing_schema_repair.sql');
 const shopPage = read('js/prod/pages/shop.js');
 const productPage = read('js/prod/pages/product.js');
+const productDetailsBlock = productPage.slice(productPage.indexOf('function detailsHtml'), productPage.indexOf('function renderDetails'));
+const productPurchaseBlock = productPage.slice(productPage.indexOf('function infoHtml'), productPage.indexOf('function detailsHtml'));
 const commonPages = read('js/prod/pages/common.js');
 const shopLayoutCss = read('css/shop.css');
 const productLayoutCss = read('css/shop.css');
@@ -119,9 +121,13 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
 test('product details and policy accordions sit full-width below the gallery and purchase row', () => {
   assert.match(productPage, /<section class="pdp-details-full" id="productDetails"/);
   assert.match(productPage, /host\.innerHTML = detailsHtml\(state\.product, Store\.shipping\(\)\.return_window_days\)/);
-  assert.match(productPage, /function wireDetails\(\)/);
   assert.match(productPage, /renderGallery\(\); renderInfo\(\); renderDetails\(\)/);
-  assert.doesNotMatch(productPage.slice(productPage.indexOf('function infoHtml'), productPage.indexOf('function detailsHtml')), /detailsHtml\(/);
+  assert.doesNotMatch(productPurchaseBlock, /detailsHtml\(/);
+  assert.match(productPurchaseBlock, /data-size-guide/);
+  assert.match(productDetailsBlock, /Description/);
+  assert.match(productDetailsBlock, /Fabric/);
+  assert.match(productDetailsBlock, /Fit/);
+  assert.doesNotMatch(productDetailsBlock, /Care|Tags|Shipping|Returns|Size guide|data-size-guide/);
   assert.match(productLayoutCss, /\.pdp-details-full\s*\{\s*width:\s*100%/);
   assert.match(productLayoutCss, /\.pdp-details-full \.pdp-details\s*\{\s*margin-top:\s*0/);
 });
