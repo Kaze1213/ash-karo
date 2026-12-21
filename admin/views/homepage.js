@@ -63,6 +63,8 @@ function heroTab(host) {
     const errs = {};
     const kicker = g('kicker'), tag = g('tag'), title1 = g('title_line1'), title2 = g('title_line2'), subtitle = g('subtitle'), text = g('text');
     const c1l = g('cta1_label'), c1h = g('cta1_href'), c2l = g('cta2_label'), c2h = g('cta2_href');
+    const c1Hidden = form.querySelector('#heroCta1Hidden').checked;
+    const c2Hidden = form.querySelector('#heroCta2Hidden').checked;
     if (!maxLen(kicker, 80)) errs.kicker = 'Keep the kicker to 80 characters or fewer.';
     if (!maxLen(tag, 60)) errs.tag = 'Keep the tag to 60 characters or fewer.';
     if (title1.length < 1 || title1.length > 40) errs.title_line1 = 'Headline line 1 is required (1–40 characters).';
