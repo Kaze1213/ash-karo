@@ -613,6 +613,19 @@
   stroke-linejoin: round;
 }
 
+.pdp-details-full {
+  width: 100%;
+  margin-top: clamp(28px, 4vw, 48px);
+}
+
+.pdp-details-full .pdp-details {
+  margin-top: 0;
+}
+
+.pdp-details-full .pdp-accordions {
+  margin-top: 14px;
+}
+
 .pdp-details {
   margin-top: 20px;
   padding-top: 18px;
