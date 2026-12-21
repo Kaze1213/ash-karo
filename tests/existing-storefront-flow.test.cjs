@@ -18,6 +18,7 @@ const repairSql = read('supabase/migrations/202612210003_existing_schema_repair.
 const shopPage = read('js/prod/pages/shop.js');
 const productPage = read('js/prod/pages/product.js');
 const commonPages = read('js/prod/pages/common.js');
+const productLayoutCss = read('css/shop.css');
 const homePage = read('js/prod/pages/home.js');
 const homeAdmin = read('admin/views/homepage.js');
 const pageTemplate = read('scripts/pages.mjs');
