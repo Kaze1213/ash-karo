@@ -199,6 +199,10 @@ begin
     v_seen := array_append(v_seen, v_variant_id::text);
 
     if p_lock then
+      insert into public.inventory(variant_id,quantity)
+      select v.id,greatest(coalesce(v.stock,0),0)
+      from public.product_variants v where v.id=v_variant_id
+      on conflict(variant_id) do nothing;
       perform 1 from public.product_variants where id = v_variant_id for update;
       perform 1 from public.inventory where variant_id = v_variant_id for update;
     end if;
@@ -823,7 +827,7 @@ begin
     perform private.apply_order_status(o.id, 'Cancelled', null,
       'Payment window expired', 'order_expired', true);
     update public.orders
-       set stock_reserved = false, cancel_reason = 'Payment window expired'
+       set stock_reserved = false, payment_status = 'failed', cancel_reason = 'Payment window expired'
      where id = o.id;
     update public.payments
        set status = 'failed', failure_reason = 'Reservation expired', updated_at = now()
@@ -1311,7 +1315,11 @@ begin
     return jsonb_build_object('ok',false,'code','NOT_CANCELLABLE','error','This order can no longer be cancelled online.');
   end if;
   perform private.apply_order_status(o.id,'Cancelled',auth.uid(),left(v_reason,300),'order_cancelled',false);
-  return jsonb_build_object('ok',true,'status','cancelled','payment_status',o.payment_status);
+  if o.payment_status='pending' then
+    update public.orders set payment_status='failed' where id=o.id;
+  end if;
+  return jsonb_build_object('ok',true,'status','cancelled',
+    'payment_status',case when o.payment_status='pending' then 'failed' else o.payment_status end);
 end;
 $function$;
 
@@ -1345,6 +1353,9 @@ begin
     raise exception 'FORBIDDEN' using errcode='42501';
   end if;
   perform private.apply_order_status(p_order_id,p_status,v_uid,p_note);
+  if p_status='Cancelled' and o.payment_status='pending' then
+    update public.orders set payment_status='failed' where id=p_order_id;
+  end if;
   if p_status='Shipped' then
     update public.orders
        set courier_name=left(coalesce(p_courier,''),80),
@@ -1355,6 +1366,28 @@ begin
   insert into public.admin_activity_logs(admin_id,action,entity_type,entity_id,details)
   values(v_uid,'order.status','order',p_order_id::text,
     jsonb_build_object('order_number',o.order_number,'from',o.status,'to',p_status,'note',p_note));
+end;
+$function$;
+
+create or replace function private.guard_variant_deactivate()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_status text;
+begin
+  if old.is_active and not new.is_active then
+    select status into v_status from public.products where id=old.product_id;
+    if v_status='published' and not exists(
+      select 1 from public.product_variants
+      where product_id=old.product_id and id<>old.id and is_active
+    ) then
+      raise exception 'PUBLISH_REQUIREMENTS: a published product needs at least one active variant';
+    end if;
+  end if;
+  return new;
 end;
 $function$;
 
