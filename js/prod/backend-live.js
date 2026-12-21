@@ -483,11 +483,17 @@ export async function createBackend(config) {
         return rpcCall('admin_adjust_inventory', { p_variant_id: variantId, p_delta: delta, p_reason: reason, p_note: note || null });
       },
       async listCustomers(search) { return (await rpcCall('admin_list_customers', { p_search: search || null })).customers || []; },
-      async listCoupons() { return (must(await sb.from('coupons').select('*').order('created_at', { ascending: false })) || []).map((row) => ({ ...row, per_customer_limit: row.per_customer_limit ?? row.per_user_limit ?? 1 })); },
+      async listCoupons() {
+        return (must(await sb.from('coupons').select('*').order('created_at', { ascending: false })) || []).map((row) => ({
+          ...row,
+          discount_type: row.discount_type === 'flat' ? 'fixed' : row.discount_type,
+          per_customer_limit: row.per_customer_limit ?? row.per_user_limit ?? 1
+        }));
+      },
       async saveCoupon(coupon) {
         const payload = {
           code: String(coupon.code || '').trim().toUpperCase(), description: coupon.description || null,
-          discount_type: coupon.discount_type, discount_value: Number(coupon.discount_value) || 0,
+          discount_type: coupon.discount_type === 'fixed' ? 'flat' : coupon.discount_type, discount_value: Number(coupon.discount_value) || 0,
           min_order_paise: Number(coupon.min_order_paise) || 0,
           max_discount_paise: coupon.max_discount_paise ? Number(coupon.max_discount_paise) : null,
           starts_at: coupon.starts_at || null, expires_at: coupon.expires_at || null,
