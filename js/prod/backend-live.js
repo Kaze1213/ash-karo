@@ -487,7 +487,7 @@ export async function createBackend(config) {
         return (must(await sb.from('coupons').select('*').order('created_at', { ascending: false })) || []).map((row) => ({
           ...row,
           discount_type: row.discount_type === 'flat' ? 'fixed' : row.discount_type,
-          per_customer_limit: row.per_customer_limit ?? row.per_user_limit ?? 1
+          per_customer_limit: row.per_user_limit == null ? 0 : row.per_user_limit
         }));
       },
       async saveCoupon(coupon) {
@@ -498,7 +498,7 @@ export async function createBackend(config) {
           max_discount_paise: coupon.max_discount_paise ? Number(coupon.max_discount_paise) : null,
           starts_at: coupon.starts_at || null, expires_at: coupon.expires_at || null,
           usage_limit: coupon.usage_limit ? Number(coupon.usage_limit) : null,
-          per_user_limit: coupon.per_customer_limit == null || coupon.per_customer_limit === '' ? 1 : Number(coupon.per_customer_limit),
+          per_user_limit: coupon.per_customer_limit == null || coupon.per_customer_limit === '' || Number(coupon.per_customer_limit) === 0 ? null : Number(coupon.per_customer_limit),
           is_active: coupon.is_active !== false
         };
         if (coupon.id) return must(await sb.from('coupons').update(payload).eq('id', coupon.id).select('*').single());
