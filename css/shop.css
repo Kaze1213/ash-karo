@@ -548,6 +548,24 @@
   min-height: 48px;
 }
 
+/* Highlight the primary fast-checkout action without changing Add to Bag. */
+.pdp-info .buy-now {
+  background: #00c853;
+  border-color: #00c853;
+  color: #071b0e;
+}
+
+.pdp-info .buy-now:hover {
+  background: #00b84a;
+  border-color: #00b84a;
+  color: #06170b;
+}
+
+.pdp-info .buy-now:focus-visible {
+  outline: 3px solid #008f3b;
+  outline-offset: 3px;
+}
+
 .pdp-save {
   display: inline-flex;
   align-items: center;
