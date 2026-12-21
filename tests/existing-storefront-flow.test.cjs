@@ -114,6 +114,16 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
   assert.doesNotMatch(shopToolbarRule, /position:\s*sticky/);
 });
 
+test('product details and policy accordions sit full-width below the gallery and purchase row', () => {
+  assert.match(productPage, /<section class="pdp-details-full" id="productDetails"/);
+  assert.match(productPage, /host\.innerHTML = detailsHtml\(state\.product, Store\.shipping\(\)\.return_window_days\)/);
+  assert.match(productPage, /function wireDetails\(\)/);
+  assert.match(productPage, /renderGallery\(\); renderInfo\(\); renderDetails\(\)/);
+  assert.doesNotMatch(productPage.slice(productPage.indexOf('function infoHtml'), productPage.indexOf('function detailsHtml')), /detailsHtml\(/);
+  assert.match(productLayoutCss, /\.pdp-details-full\s*\{\s*width:\s*100%/);
+  assert.match(productLayoutCss, /\.pdp-details-full \.pdp-details\s*\{\s*margin-top:\s*0/);
+});
+
 test('checkout/payment confirmation never treats authorization as captured revenue', () => {
   const verify = read('supabase/functions/razorpay-verify/index.ts');
   assert.match(verify, /payment\.status !== "captured"/);
