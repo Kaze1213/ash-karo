@@ -84,7 +84,6 @@ function infoHtml() {
     '<h1 class="pdp-title">' + esc(p.name) + '</h1>' +
     (p.short_description ? '<p class="pdp-short">' + esc(p.short_description) + '</p>' : '') +
     '<div class="pdp-price-row"><span class="pdp-price" data-pdp-price>' + money(price) + '</span>' + (mrp > price ? '<span class="pdp-mrp">MRP ' + money(mrp) + '</span><span class="pdp-off">' + pct + '% off</span>' : '') + '</div>' +
-    (p.sku ? '<p class="pdp-tax-note">Style code: <span data-pdp-sku>' + esc(p.sku) + '</span></p>' : '') +
     (p.colors.length ? '<div class="option-block"><div class="option-head"><span class="option-label">Colour: <strong data-selected-color>' + esc(state.color || '') + '</strong></span></div><div class="color-swatches" role="group" aria-label="Choose colour">' +
       p.colors.map((c) => '<button type="button" class="color-swatch' + (c.name === state.color ? ' is-active' : '') + '" data-color="' + attr(c.name) + '" aria-label="' + attr(c.name) + '" aria-pressed="' + (c.name === state.color) + '" title="' + attr(c.name) + '" style="--swatch:' + attr(c.hex) + '"><span></span></button>').join('') +
       '</div></div>' : '') +
@@ -114,14 +113,14 @@ function detailsHtml(p, returnDays) {
   if (p.fit) rows.push(['Fit', '<p>' + esc(p.fit) + '</p>']);
   if (p.care) rows.push(['Care', '<p>' + esc(p.care) + '</p>']);
   if (Array.isArray(p.tags) && p.tags.length) rows.push(['Tags', '<p>' + p.tags.map((t) => esc(t)).join(' · ') + '</p>']);
-  const acc = rows.map(([title, body], i) => '<details class="pdp-detail"' + (i === 0 ? ' open' : '') + '><summary>' + esc(title) + '<span class="pdp-detail__icon" aria-hidden="true">' + ICONS.plus + '</span></summary><div class="pdp-detail__body">' + body + '</div></details>').join('');
+  const acc = rows.map(([title, body], i) => '<details class="pdp-detail"' + (i === 0 ? ' open' : '') + '><summary>' + esc(title) + '</summary><div class="pdp-detail__body">' + body + '</div></details>').join('');
   const shippingAnswer = '<p>Shipping charges and any free-shipping threshold are shown in your bag and at checkout before you pay. Orders are packed and handed to a courier after payment is confirmed. Tracking details appear on your order once the store marks it as shipped.</p><p><a class="text-link" href="shipping-policy.html">Read the shipping policy</a></p>';
   const returnsAnswer = '<p>' + (returnDays > 0 ? 'Return requests can be raised from your account within ' + returnDays + ' days of delivery, subject to the returns policy.' : 'Return eligibility and the return window are set by the store. Check the returns policy or contact support before ordering.') + '</p><p><a class="text-link" href="returns-policy.html">Read the returns &amp; refunds policy</a></p>';
   return (acc ? '<div class="pdp-details">' + acc + '</div>' : '') +
     '<div class="pdp-accordions">' +
-    '<details class="pdp-detail"><summary>Shipping<span class="pdp-detail__icon" aria-hidden="true">' + ICONS.plus + '</span></summary><div class="pdp-detail__body">' + shippingAnswer + '</div></details>' +
-    '<details class="pdp-detail"><summary>Returns &amp; refunds<span class="pdp-detail__icon" aria-hidden="true">' + ICONS.plus + '</span></summary><div class="pdp-detail__body">' + returnsAnswer + '</div></details>' +
-    '<details class="pdp-detail"><summary>Size guide<span class="pdp-detail__icon" aria-hidden="true">' + ICONS.plus + '</span></summary><div class="pdp-detail__body"><p>Not sure about sizing? <button type="button" class="text-link" data-size-guide>Open the size guide</button> for measurements and fit notes.</p></div></details>' +
+    '<details class="pdp-detail"><summary>Shipping</summary><div class="pdp-detail__body">' + shippingAnswer + '</div></details>' +
+    '<details class="pdp-detail"><summary>Returns &amp; refunds</summary><div class="pdp-detail__body">' + returnsAnswer + '</div></details>' +
+    '<details class="pdp-detail"><summary>Size guide</summary><div class="pdp-detail__body"><p>Not sure about sizing? <button type="button" class="text-link" data-size-guide>Open the size guide</button> for measurements and fit notes.</p></div></details>' +
     '</div>';
 }
 
