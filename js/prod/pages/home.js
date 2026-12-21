@@ -151,6 +151,7 @@ async function boot() {
     else if (key === 'newsletter') parts.push(newsletterHtml());
   }
   main.innerHTML = heroHtml(hero) + parts.join('');
+  document.body.removeAttribute('data-home-hero-pending');
 
   // Load real catalogue data for the product sections.
   const [featured, fresh] = await Promise.allSettled([
