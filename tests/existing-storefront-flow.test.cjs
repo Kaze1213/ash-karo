@@ -18,7 +18,9 @@ const repairSql = read('supabase/migrations/202612210003_existing_schema_repair.
 const shopPage = read('js/prod/pages/shop.js');
 const productPage = read('js/prod/pages/product.js');
 const commonPages = read('js/prod/pages/common.js');
+const shopLayoutCss = read('css/shop.css');
 const productLayoutCss = read('css/shop.css');
+const shopToolbarRule = shopLayoutCss.match(/\.shop-toolbar\s*\{([^}]*)\}/)?.[1] || '';
 const homePage = read('js/prod/pages/home.js');
 const homeAdmin = read('admin/views/homepage.js');
 const pageTemplate = read('scripts/pages.mjs');
@@ -108,6 +110,8 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
   assert.match(productPage, /Style code:/);
   assert.match(productLayoutCss, /\.pdp-gallery\s*\{\s*position:\s*static;/);
   assert.doesNotMatch(productLayoutCss, /\.pdp-gallery\s*\{[^}]*position:\s*sticky/s);
+  assert.match(shopToolbarRule, /position:\s*static/);
+  assert.doesNotMatch(shopToolbarRule, /position:\s*sticky/);
 });
 
 test('checkout/payment confirmation never treats authorization as captured revenue', () => {
