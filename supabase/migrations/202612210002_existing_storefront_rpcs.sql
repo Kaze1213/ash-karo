@@ -638,7 +638,7 @@ begin
   if not found then
     return jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'error', 'No order matched those details. Check the order number and contact.');
   end if;
-  v_payload := public.get_order(o.id, null);
+  v_payload := public.get_order(o.id, o.guest_token);
   if coalesce((v_payload ->> 'ok')::boolean, false) then
     return jsonb_build_object('ok', true, 'order', v_payload -> 'order', 'items', v_payload -> 'items', 'history', v_payload -> 'history');
   end if;
@@ -696,7 +696,7 @@ begin
   if now() > o.delivered_at + make_interval(days => v_days) then
     return jsonb_build_object('ok', false, 'code', 'RETURN_WINDOW_CLOSED', 'error', 'The return window for this order has closed.');
   end if;
-  if char_length(btrim(coalesce(p_reason, ''))) < 5 or char_length(p_reason) > 500 then
+  if char_length(btrim(coalesce(p_reason, ''))) < 5 or char_length(coalesce(p_reason, '')) > 500 then
     return jsonb_build_object('ok', false, 'code', 'INVALID_REASON', 'error', 'Return reason must be 5–500 characters.');
   end if;
   update public.orders set return_requested_at = now(), return_reason = btrim(p_reason) where id = p_order_id;
@@ -1119,12 +1119,12 @@ begin
     group by oi.product_name order by units desc limit 50
   ) x;
 
-  select
-    count(*)::integer as orders,
-    count(*) filter(where payment_status='paid' and status not in ('Cancelled','Refunded'))::integer as paid_orders,
-    coalesce(sum(total_paise) filter(where payment_status='paid' and status not in ('Cancelled','Refunded')),0)::bigint as revenue_paise,
-    coalesce(sum(refund_amount_paise) filter(where (refunded_at at time zone 'Asia/Kolkata')::date between p_from and p_to),0)::bigint as refunds_paise
-  into v_totals from public.orders
+  select jsonb_build_object(
+    'orders',count(*)::integer,
+    'paid_orders',count(*) filter(where payment_status='paid' and status not in ('Cancelled','Refunded'))::integer,
+    'revenue_paise',coalesce(sum(total_paise) filter(where payment_status='paid' and status not in ('Cancelled','Refunded')),0)::bigint,
+    'refunds_paise',coalesce(sum(refund_amount_paise) filter(where (refunded_at at time zone 'Asia/Kolkata')::date between p_from and p_to),0)::bigint
+  ) into v_totals from public.orders
   where (created_at at time zone 'Asia/Kolkata')::date between p_from and p_to;
 
   select coalesce(nullif(s.value #>> '{}','')::integer,3) into v_threshold
