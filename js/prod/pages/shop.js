@@ -104,9 +104,13 @@ function renderShellState() {
   const crumbList = [{ label: 'Home', href: 'index.html' }, { label: 'Shop', href: 'shop.html' }];
   if (state.category !== 'all' && state.category) crumbList.push({ label: Store.categories.find((c) => c.slug === state.category)?.name || 'Category' });
   if (state.q) crumbList.push({ label: 'Search' });
-  const shipping = Store.shipping();
-  const aside = '<p>Browse every published piece. Filter by category, size, colour, price and availability.</p><p class="page-head__count" id="shopCount" aria-live="polite">Loading…</p>';
-  $('#main').innerHTML = pageHead({ crumbs: crumbList, eyebrow: state.q ? 'Search / Ashcollection' : 'The collection', title: title, aside, accent: !state.q && title !== 'Shop' ? true : true }) +
+  const showContextHeading = Boolean(state.q || state.newOnly || state.featuredOnly || (state.category !== 'all' && state.category));
+  $('#main').innerHTML = pageHead({
+    crumbs: crumbList,
+    eyebrow: showContextHeading ? (state.q ? 'Search / Ashcollection' : '') : '',
+    title: showContextHeading ? title : '',
+    aside: ''
+  }) +
     '<div class="shop-toolbar"><div class="container shop-toolbar__inner">' +
     '<div class="shop-filters" role="group" aria-label="Filter by category">' +
     '<button class="filter-chip' + (state.category === 'all' ? ' is-active' : '') + '" type="button" data-category-filter="all" aria-pressed="' + (state.category === 'all') + '">All pieces</button>' +
