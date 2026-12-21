@@ -183,7 +183,9 @@ ${body}
 
 export function pageToHtml(page, { siteUrl = '' } = {}) {
   const canonical = siteUrl ? (page.file === 'index.html' ? siteUrl + '/' : siteUrl + '/' + page.file) : '';
-  const bodyAttrs = `data-page="${page.page}"` + (page.policy ? ` data-policy="${page.policy}"` : '');
+  const bodyAttrs = `data-page="${page.page}"` +
+    (page.policy ? ` data-policy="${page.policy}"` : '') +
+    (page.page === 'home' ? ' data-home-hero-pending' : '');
   return layout({
     title: page.title, description: page.description, canonical, noindex: Boolean(page.noindex),
     siteUrl, css: assetCss(page), scripts: page.module, bodyAttrs,
