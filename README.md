@@ -39,9 +39,11 @@ node scripts/serve.mjs --dir=dist --port=4180
 # open http://localhost:4180/ and http://localhost:4180/admin/
 ```
 
-* `node scripts/build.mjs` — strict production build. Requires `SUPABASE_URL`,
-  `SUPABASE_ANON_KEY` (anon/publishable key only) and `SITE_URL`; refuses to build
-  if a `service_role`/secret key is supplied. See `.env.example`.
+* `node scripts/build.mjs` — strict production build. Requires `SUPABASE_URL`
+  and a browser-safe `SUPABASE_ANON_KEY` (or Vercel's existing
+  `SUPABASE_PUBLISHABLE_KEY`). Uses explicit `SITE_URL` when supplied; on Vercel,
+  it can derive the site URL from enabled system environment variables. It refuses
+  to build if a `service_role`/secret key is supplied. See `.env.example`.
 * `node scripts/build.mjs --allow-unconfigured` — honest keyless preview build; pages
   render a clear "not connected" state instead of fake data.
 * `node scripts/build.mjs --mock` — builds with `js/prod/backend-mock.js` (localStorage
