@@ -48,6 +48,9 @@ Deno.serve(async (req) => {
   if (!attempt) return json({ ok: false, error: "PAYMENT_ORDER_MISMATCH" }, 400);
 
   if (order.payment_status === "paid") return json({ ok: true, already_processed: true, order_status: order.status, payment_status: "paid" });
+  if (order.payment_status !== "pending" || order.status !== "Pending") {
+    return json({ ok: false, error: "NOT_PAYABLE", message: "This order is not awaiting payment." }, 409);
+  }
 
   // 3. Confirm amount/currency/status directly with Razorpay.
   const authHeader = "Basic " + btoa(`${keyId}:${keySecret}`);

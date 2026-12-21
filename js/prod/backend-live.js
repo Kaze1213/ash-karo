@@ -268,8 +268,27 @@ export async function createBackend(config) {
     },
 
     /* ---------------- wishlist & cart ---------------- */
-    async getWishlist() { return (await rpcCall('get_wishlist')).product_ids || []; },
-    async mergeWishlist(ids) { return (await rpcCall('merge_wishlist', { p_product_ids: ids })).product_ids || []; },
+    async getWishlist() {
+      const user = await requireUser();
+      const wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (!wishlist) return [];
+      const rows = must(await sb.from('wishlist_items').select('product_id').eq('wishlist_id', wishlist.id)) || [];
+      return rows.map((row) => row.product_id);
+    },
+    async mergeWishlist(ids) {
+      const user = await requireUser();
+      let wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (!wishlist) wishlist = must(await sb.from('wishlists').insert({ user_id: user.id }).select('id').single());
+      const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => UUID_RE.test(String(id))))];
+      if (uniqueIds.length) {
+        must(await sb.from('wishlist_items').upsert(
+          uniqueIds.map((product_id) => ({ wishlist_id: wishlist.id, product_id })),
+          { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }
+        ));
+      }
+      const rows = must(await sb.from('wishlist_items').select('product_id').eq('wishlist_id', wishlist.id)) || [];
+      return rows.map((row) => row.product_id);
+    },
     async addServerWishlist(productId) {
       const user = await requireUser();
       let wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
@@ -282,11 +301,43 @@ export async function createBackend(config) {
       if (wishlist) must(await sb.from('wishlist_items').delete().eq('wishlist_id', wishlist.id).eq('product_id', productId));
     },
     async getServerCart() {
-      const res = await rpcSoft('get_cart');
-      return res && res.ok ? res.items || [] : [];
+      const user = await currentUser();
+      if (!user) return [];
+      const cart = must(await sb.from('carts').select('id').eq('user_id', user.id).maybeSingle());
+      if (!cart) return [];
+      const rows = must(await sb.from('cart_items').select('variant_id,quantity').eq('cart_id', cart.id)) || [];
+      return rows.map((row) => ({ variant_id: row.variant_id, qty: row.quantity }));
     },
     async syncCart(items) {
-      await rpcCall('sync_cart', { p_items: items || [] });
+      const user = await requireUser();
+      let cart = must(await sb.from('carts').select('id').eq('user_id', user.id).maybeSingle());
+      if (!cart) cart = must(await sb.from('carts').insert({ user_id: user.id }).select('id').single());
+
+      const requested = new Map();
+      for (const item of Array.isArray(items) ? items : []) {
+        const variantId = String(item?.variant_id || '');
+        if (!UUID_RE.test(variantId)) continue;
+        const qty = Math.max(1, Math.min(10, Number.parseInt(item?.qty, 10) || 1));
+        requested.set(variantId, Math.min(10, (requested.get(variantId) || 0) + qty));
+      }
+
+      const ids = [...requested.keys()];
+      const variants = ids.length
+        ? (must(await sb.from('product_variants').select('id,product_id,stock,is_active').in('id', ids)) || [])
+        : [];
+      const productIds = [...new Set(variants.map((variant) => variant.product_id))];
+      const published = productIds.length
+        ? new Set((must(await sb.from('products').select('id').in('id', productIds).eq('status', 'published')) || []).map((row) => row.id))
+        : new Set();
+      const valid = new Map(variants
+        .filter((variant) => variant.is_active && Number(variant.stock) > 0 && published.has(variant.product_id))
+        .map((variant) => [variant.id, Math.min(requested.get(variant.id) || 1, Number(variant.stock))]));
+
+      const existing = must(await sb.from('cart_items').select('id,variant_id').eq('cart_id', cart.id)) || [];
+      const staleIds = existing.filter((row) => !valid.has(row.variant_id)).map((row) => row.id);
+      if (staleIds.length) must(await sb.from('cart_items').delete().in('id', staleIds));
+      const rows = [...valid].map(([variant_id, quantity]) => ({ cart_id: cart.id, variant_id, quantity }));
+      if (rows.length) must(await sb.from('cart_items').upsert(rows, { onConflict: 'cart_id,variant_id' }));
       return true;
     },
 
@@ -329,7 +380,19 @@ export async function createBackend(config) {
         return (must(await sb.from('products').select('*, category:categories(id,slug,name), product_images(*), product_variants(*)').order('updated_at', { ascending: false })) || []).map(normalizeProduct);
       },
       async saveProduct(payload) {
-        return rpcCall('admin_save_catalogue_product', { p_product: payload.product, p_variants: payload.variants, p_images: payload.images });
+        const productId = await rpcCall('admin_save_catalogue_product', {
+          p_product: payload.product, p_variants: payload.variants, p_images: payload.images
+        });
+        // The existing ASH RPC writes legacy price_paise. The compatibility
+        // trigger keeps this editor alias aligned with that existing column.
+        for (const variant of (payload.variants || [])) {
+          if (!variant?.sku) continue;
+          must(await sb.from('product_variants')
+            .update({ price_override_paise: variant.price_override_paise ?? null })
+            .eq('product_id', productId)
+            .eq('sku', variant.sku));
+        }
+        return productId;
       },
       async deleteProduct(id) { return rpcCall('admin_delete_product', { p_product_id: id }); },
       async duplicateProduct(id) { return rpcCall('admin_duplicate_product', { p_product_id: id }); },
@@ -337,7 +400,9 @@ export async function createBackend(config) {
       async uploadImage(file, folder = 'products') {
         if (!file || !UPLOAD_TYPES[file.type]) throw new ApiError('Only JPG, PNG or WebP images are allowed.', 'UPLOAD_FAILED');
         if (file.size > 5 * 1024 * 1024) throw new ApiError('Images must be 5 MB or smaller.', 'UPLOAD_FAILED');
-        const bucket = folder === 'site' ? 'site-assets' : 'product-images';
+        // The existing project has one approved public bucket. Site assets use
+        // their own prefix inside it rather than a non-existent site-assets bucket.
+        const bucket = 'product-images';
         const prefix = folder === 'site' ? 'site' : 'products';
         const path = prefix + '/' + new Date().toISOString().slice(0, 7) + '/' + crypto.randomUUID() + '.' + UPLOAD_TYPES[file.type];
         const up = await sb.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false, cacheControl: '31536000' });
@@ -367,7 +432,7 @@ export async function createBackend(config) {
         if (!legacyStatus) throw new ApiError('This order status is not available in the current Supabase order_status enum.', 'STATUS_UNSUPPORTED');
         return rpcCall('admin_update_order_status', {
           p_order_id: id, p_status: legacyStatus, p_note: opts.note || null, p_courier: opts.courier || null,
-          p_tracking: opts.tracking || null, p_tracking_url: opts.tracking_url || null
+          p_tracking_number: opts.tracking || null, p_tracking_url: opts.tracking_url || null
         });
       },
       async markRefund(id, amountPaise, reference, note) {
