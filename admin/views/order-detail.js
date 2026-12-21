@@ -4,7 +4,7 @@ const { esc, attr, money, toast, formatDateTime } = c;
 
 const TRANSITIONS = {
   pending: ['confirmed', 'cancelled'],
-  confirmed: ['processing', 'packed', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
   processing: ['packed', 'cancelled'],
   packed: ['shipped', 'cancelled'],
   shipped: ['delivered', 'returned'],
