@@ -172,7 +172,9 @@ function summaryHtml(q) {
 
 function render() {
   const root = $('#cartRoot'); if (!root) return;
+  const countLabel = $('#cartCountLabel');
   if (loading) { root.innerHTML = loadingBlock('Checking your bag…'); return; }
+  if (countLabel) countLabel.textContent = quote ? (quote.quantity || quote.items.length) + ' item' + ((quote.quantity || quote.items.length) === 1 ? '' : 's') : '0 items';
   const recommend = $('#cartRecommend');
   if (!Store.cart.length && !quote) {
     root.innerHTML = '<div id="cartEmpty">' + emptyState(ICONS.bag, 'Your bag is empty.', 'Nothing in here yet. Explore the collection and add something you like.', '<a class="btn btn--dark" href="shop.html">Shop the collection</a>') + '</div>';
