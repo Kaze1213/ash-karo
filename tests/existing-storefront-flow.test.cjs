@@ -132,6 +132,13 @@ test('product details and policy accordions sit full-width below the gallery and
   assert.match(productLayoutCss, /\.pdp-details-full \.pdp-details\s*\{\s*margin-top:\s*0/);
 });
 
+test('Buy It Now alone receives the bright green primary action styling', () => {
+  assert.match(productPage, /class="btn btn--light btn--block buy-now" data-buy-now/);
+  assert.match(productLayoutCss, /\.pdp-info \.buy-now\s*\{[^}]*background:\s*#00c853/);
+  assert.match(productLayoutCss, /\.pdp-info \.buy-now:hover\s*\{[^}]*background:\s*#00b84a/);
+  assert.doesNotMatch(productLayoutCss, /\.pdp-info \.pdp-add\s*\{/);
+});
+
 test('checkout/payment confirmation never treats authorization as captured revenue', () => {
   const verify = read('supabase/functions/razorpay-verify/index.ts');
   assert.match(verify, /payment\.status !== "captured"/);
