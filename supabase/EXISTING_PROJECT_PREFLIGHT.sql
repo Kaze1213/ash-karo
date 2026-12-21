@@ -51,7 +51,7 @@ constraint_report as (
   join pg_class c on c.oid = con.conrelid
   join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public'
-    and c.relname = any((select array_agg(table_name) from target_tables))
+    and c.relname::text in (select table_name from target_tables)
 ),
 policy_report as (
   select schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
