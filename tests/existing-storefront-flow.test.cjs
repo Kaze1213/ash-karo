@@ -15,6 +15,10 @@ const inventory = read('admin/views/inventory.js');
 const liveBackend = read('js/prod/backend-live.js');
 const storefrontSql = read('supabase/migrations/202612210002_existing_storefront_rpcs.sql');
 const repairSql = read('supabase/migrations/202612210003_existing_schema_repair.sql');
+const homePage = read('js/prod/pages/home.js');
+const homeAdmin = read('admin/views/homepage.js');
+const pageTemplate = read('scripts/pages.mjs');
+const homeCss = read('css/home.css');
 
 test('cart and checkout use server-side quote and order creation, not client totals', () => {
   assert.match(cart, /Store\.quote\(/);
