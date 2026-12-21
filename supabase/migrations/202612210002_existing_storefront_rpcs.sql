@@ -987,6 +987,7 @@ as $function$
 declare
   v_variants jsonb;
   v_movements jsonb;
+  v_legacy_stock_ids uuid[] := '{}'::uuid[];
   v_threshold integer := 3;
 begin
   if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
@@ -1011,6 +1012,22 @@ begin
     join public.inventory i on i.variant_id = v.id
   ) x;
 
+  -- Expose only legacy zero rows with no order or movement history. This
+  -- lets the editor preserve the old variant stock mirror without direct reads
+  -- from tables that may have stricter RLS policies.
+  select coalesce(array_agg(v.id order by v.id), '{}'::uuid[])
+    into v_legacy_stock_ids
+  from public.product_variants v
+  join public.inventory i on i.variant_id=v.id
+  where i.quantity=0
+    and v.stock>0
+    and not exists (
+      select 1 from public.inventory_movements m where m.variant_id=v.id
+    )
+    and not exists (
+      select 1 from public.order_items oi where oi.variant_id=v.id
+    );
+
   select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb)
     into v_movements
   from (
@@ -1022,7 +1039,13 @@ begin
     join public.products p on p.id = v.product_id
     order by m.created_at desc limit 200
   ) x;
-  return jsonb_build_object('ok', true, 'variants', v_variants, 'movements', v_movements, 'threshold', coalesce(v_threshold, 3));
+  return jsonb_build_object(
+    'ok', true,
+    'variants', v_variants,
+    'movements', v_movements,
+    'threshold', coalesce(v_threshold, 3),
+    'legacy_stock_fallback_ids', to_jsonb(v_legacy_stock_ids)
+  );
 end;
 $function$;
 
