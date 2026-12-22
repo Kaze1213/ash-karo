@@ -85,8 +85,9 @@ test('homepage hero buttons use stable defaults and do not flash before settings
   assert.match(homePage, /hidden === true/);
   assert.match(homePage, /removeAttribute\('data-home-hero-pending'\)/);
   assert.match(pageTemplate, /page\.page === 'home' \? ' data-home-hero-pending'/);
-  assert.match(pageTemplate, /<noscript><style>body\[data-home-hero-pending\] \.hero__actions/);
+  assert.match(pageTemplate, /<noscript><style>body\[data-home-hero-pending\] \.hero__actions, body\[data-home-hero-pending\] \.hero__title/);
   assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__actions\s*\{\s*visibility:\s*hidden/);
+  assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__title\s*\{\s*visibility:\s*hidden/);
   assert.match(homeAdmin, /cta1_hidden/);
   assert.match(homeAdmin, /cta2_hidden/);
   assert.match(homeAdmin, /Hide primary button/);
