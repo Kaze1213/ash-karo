@@ -25,6 +25,7 @@ const productLayoutCss = read('css/shop.css');
 const shopToolbarRule = shopLayoutCss.match(/\.shop-toolbar\s*\{([^}]*)\}/)?.[1] || '';
 const homePage = read('js/prod/pages/home.js');
 const homeAdmin = read('admin/views/homepage.js');
+const categoriesAdmin = read('admin/views/categories.js');
 const pageTemplate = read('scripts/pages.mjs');
 const homeCss = read('css/home.css');
 
@@ -105,6 +106,24 @@ test('homepage hero buttons use stable defaults and do not flash before settings
   assert.match(homeAdmin, /Hide secondary button/);
   assert.match(homeAdmin, /primary_cta: \{ label: c1Hidden \? '' : \(c1l \|\| 'SHOP NOW'\)/);
   assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'NEW ARRIVALS'\)/);
+});
+
+test('homepage category and Our Story photos have explicit admin upload/save controls', () => {
+  assert.match(homePage, /const cats = Store\.categories\.slice\(0, 3\)/);
+  assert.match(homePage, /c\.image_url \? picture\(c\.image_url/);
+  assert.match(categoriesAdmin, /Homepage card image \(optional\)/);
+  assert.match(categoriesAdmin, /uploadImageFile\(file, 'site'\)/);
+  assert.match(categoriesAdmin, /image_url: image \|\| null/);
+  assert.match(categoriesAdmin, /Wait for the homepage image upload to finish before saving/);
+  assert.match(homeAdmin, /MANAGE CATEGORY IMAGES/);
+  assert.match(homeAdmin, /\['story', 'Our Story'\]/);
+  assert.match(homeAdmin, /imageFieldHtml\('storyImg'/);
+  assert.match(homeAdmin, /wireImageField\(host\.querySelector\('#storyForm'\)/);
+  assert.match(homeAdmin, /Wait for the Our Story image upload to finish before saving/);
+  assert.doesNotMatch(homeAdmin, /storyTitle|MODERN ESSENTIALS, HONESTLY PRICED/);
+  const story = homePage.slice(homePage.indexOf('function storyHtml'), homePage.indexOf('function trustHtml'));
+  assert.doesNotMatch(story, /story__title|s\.title|MODERN ESSENTIALS, HONESTLY PRICED/);
+  assert.match(story, /s\.image_url/);
 });
 
 test('removes only the redundant shop, tax and page-header helper copy', () => {
