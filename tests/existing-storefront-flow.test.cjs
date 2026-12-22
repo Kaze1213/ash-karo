@@ -47,6 +47,13 @@ test('cart and checkout use server-side quote and order creation, not client tot
   assert.match(cart, /Store\.quote\(/);
   assert.match(cart, /function linesHtml\(q\)/);
   assert.match(cart, /function summaryHtml\(q\)/);
+  const cartLines = cart.slice(cart.indexOf('function linesHtml'), cart.indexOf('function summaryHtml'));
+  assert.match(cartLines, /picture\(img/);
+  assert.match(cartLines, /money\(it\.unit_price_paise\)/);
+  assert.match(cartLines, /money\(it\.line_total_paise\)/);
+  assert.match(cart, /money\(q\.subtotal_paise\)/);
+  assert.match(cart, /money\(q\.total_paise\)/);
+  assert.doesNotMatch(cart, /if \(!Store\.paymentsEnabled\(\)\)/);
   assert.match(cart, /cart-checkout-notice/);
   assert.match(cart, /Continue to checkout/);
   assert.doesNotMatch(cart, /function blockedBagHtml\(/);
