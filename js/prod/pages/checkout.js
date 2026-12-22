@@ -164,7 +164,7 @@ function applyServerError(res) {
 
 async function placeOrder() {
   if (!Store.paymentsEnabled()) {
-    state.notice = 'Online ordering is not open yet. Your bag is still saved on this device.';
+    state.notice = 'Online ordering is not open yet. Your cart is still saved on this device.';
     render();
     return;
   }
