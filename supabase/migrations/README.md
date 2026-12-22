@@ -16,8 +16,12 @@ Apply the active migrations in timestamp order after reviewing
 3. `202612210003_existing_schema_repair.sql`: idempotent repair of catalogue
    aliases and admin support objects, covering partially applied/out-of-order
    manual SQL execution.
+4. `202612220001_site_settings_key_compat.sql`: restores the canonical dotted
+   settings-key format used by Admin (for example, `home.hero`) while preserving
+   any legacy keys already stored in the live settings table.
 
-These migrations have not been executed against the live project. A successful
-Vercel build does not validate PostgreSQL compilation, RLS, RPC behaviour or
-Razorpay. Keep the PR draft until the read-only migration check and live test-mode
-checks are complete.
+The first three compatibility migrations were applied to the existing Supabase
+project. The fourth migration is new and must be applied to that same project
+before the homepage Hero settings can be saved. A successful Vercel build does
+not apply SQL migrations or validate live PostgreSQL/RLS/RPC/payment behaviour.
+Keep the PR draft until this new migration and the relevant live save test pass.
