@@ -34,8 +34,8 @@ export const PAGES = [
   },
   {
     file: 'cart.html', page: 'cart', module: 'cart.js', css: ['checkout'], noindex: true,
-    title: 'Your Bag | Ashcollection',
-    description: 'Review the pieces in your bag before checkout.'
+    title: 'Your Cart | Ashcollection',
+    description: 'Review product images, quantities, prices and your order total before checkout.'
   },
   {
     file: 'checkout.html', page: 'checkout', module: 'checkout.js', css: ['checkout'], noindex: true,
