@@ -5,7 +5,7 @@ const { esc, attr, toast } = c;
 
 const TABS = [
   ['hero', 'Hero'], ['announcements', 'Announcements'], ['sections', 'Sections'],
-  ['story', 'Story'], ['trust', 'Trust strip'], ['newsletter', 'Newsletter']
+  ['story', 'Our Story'], ['trust', 'Trust strip'], ['newsletter', 'Newsletter']
 ];
 
 export async function renderHomepage(tab) {
@@ -17,8 +17,8 @@ export async function renderHomepage(tab) {
   try { await loadSettings(true); } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, () => renderHomepage(tab)); return; }
   if (!c.isCurrent(rid)) return;
   const tabsHtml = '<nav class="adm-tabs" aria-label="Homepage content">' + TABS.map(([key, label]) => '<a href="#/homepage/' + key + '"' + (key === active ? ' class="is-active" aria-current="page"' : '') + '>' + esc(label) + '</a>').join('') + '</nav>';
-  const v = c.setView(c.sectionHead('Homepage', 'Manage what the homepage shows. Leave images empty to keep the default hero photo and the typographic story artwork. Only publish claims the store can honour.',
-      '<a class="adm-btn" href="/index.html" target="_blank" rel="noopener">VIEW HOMEPAGE</a>') + c.mockNotice() + tabsHtml + '<div id="hpTab"></div>');
+  const v = c.setView(c.sectionHead('Homepage', 'Manage the homepage content. Category-card photos are edited under Categories; the Our Story photo is managed in the Our Story tab. Uploads appear on the storefront after you save the matching form.',
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="adm-btn" href="#/categories">MANAGE CATEGORY IMAGES</a><a class="adm-btn" href="/index.html" target="_blank" rel="noopener">VIEW HOMEPAGE</a></div>') + c.mockNotice() + tabsHtml + '<div id="hpTab"></div>');
   const host = v.querySelector('#hpTab');
   const painter = { hero: heroTab, announcements: annTab, sections: sectionsTab, story: storyTab, trust: trustTab, newsletter: newsletterTab }[active];
   painter(host);
@@ -226,15 +226,14 @@ function storyTab(host) {
 
   function paint(focusSel) {
     host.innerHTML = '<form id="storyForm" class="adm-card" novalidate autocomplete="off">' +
-      '<div class="adm-card__head"><div><h2>Story section</h2><p>The editorial “Our story” block on the homepage. Keep claims factual — no invented founding dates, certifications or customer numbers.</p></div></div>' +
+      '<div class="adm-card__head"><div><h2>Story section</h2><p>Upload the photo shown beside the Our Story label on the homepage. After upload, press SAVE STORY to publish it. The large headline has been removed from the storefront.</p></div></div>' +
       '<div class="adm-form-grid">' +
         '<div class="adm-field"><label for="storyEyebrow">Eyebrow</label><input class="adm-input" id="storyEyebrow" name="eyebrow" maxlength="60" value="' + attr(s.eyebrow || '') + '" placeholder="Our story"><p class="adm-field__error" data-err="eyebrow" hidden></p></div>' +
-        '<div class="adm-field"><label for="storyTitle">Title</label><input class="adm-input" id="storyTitle" name="title" maxlength="80" value="' + attr(s.title || '') + '" placeholder="MODERN ESSENTIALS, HONESTLY PRICED"><p class="adm-field__hint">Shown in capitals with an accent full stop.</p><p class="adm-field__error" data-err="title" hidden></p></div>' +
         '<div class="adm-field adm-field--full"><label for="storyLead">Lead line</label><textarea class="adm-textarea" id="storyLead" name="lead" maxlength="300" rows="2">' + esc(s.lead || '') + '</textarea><p class="adm-field__error" data-err="lead" hidden></p></div>' +
         '<div class="adm-field adm-field--full"><label for="storyBody">Body copy</label><textarea class="adm-textarea" id="storyBody" name="body" maxlength="1500" rows="4">' + esc(s.body || '') + '</textarea><p class="adm-field__error" data-err="body" hidden></p></div>' +
         '<div class="adm-field"><label for="storyCtaLabel">Button label <span class="adm-muted">(optional)</span></label><input class="adm-input" id="storyCtaLabel" name="cta_label" maxlength="30" value="' + attr(s.cta_label || '') + '" placeholder="e.g. Explore the collection"><p class="adm-field__error" data-err="cta_label" hidden></p></div>' +
         '<div class="adm-field"><label for="storyCtaHref">Button link</label><input class="adm-input" id="storyCtaHref" name="cta_href" maxlength="300" value="' + attr(s.cta_href || '') + '" placeholder="shop.html"><p class="adm-field__error" data-err="cta_href" hidden></p></div>' +
-        imageFieldHtml('storyImg', s.image_url || null, s.image_alt || '', { label: 'Story image (optional)', hint: 'Editorial or studio photo (JPG, PNG, WebP, max 5 MB). Leave empty to keep the ASH typographic artwork.' }) +
+        imageFieldHtml('storyImg', s.image_url || null, s.image_alt || '', { label: 'Our Story image (optional)', hint: 'This image appears on the homepage beside the Our Story label. JPG, PNG or WebP, max 5 MB. Add alt text, then press SAVE STORY to publish the image.' }) +
       '</div>' +
       '<hr class="adm-hr">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><p class="adm-subhead" style="margin-bottom:2px">Value points</p><p class="adm-small adm-muted" style="margin:0">Up to ' + MAX_VALUES + ' short points shown under the story (e.g. “Relaxed fits”, “Small-batch drops”).</p></div>' +
@@ -280,12 +279,11 @@ function storyTab(host) {
       const form = e.target.closest('#storyForm');
       if (!form) return;
       e.preventDefault();
-      ['eyebrow', 'title', 'lead', 'body', 'cta_label', 'cta_href', 'form'].forEach((f) => c.markError(form, f, ''));
+      ['eyebrow', 'lead', 'body', 'cta_label', 'cta_href', 'form'].forEach((f) => c.markError(form, f, ''));
       const g = (n) => form.elements[n].value.trim();
-      const eyebrow = g('eyebrow'), title = g('title'), lead = g('lead'), body = g('body'), ctaLabel = g('cta_label'), ctaHref = g('cta_href');
+      const eyebrow = g('eyebrow'), lead = g('lead'), body = g('body'), ctaLabel = g('cta_label'), ctaHref = g('cta_href');
       const errs = {};
       if (!maxLen(eyebrow, 60)) errs.eyebrow = 'Keep the eyebrow to 60 characters or fewer.';
-      if (title.length < 1 || title.length > 80) errs.title = 'Story title is required (1–80 characters).';
       if (!maxLen(lead, 300)) errs.lead = 'Keep the lead line to 300 characters or fewer.';
       if (!maxLen(body, 1500)) errs.body = 'Keep the body copy to 1500 characters or fewer.';
       if (ctaLabel && !ctaHref) errs.cta_href = 'Add a link for the button or clear its label.';
@@ -293,7 +291,8 @@ function storyTab(host) {
       if (ctaLabel && !validLink(ctaHref)) errs.cta_href = 'Enter a storefront path (e.g. shop.html) or a valid https:// link.';
       Object.entries(errs).forEach(([f, m]) => c.markError(form, f, m));
       if (Object.keys(errs).length) { c.markError(form, 'form', 'Fix the highlighted fields before saving.'); return; }
-      const image_url = imgRef.getUrl(); const image_alt = imgRef.getAlt();
+      if (imgRef.isUploading()) { c.markError(form, 'form', 'Wait for the Our Story image upload to finish before saving.'); return; }
+       const image_url = imgRef.getUrl(); const image_alt = imgRef.getAlt();
       imgRef.showAltError('');
       if (image_url && !image_alt) { imgRef.showAltError('Add alt text describing the story image.'); c.markError(form, 'form', 'Add alt text for the story image.'); return; }
       if (image_alt.length > 160) { imgRef.showAltError('Alt text must be 160 characters or fewer.'); c.markError(form, 'form', 'Alt text is too long.'); return; }
@@ -306,7 +305,7 @@ function storyTab(host) {
       const btn = host.querySelector('#storySave'); c.setBusy(btn, true, 'SAVING…');
       try {
         await saveSetting('home.story', {
-          eyebrow, title, lead, body, image_url: image_url || null, image_alt: image_url ? image_alt : '',
+          eyebrow, lead, body, image_url: image_url || null, image_alt: image_url ? image_alt : '',
           values: valuesOut, cta_label: ctaLabel, cta_href: ctaLabel ? ctaHref : ''
         }, { is_public: true });
         toast('Story section saved.');
