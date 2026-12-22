@@ -520,14 +520,8 @@ body[data-home-hero-pending] .hero__title {
   min-width: 0;
 }
 
-.story__title {
-  margin: 10px 0 16px;
-  font-family: var(--font-display);
-  font-size: clamp(29px, 3.5vw, 46px);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 0.98;
-  text-transform: uppercase;
+.story__copy > .eyebrow {
+  margin: 0 0 16px;
 }
 
 .story__lead {
