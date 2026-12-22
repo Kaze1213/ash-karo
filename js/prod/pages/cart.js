@@ -142,7 +142,7 @@ function render() {
   if (quoteError || !quote) {
     root.innerHTML = errorBlock(quoteError || 'Could not price your cart.', 'data-retry-quote') +
       '<div class="cart-error-actions"><button class="btn btn--dark" type="button" data-retry-quote>Try again</button>' +
-      '<button class="btn btn--light" type="button" data-empty-bag>Empty bag and start over</button></div>';
+      '<button class="btn btn--light" type="button" data-empty-bag>Empty cart and start over</button></div>';
     return;
   }
   root.innerHTML = summaryHtml(quote);
