@@ -44,8 +44,12 @@ test('cart and checkout use server-side quote and order creation, not client tot
   assert.match(storefrontSql, /update public\.inventory[\s\S]*quantity = quantity - v_qty/);
   assert.match(storefrontSql, /insert into public\.inventory_movements\(/);
   assert.match(storefrontSql, /insert into public\.payments\(order_id, provider, status, amount_paise, currency\)/);
-  assert.match(cart, /if \(!Store\.paymentsEnabled\(\)\)/);
-  assert.match(cart, /Checkout unavailable/);
+  assert.match(cart, /Store\.quote\(/);
+  assert.match(cart, /function linesHtml\(q\)/);
+  assert.match(cart, /function summaryHtml\(q\)/);
+  assert.match(cart, /cart-checkout-notice/);
+  assert.match(cart, /Continue to checkout/);
+  assert.doesNotMatch(cart, /function blockedBagHtml\(/);
   assert.match(checkout, /if \(!Store\.paymentsEnabled\(\)\)/);
 });
 
@@ -104,8 +108,10 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
   assert.match(shopPage, /data-category-filter/);
   assert.match(shopPage, /showContextHeading/);
   assert.match(commonPages, /const heading = eyebrow \|\| title \|\| aside/);
-  assert.match(cart, /Your pieces, ready when you are/);
-  assert.match(cart, /cartCountLabel/);
+  assert.doesNotMatch(cart, /Your pieces, ready when you are/);
+  assert.doesNotMatch(cart, /cartCountLabel/);
+  assert.match(cart, /title: 'Your cart'/);
+  assert.match(cart, /label: 'Cart'/);
   assert.doesNotMatch(cart, /summary-tax/);
   assert.match(checkout, /Guest checkout is available — an account is optional/);
   assert.doesNotMatch(checkout, /summary-tax/);
