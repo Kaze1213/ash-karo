@@ -94,7 +94,7 @@ function renderHeader(active) {
     '<div class="header-actions">' +
     '<button class="icon-btn header-search" type="button" data-open-search aria-label="Search ' + attr(profileName()) + '" aria-haspopup="dialog">' + ICONS.search + '</button>' +
     '<a class="icon-btn header-account" href="login.html" data-account-link aria-label="Sign in or create an account" title="Sign in or create an account">' + ICONS.user + '<span class="sr-only" data-account-label="header">SIGN IN</span></a>' +
-    '<a class="header-bag" href="cart.html" data-cart-link aria-label="Bag, 0 items"><span>Bag</span><span class="header-bag__count">(<span data-cart-count>0</span>)</span></a>' +
+    '<a class="header-bag" href="cart.html" data-cart-link aria-label="Cart, 0 items"><span>Cart</span><span class="header-bag__count">(<span data-cart-count>0</span>)</span></a>' +
     '<button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">' + ICONS.menu + '</button>' +
     '</div></div></header>' +
     '<div class="mobile-menu" id="mobileMenu" hidden role="dialog" aria-modal="true" aria-label="Menu">' +
@@ -104,7 +104,7 @@ function renderHeader(active) {
     '<a class="mobile-menu__action" href="account.html" data-account-link>' + ICONS.user + '<span data-account-label="mobile">Sign in</span></a>' +
     '<a class="mobile-menu__action" href="track.html">' + ICONS.truck + '<span>Track order</span></a>' +
     '<button class="mobile-menu__action" type="button" data-open-wishlist>' + ICONS.heart + '<span>Wishlist</span><span class="mobile-menu__count" data-menu-wishlist-count>0</span></button>' +
-    '<a class="mobile-menu__action" href="cart.html">' + ICONS.bag + '<span>Your bag</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>' +
+    '<a class="mobile-menu__action" href="cart.html">' + ICONS.bag + '<span>Cart</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>' +
     '<p class="mobile-menu__note">Secure payments by Razorpay when online checkout is enabled.</p>' +
     '</div></div></div>';
 }
@@ -293,7 +293,7 @@ async function openQuickAdd(productId) {
     '</div></div>' +
     '<div class="option-block"><div class="option-head"><span class="option-label">Size</span><button type="button" class="text-link" data-open-size-guide-inline>Size guide</button></div><div class="size-grid size-grid--compact" data-qa-sizes></div></div>' +
     '<div class="field-error" data-qa-error role="alert" hidden></div>' +
-    '<button type="button" class="btn btn--dark btn--block" data-qa-add>ADD TO BAG</button>' +
+    '<button type="button" class="btn btn--dark btn--block" data-qa-add>ADD TO CART</button>' +
     '<a class="quick-add__link" href="' + attr(productPath(product)) + '">View full details ' + ICONS.arrow + '</a>' +
     '</div></div>';
   openModal({ title: 'Quick add', content, onReady(body) {
@@ -322,7 +322,7 @@ async function openQuickAdd(productId) {
         if (!v || v.stock <= 0) { err.textContent = 'That size is out of stock.'; err.hidden = false; return; }
         Store.addToCart(v.id, state.qty || 1);
         closeModal();
-        toast('Added to your bag.', { href: 'cart.html', label: 'VIEW BAG' });
+        toast('Added to cart.', { href: 'cart.html', label: 'VIEW CART' });
       }
     });
   } });
