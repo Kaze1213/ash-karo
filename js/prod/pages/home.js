@@ -83,10 +83,9 @@ function storyHtml(s) {
   const media = s.image_url
     ? picture(s.image_url, { alt: s.image_alt || 'Ashcollection editorial', eager: false })
     : '<div class="editorial-art editorial-art--story" aria-hidden="true"><span>ASH<i>.</i></span></div>';
-  return '<section class="story" id="story" aria-labelledby="storyHeading"><div class="container story__grid">' +
+  return '<section class="story" id="story" aria-label="Our story"><div class="container story__grid">' +
     '<div class="story__media">' + media + '<p class="story__tag"><span></span>The Ashcollection edit</p></div>' +
     '<div class="story__copy"><p class="eyebrow">' + esc(s.eyebrow || 'Our story') + '</p>' +
-    '<h2 class="story__title" id="storyHeading">' + esc(s.title || 'MODERN ESSENTIALS, HONESTLY PRICED') + '<span class="accent">.</span></h2>' +
     (s.lead ? '<p class="story__lead">' + esc(s.lead) + '</p>' : '') +
     (s.body ? '<p class="story__body">' + esc(s.body) + '</p>' : '') +
     (Array.isArray(s.values) && s.values.length ? '<dl class="story__values">' + s.values.map((v) => '<div class="story__value"><dt>' + esc(v.title || '') + '</dt><dd>' + esc(v.text || '') + '</dd></div>').join('') + '</dl>' : '') +
