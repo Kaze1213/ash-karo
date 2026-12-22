@@ -1,4 +1,4 @@
-/* Bag page: live server re-pricing via quote_cart, quantity edits, removal,
+/* Cart page: live server re-pricing via quote_cart, quantity edits, removal,
    coupon apply/remove, shipping meter, recommendations and empty state. */
 import { Store } from '../store.js';
 import { initShell } from '../shell.js';
@@ -12,7 +12,6 @@ const COUPON_KEY = 'ash.coupon.v1';
 let couponCode = '';
 try { couponCode = sessionStorage.getItem(COUPON_KEY) || ''; } catch { /* ignore */ }
 let quote = null; let loading = true; let quoteError = ''; let removedNotice = '';
-let blockedCatalog = new Map();
 
 function saveCoupon(code) {
   couponCode = code || '';
@@ -21,10 +20,9 @@ function saveCoupon(code) {
 
 function renderSkeletonShell() {
   $('#main').innerHTML = pageHead({
-    crumbs: [{ label: 'Home', href: 'index.html' }, { label: 'Bag' }],
-    eyebrow: 'Your edit / held for you', title: 'Your bag',
-    aside: '<p>Your pieces, ready when you are. Shipping and any discounts are confirmed by the store before payment.</p><p class="page-head__count" id="cartCountLabel" aria-live="polite">Loading…</p>'
-  }) + '<section class="cart-section" aria-label="Shopping bag"><div class="container" id="cartRoot">' + loadingBlock('Checking your bag…') + '</div>' +
+    crumbs: [{ label: 'Home', href: 'index.html' }, { label: 'Cart' }],
+    eyebrow: 'Your selected pieces', title: 'Your cart'
+  }) + '<section class="cart-section" aria-label="Shopping cart"><div class="container" id="cartRoot">' + loadingBlock('Checking your cart…') + '</div>' +
     '<section class="section section--grey cart-recommend" id="cartRecommend" aria-labelledby="cartRecommendHeading" hidden><div class="container"><div class="section-head"><div class="section-head__copy"><p class="eyebrow">More to consider</p><h2 class="section-title" id="cartRecommendHeading">Keep looking<span class="accent">.</span></h2></div><a class="section-link" href="shop.html">Shop all pieces ' + ICONS.arrow + '</a></div><div class="product-grid product-grid--balanced" id="cartRecommendGrid"></div></div></section></section>';
 }
 
@@ -60,53 +58,14 @@ async function fetchQuote() {
       Store.cart = valid;
       Store._saveCart(true);
     }
-    if (!valid.length) { quote = null; quoteError = res?.error || 'Your bag has no available items.'; loading = false; return; }
+    if (!valid.length) { quote = null; quoteError = res?.error || 'your cart has no available items.'; loading = false; return; }
     const res2 = await Store.api.quoteCart(valid, null);
-    if (res2 && res2.ok) { if (couponCode) saveCoupon(''); quote = res2; quoteError = ''; } else { quote = null; quoteError = res2?.error || res?.error || 'Could not price your bag.'; }
+    if (res2 && res2.ok) { if (couponCode) saveCoupon(''); quote = res2; quoteError = ''; } else { quote = null; quoteError = res2?.error || res?.error || 'Could not price your cart.'; }
   } catch (err) {
-    quote = null; quoteError = err?.message || 'Could not price your bag. Check your connection and try again.';
+    quote = null; quoteError = err?.message || 'Could not price your cart. Check your connection and try again.';
   } finally { loading = false; }
 }
 
-
-async function loadBlockedCatalog() {
-  blockedCatalog = new Map();
-  try {
-    const result = await Store.api.listProducts({});
-    for (const product of result.items || []) {
-      for (const variant of product.product_variants || []) {
-        blockedCatalog.set(variant.id, { product, variant });
-      }
-    }
-  } catch { /* the bag remains visible even if catalogue details are unavailable */ }
-}
-
-function blockedBagHtml() {
-  const count = Store.cart.reduce((sum, item) => sum + item.qty, 0);
-  const lines = Store.cart.map((item) => {
-    const found = blockedCatalog.get(item.variant_id);
-    const product = found?.product;
-    const variant = found?.variant;
-    const title = product?.name || 'Saved item';
-    const details = [variant?.color, variant?.size].filter(Boolean).join(' / ');
-    const href = product?.slug ? 'product.html?slug=' + encodeURIComponent(product.slug) : 'shop.html';
-    return '<article class="cart-line" data-variant="' + attr(item.variant_id) + '">' +
-      '<div class="cart-line__body"><a class="cart-line__name" href="' + attr(href) + '">' + esc(title) + '</a>' +
-      '<p class="cart-line__meta">' + esc(details || 'Product details will be confirmed when ordering opens.') + '</p>' +
-      '<div class="cart-line__controls"><div class="qty-control qty-control--sm" role="group" aria-label="Quantity for ' + attr(title) + '">' +
-      '<button class="qty-btn" type="button" data-cart-dec="' + attr(item.variant_id) + '"' + (item.qty <= 1 ? ' disabled' : '') + ' aria-label="Decrease quantity">−</button>' +
-      '<span class="qty-value" aria-live="polite">' + item.qty + '</span>' +
-      '<button class="qty-btn" type="button" data-cart-inc="' + attr(item.variant_id) + '"' + (item.qty >= 10 ? ' disabled' : '') + ' aria-label="Increase quantity">+</button>' +
-      '</div><button class="text-link cart-line__remove" type="button" data-cart-remove="' + attr(item.variant_id) + '">Remove</button></div></div></article>';
-  }).join('');
-  return '<div class="cart-layout"><div><div class="cart-items-head"><span>Your saved pieces (' + count + ')</span><span>Quantity</span></div>' +
-    '<div id="cartItems">' + lines + '</div><a class="cart-continue" href="shop.html">' + ICONS.arrowLeft + ' Continue shopping</a></div>' +
-    '<section class="order-summary" aria-labelledby="cartSummaryTitle"><h2 class="order-summary__title" id="cartSummaryTitle">Ordering status</h2>' +
-    '<div class="notice notice--warn" role="status"><p><strong>Online ordering is not open yet.</strong> Your bag is saved on this device. Prices, shipping and stock will be rechecked by the store when checkout is enabled.</p></div>' +
-    '<button class="btn btn--dark btn--block" type="button" disabled aria-disabled="true">Checkout unavailable</button>' +
-    '<p class="summary-secure">' + ICONS.shield + ' No order or payment has been placed.</p>' +
-    '<div class="summary-links"><a href="contact.html">Contact us</a><a href="shop.html">Browse collection</a></div></section></div>';
-}
 
 function shippingMeterHtml(q) {
   const threshold = Number(q.free_shipping_threshold_paise) || 0; const fee = Number(q.shipping_fee_paise) || 0;
@@ -146,10 +105,10 @@ function summaryHtml(q) {
   const count = q.quantity || q.items.reduce((s, it) => s + it.qty, 0);
   const savings = Math.max(0, (q.mrp_total_paise || 0) - q.subtotal_paise);
   return '<div class="cart-layout" id="cartLayout">' +
-    '<div><div class="cart-items-head"><span>Your pieces (' + count + ')</span><span>Qty / Total</span></div>' +
+    '<div><div class="cart-items-head"><span>Cart items (' + count + ')</span><span>Qty / Total</span></div>' +
     (removedNotice ? '<div class="notice notice--warn" role="status"><p>' + esc(removedNotice) + '</p><button type="button" class="notice__close" data-dismiss-notice aria-label="Dismiss">' + ICONS.close + '</button></div>' : '') +
     '<div id="cartItems">' + linesHtml(q) + '</div>' +
-    '<div class="cart-help"><span>' + ICONS.shield + ' Secure checkout</span><span>' + ICONS.refresh + ' ' + (Store.shipping().return_window_days > 0 ? Store.shipping().return_window_days + '-day returns' : 'Returns per policy') + '</span><span>' + ICONS.truck + ' Tracked dispatch updates</span></div>' +
+    '<div class="cart-help"><span>' + ICONS.shield + ' ' + (Store.paymentsEnabled() ? 'Secure checkout' : 'Live prices &amp; stock') + '</span><span>' + ICONS.refresh + ' ' + (Store.shipping().return_window_days > 0 ? Store.shipping().return_window_days + '-day returns' : 'Returns per policy') + '</span><span>' + ICONS.truck + ' Tracked dispatch updates</span></div>' +
     '<a class="cart-continue" href="shop.html">' + ICONS.arrowLeft + ' Continue shopping</a></div>' +
     '<section class="order-summary" aria-labelledby="cartSummaryTitle"><h2 class="order-summary__title" id="cartSummaryTitle">Order summary <span>INR ₹</span></h2>' +
     shippingMeterHtml(q) +
@@ -164,29 +123,24 @@ function summaryHtml(q) {
       ? '<div class="coupon-applied"><div><span class="eyebrow">Coupon applied</span><strong>' + esc(q.coupon.code) + '</strong><p>You save ' + money(q.coupon.discount_paise) + ' on this order.</p></div><button class="btn btn--light btn--sm" type="button" data-remove-coupon>Remove</button></div>'
       : '<form class="coupon-form" data-coupon-form novalidate><label for="couponCode">Have a coupon?</label><div class="coupon-form__row"><input id="couponCode" name="code" type="text" maxlength="30" placeholder="Enter coupon code" autocomplete="off" autocapitalize="characters"><button class="btn btn--light btn--sm" type="submit">Apply</button></div><p class="field__error" data-coupon-error role="alert" hidden></p></form>') +
     '</div>' +
-    '<a class="btn btn--dark btn--block" href="checkout.html" data-checkout-link>Proceed to checkout ' + ICONS.arrow + '</a>' +
-    '<p class="summary-secure">' + ICONS.shield + ' Guest checkout available — no account required</p>' +
+    (Store.paymentsEnabled() ? '' : '<div class="notice notice--warn cart-checkout-notice" role="status"><p><strong>Online checkout is not enabled yet.</strong> Your live prices, stock and totals are shown here, but orders and payments cannot be placed until the store activates checkout.</p></div>') +
+    '<a class="btn btn--dark btn--block" href="checkout.html" data-checkout-link>' + (Store.paymentsEnabled() ? 'Proceed to checkout ' : 'Continue to checkout ') + ICONS.arrow + '</a>' +
+    '<p class="summary-secure">' + ICONS.shield + ' ' + (Store.paymentsEnabled() ? 'Guest checkout available — no account required' : 'No order or payment has been placed.') + '</p>' +
     '<div class="summary-links"><a href="shop.html">Add more pieces</a><a href="track.html">Track an order</a></div>' +
     '</section></div>';
 }
 
 function render() {
   const root = $('#cartRoot'); if (!root) return;
-  const countLabel = $('#cartCountLabel');
-  if (loading) { root.innerHTML = loadingBlock('Checking your bag…'); return; }
-  if (countLabel) countLabel.textContent = quote ? (quote.quantity || quote.items.length) + ' item' + ((quote.quantity || quote.items.length) === 1 ? '' : 's') : '0 items';
+  if (loading) { root.innerHTML = loadingBlock('Checking your cart…'); return; }
   const recommend = $('#cartRecommend');
   if (!Store.cart.length && !quote) {
-    root.innerHTML = '<div id="cartEmpty">' + emptyState(ICONS.bag, 'Your bag is empty.', 'Nothing in here yet. Explore the collection and add something you like.', '<a class="btn btn--dark" href="shop.html">Shop the collection</a>') + '</div>';
+    root.innerHTML = '<div id="cartEmpty">' + emptyState(ICONS.bag, 'Your cart is empty.', 'Nothing in here yet. Explore the collection and add something you like.', '<a class="btn btn--dark" href="shop.html">Shop the collection</a>') + '</div>';
     if (recommend) loadRecommend();
     return;
   }
-  if (!Store.paymentsEnabled()) {
-    root.innerHTML = blockedBagHtml();
-    return;
-  }
   if (quoteError || !quote) {
-    root.innerHTML = errorBlock(quoteError || 'Could not price your bag.', 'data-retry-quote') +
+    root.innerHTML = errorBlock(quoteError || 'Could not price your cart.', 'data-retry-quote') +
       '<div class="cart-error-actions"><button class="btn btn--dark" type="button" data-retry-quote>Try again</button>' +
       '<button class="btn btn--light" type="button" data-empty-bag>Empty bag and start over</button></div>';
     return;
@@ -211,13 +165,9 @@ async function loadRecommend() {
 
 async function refresh(newCoupon) {
   if (newCoupon !== undefined) saveCoupon(newCoupon);
-  if (!Store.paymentsEnabled()) {
-    loading = true; quote = null; quoteError = ''; render();
-    await loadBlockedCatalog();
-    loading = false; render();
-    return;
-  }
-  loading = true; render();
+  // quote_cart is a read-only, server-priced preview. It remains safe to use
+  // while online payments are disabled; only order creation/payment stay gated.
+  loading = true; quote = null; quoteError = ''; render();
   await fetchQuote();
   render();
 }
