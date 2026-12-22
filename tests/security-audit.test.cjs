@@ -196,8 +196,9 @@ test('migrations are ordered, additive and contain no destructive statements', (
   assert.deepEqual(files, [
     '202612210001_existing_supabase_compat.sql',
     '202612210002_existing_storefront_rpcs.sql',
-    '202612210003_existing_schema_repair.sql'
-  ], 'only the three ordered existing-project additive migrations may be active; bootstrap SQL must remain archived');
+    '202612210003_existing_schema_repair.sql',
+    '202612220001_site_settings_key_compat.sql'
+  ], 'only the ordered existing-project additive migrations may be active; bootstrap SQL must remain archived');
   for (const f of files) {
     const txt = read('supabase/migrations/' + f);
     assert.ok(!/\bdrop\s+table\b/i.test(txt), 'destructive DROP TABLE in ' + f);
