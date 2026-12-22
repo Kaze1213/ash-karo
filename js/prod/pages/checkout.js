@@ -19,7 +19,7 @@ const state = {
 try { state.coupon = sessionStorage.getItem(COUPON_KEY) || ''; } catch { /* ignore */ }
 
 function readPage() {
-  const crumbs = [{ label: 'Home', href: 'index.html' }, { label: 'Bag', href: 'cart.html' }, { label: 'Checkout' }];
+  const crumbs = [{ label: 'Home', href: 'index.html' }, { label: 'Cart', href: 'cart.html' }, { label: 'Checkout' }];
   return pageHead({
     crumbs, eyebrow: 'Secure checkout', title: 'Checkout',
     aside: '<p>Guest checkout is available — an account is optional. Your details are used only to process and deliver this order.</p>'
@@ -28,8 +28,8 @@ function readPage() {
 
 function payBlockedHtml() {
   return '<div class="checkout-empty-wrap"><div class="state-block state-block--notice" role="status">' + ICONS.shield +
-    '<div><strong>Online ordering is not open yet.</strong><p>Payments are not enabled on this store yet, so orders cannot be placed right now. Your bag is saved on this device. Please check back soon or contact customer care for help.</p>' +
-    '<p class="state-block__actions"><a class="btn btn--light" href="cart.html">Back to bag</a> <a class="btn btn--dark" href="contact.html">Contact us</a></p></div></div></div>';
+    '<div><strong>Online ordering is not open yet.</strong><p>Payments are not enabled on this store yet, so orders cannot be placed right now. Your cart is saved on this device. Please check back soon or contact customer care for help.</p>' +
+    '<p class="state-block__actions"><a class="btn btn--light" href="cart.html">Back to cart</a> <a class="btn btn--dark" href="contact.html">Contact us</a></p></div></div></div>';
 }
 
 function mockPayHtml() {
@@ -60,7 +60,7 @@ function summaryHtml(q) {
     '<div class="summary-line"><span>Shipping</span><strong>' + (q.shipping_paise > 0 ? money(q.shipping_paise) : 'FREE') + '</strong></div>' +
     '<div class="summary-line summary-line--total"><span>Total payable</span><strong>' + money(q.total_paise) + '</strong></div></div>' +
     '<div class="checkout-reassurance"><span>' + ICONS.shield + ' Payment handled by Razorpay</span><span>' + ICONS.truck + ' Tracking added when your order ships</span></div>' +
-    '<div class="summary-links"><a href="cart.html">Edit bag</a><a href="contact.html">Need help?</a></div>' +
+    '<div class="summary-links"><a href="cart.html">Edit cart</a><a href="contact.html">Need help?</a></div>' +
     '</section></div>';
 }
 
@@ -107,8 +107,8 @@ function render() {
   if (state.loading) { root.innerHTML = loadingBlock('Preparing checkout…'); return; }
   if (!Store.paymentsEnabled() && !state.order) { root.innerHTML = payBlockedHtml(); return; }
   if (!state.quote && !state.order) {
-    if (state.quoteError) { root.innerHTML = errorBlock(state.quoteError, 'data-retry-quote') + '<p class="center-note"><a class="text-link" href="cart.html">Back to bag</a></p>'; return; }
-    root.innerHTML = '<div class="checkout-empty-wrap">' + emptyState(ICONS.bag, 'Nothing to check out.', 'Your bag is empty. Add a piece or two and come back when you are ready.', '<a class="btn btn--dark" href="shop.html">Shop the collection</a>') + '</div>';
+    if (state.quoteError) { root.innerHTML = errorBlock(state.quoteError, 'data-retry-quote') + '<p class="center-note"><a class="text-link" href="cart.html">Back to cart</a></p>'; return; }
+    root.innerHTML = '<div class="checkout-empty-wrap">' + emptyState(ICONS.bag, 'Nothing to check out.', 'Your cart is empty. Add a piece or two and come back when you are ready.', '<a class="btn btn--dark" href="shop.html">Shop the collection</a>') + '</div>';
     return;
   }
   if (state.order && isMockBackend()) { root.innerHTML = mockPayHtml(); return; }
@@ -256,8 +256,8 @@ async function refreshQuote() {
       state.notice = res.error || 'Your coupon is no longer valid and was removed.';
       res = await Store.quote(null);
     }
-    if (res && res.ok) { state.quote = res; state.quoteError = ''; } else { state.quote = null; state.quoteError = res?.error || 'Could not price your bag.'; }
-  } catch (err) { state.quote = null; state.quoteError = err?.message || 'Could not price your bag.'; }
+    if (res && res.ok) { state.quote = res; state.quoteError = ''; } else { state.quote = null; state.quoteError = res?.error || 'Could not price your cart.'; }
+  } catch (err) { state.quote = null; state.quoteError = err?.message || 'Could not price your cart.'; }
   state.loading = false; render();
 }
 
