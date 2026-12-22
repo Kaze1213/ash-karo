@@ -8,6 +8,11 @@ body[data-home-hero-pending] .hero__actions {
   visibility: hidden;
 }
 
+/* Prevent the static fallback headline from flashing before saved hero settings render. */
+body[data-home-hero-pending] .hero__title {
+  visibility: hidden;
+}
+
 /* Hero */
 .hero {
   position: relative;
