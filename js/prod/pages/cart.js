@@ -35,7 +35,7 @@ async function fetchQuote() {
       if (res.coupon?.code) saveCoupon(res.coupon.code);
       return;
     }
-    // Coupon problem? Retry without the coupon so the bag still shows.
+    // Coupon problem? Retry without the coupon so the cart still shows.
     if (couponCode && res && /^COUPON_/.test(res.code || '')) {
       saveCoupon('');
       const retry = await Store.quote(null);
@@ -45,7 +45,7 @@ async function fetchQuote() {
         return;
       }
     }
-    // Bag contains unavailable lines: identify valid lines individually.
+    // Cart contains unavailable lines: identify valid lines individually.
     const valid = []; const bad = [];
     for (const it of Store.cart) {
       try {
@@ -94,7 +94,7 @@ function linesHtml(q) {
       '<span class="qty-value" data-line-qty aria-live="polite">' + it.qty + '</span>' +
       '<button class="qty-btn" type="button" data-cart-inc="' + attr(it.variant_id) + '" aria-label="Increase quantity of ' + attr(it.name) + '"' + (it.qty >= Math.min(10, it.stock) ? ' disabled' : '') + '>' + ICONS.plus + '</button>' +
       '</div>' +
-      '<button class="text-link cart-line__remove" type="button" data-cart-remove="' + attr(it.variant_id) + '" aria-label="Remove ' + attr(it.name) + ' from bag">Remove</button>' +
+      '<button class="text-link cart-line__remove" type="button" data-cart-remove="' + attr(it.variant_id) + '" aria-label="Remove ' + attr(it.name) + ' from cart">Remove</button>' +
       '</div></div>' +
       '<div class="cart-line__total"><strong>' + money(it.line_total_paise) + '</strong>' + (it.mrp_paise > it.unit_price_paise ? '<span class="cart-line__saved">Save ' + money((it.mrp_paise - it.unit_price_paise) * it.qty) + '</span>' : '') + '</div>' +
       '</article>';
