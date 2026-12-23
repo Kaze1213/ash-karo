@@ -129,7 +129,7 @@ test('About page reuses the Dashboard Our Story image and eagerly loads its main
   assert.match(aboutPage, /picture\(aboutImage, \{ alt: aboutImageAlt, eager: true, fetchPriority: 'high' \}\)/);
   assert.match(aboutPage, /story\.image_alt/);
   assert.match(aboutAdmin, /imageFieldHtml\('storyImg'/);
-  assert.match(aboutAdmin, /reused on the About page when no About-specific image is set/);
+  assert.match(homeAdmin, /reused on the About page when no About-specific image is set/);
 });
 
 test('homepage announcements sit below navigation and slide smoothly without a visible pause control', () => {
