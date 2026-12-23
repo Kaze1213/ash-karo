@@ -128,7 +128,7 @@ test('About page reuses the Dashboard Our Story image and eagerly loads its main
   assert.match(aboutPage, /const aboutImage = String\(about\.image_url \|\| story\.image_url \|\| ''\)\.trim\(\)/);
   assert.match(aboutPage, /picture\(aboutImage, \{ alt: aboutImageAlt, eager: true, fetchPriority: 'high' \}\)/);
   assert.match(aboutPage, /story\.image_alt/);
-  assert.match(aboutAdmin, /imageFieldHtml\('storyImg'/);
+  assert.match(homeAdmin, /imageFieldHtml\('storyImg'/);
   assert.match(homeAdmin, /reused on the About page when no About-specific image is set/);
 });
 
