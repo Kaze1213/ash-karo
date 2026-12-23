@@ -28,6 +28,8 @@ const homeAdmin = read('admin/views/homepage.js');
 const categoriesAdmin = read('admin/views/categories.js');
 const pageTemplate = read('scripts/pages.mjs');
 const homeCss = read('css/home.css');
+const storefrontShell = read('js/prod/shell.js');
+const baseCss = read('css/base.css');
 
 test('cart and checkout use server-side quote and order creation, not client totals', () => {
   assert.match(cart, /Store\.quote\(/);
@@ -106,6 +108,31 @@ test('homepage hero buttons use stable defaults and do not flash before settings
   assert.match(homeAdmin, /Hide secondary button/);
   assert.match(homeAdmin, /primary_cta: \{ label: c1Hidden \? '' : \(c1l \|\| 'SHOP NOW'\)/);
   assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'NEW ARRIVALS'\)/);
+});
+
+test('homepage announcements sit below navigation and slide smoothly without a visible pause control', () => {
+  const headerBlock = storefrontShell.slice(storefrontShell.indexOf('function renderHeader'), storefrontShell.indexOf('/* ------------------------------- footer'));
+  assert.match(headerBlock, /return isHome \? headerHtml \+ announcementHtml : announcementHtml \+ headerHtml/);
+
+  const announcementBlock = storefrontShell.slice(storefrontShell.indexOf('function renderAnnouncement'), storefrontShell.indexOf('function pageCategories'));
+  assert.match(announcementBlock, /data-offer-prev/);
+  assert.match(announcementBlock, /data-offer-next/);
+  assert.doesNotMatch(announcementBlock, /data-offer-toggle|offer-toggle|offer-controls|offer-dots/);
+
+  const sliderBehavior = storefrontShell.slice(storefrontShell.indexOf('function initOfferSlider'), storefrontShell.indexOf('/* --------------------------------- modals'));
+  assert.match(sliderBehavior, /setInterval/);
+  assert.match(sliderBehavior, /mouseenter/);
+  assert.match(sliderBehavior, /mouseleave/);
+  assert.match(sliderBehavior, /visibilitychange/);
+  assert.match(sliderBehavior, /prefers-reduced-motion/);
+  assert.doesNotMatch(sliderBehavior, /data-offer-toggle|offer-toggle|paused/);
+
+  assert.match(baseCss, /\.offer-slider__track\s*\{[^}]*transition:\s*transform 700ms cubic-bezier\(0\.22, 0\.61, 0\.36, 1\)/s);
+  assert.match(baseCss, /\.offer-slider\s*\{[^}]*z-index:\s*70/s);
+  assert.match(baseCss, /@media \(prefers-reduced-motion: reduce\)/);
+  const announcementAdmin = homeAdmin.slice(homeAdmin.indexOf('function annTab'), homeAdmin.indexOf('/* --------------------------------- sections'));
+  assert.match(announcementAdmin, /directly below the navigation and above the hero/);
+  assert.match(announcementAdmin, /remains in the top bar/);
 });
 
 test('homepage category and Our Story photos have explicit admin upload/save controls', () => {

@@ -107,7 +107,7 @@ function annTab(host) {
   }
   function paint(focusSel) {
     host.innerHTML = '<form id="annForm" class="adm-card" novalidate autocomplete="off">' +
-      '<div class="adm-card__head"><div><h2>Announcements</h2><p>The first announcement shows in the top bar on every page. On the homepage all announcements rotate in the slider. Keep them factual — no unconfirmed offers, discounts or shipping promises.</p></div>' +
+      '<div class="adm-card__head"><div><h2>Announcements</h2><p>On the homepage, announcements rotate in a slim bar directly below the navigation and above the hero. Visitors can use the arrows to browse; the bar rotates automatically. On other pages, the first announcement remains in the top bar. Keep them factual — no unconfirmed offers, discounts or shipping promises.</p></div>' +
       '<button type="button" class="adm-btn adm-btn--sm" id="annAdd"' + (items.length >= MAX ? ' disabled' : '') + '>+ ADD ANNOUNCEMENT</button></div>' +
       (items.length
         ? '<div class="adm-list-editor">' + items.map((a, i) => '<div class="adm-list-row" data-idx="' + i + '"><div class="adm-list-row__fields">' +
@@ -115,7 +115,7 @@ function annTab(host) {
             '<div class="adm-field"><label for="annLabel' + i + '">Link label (optional)</label><input class="adm-input" id="annLabel' + i + '" data-f="link_label" maxlength="30" value="' + attr(a.link_label) + '" placeholder="e.g. SHOP NOW"></div>' +
             '<div class="adm-field"><label for="annHref' + i + '">Link URL (optional)</label><input class="adm-input" id="annHref' + i + '" data-f="link_href" maxlength="300" value="' + attr(a.link_href) + '" placeholder="shop.html or https://…"></div>' +
           '</div><div class="adm-reorder" style="flex-direction:row;align-items:center">' + listRowButtons(i, items.length) + '</div></div>').join('') + '</div>'
-        : c.emptyBlock('No announcements', 'Add an announcement to show a message in the top bar and homepage slider. The header falls back to a neutral brand line when none are set.')) +
+        : c.emptyBlock('No announcements', 'Add an announcement to show the rotating bar above the homepage hero and the top bar on inner pages. The homepage stays clean when none are set.')) +
       '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
       '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="annSave">SAVE ANNOUNCEMENTS</button></div></form>';
     if (focusSel) { const el = host.querySelector(focusSel); if (el) el.focus(); }

@@ -23,21 +23,16 @@ function homeAnnouncements() {
 function renderAnnouncement() {
   const anns = homeAnnouncements();
   if (document.body.dataset.page === 'home') {
-    // The editorial homepage hero stays clean unless the store owner adds
-    // announcements in Admin → Homepage → Announcements.
+    // Keep the homepage announcement strip directly below the primary navigation.
     if (!anns.length) return '';
-    return '<div class="offer-slider" data-offer-slider aria-label="Store offers">' +
+    return '<div class="offer-slider" data-offer-slider role="region" aria-roledescription="carousel" aria-label="Store announcements">' +
       '<div class="container offer-slider__inner">' +
-      '<button class="offer-nav offer-nav--prev" type="button" data-offer-prev aria-label="Previous announcement">' + ICONS.arrowLeft + '</button>' +
-      '<div class="offer-slider__viewport"><div class="offer-slider__track" data-offer-track>' +
-      anns.map((a) => '<div class="offer-slide"><span class="offer-slide__text">' + esc(a.text) + '</span>' +
+      (anns.length > 1 ? '<button class="offer-nav offer-nav--prev" type="button" data-offer-prev aria-label="Previous announcement">' + ICONS.arrowLeft + '</button>' : '') +
+      '<div class="offer-slider__viewport"><div class="offer-slider__track" data-offer-track aria-live="off">' +
+      anns.map((a, i) => '<div class="offer-slide" role="group" aria-roledescription="slide" aria-label="Announcement ' + (i + 1) + ' of ' + anns.length + '"><span class="offer-slide__text">' + esc(a.text) + '</span>' +
         (a.link_label && a.link_href ? '<a class="offer-slide__link" href="' + attr(a.link_href) + '">' + esc(a.link_label) + ' ' + ICONS.arrow + '</a>' : '') + '</div>').join('') +
       '</div></div>' +
-      '<div class="offer-controls">' +
-      '<button class="offer-toggle" type="button" data-offer-toggle aria-label="Pause announcements" aria-pressed="false"><span class="icon-pause" aria-hidden="true">II</span><span class="icon-play" aria-hidden="true">&#9654;</span></button>' +
-      '<div class="offer-dots" role="tablist" aria-label="Announcements">' + anns.map((_, i) => '<button class="offer-dot" type="button" role="tab" data-offer-dot="' + i + '" aria-label="Announcement ' + (i + 1) + '"' + (i === 0 ? ' aria-current="true"' : '') + '></button>').join('') + '</div>' +
-      '</div>' +
-      '<button class="offer-nav offer-nav--next" type="button" data-offer-next aria-label="Next announcement">' + ICONS.arrowRight + '</button>' +
+      (anns.length > 1 ? '<button class="offer-nav offer-nav--next" type="button" data-offer-next aria-label="Next announcement">' + ICONS.arrowRight + '</button>' : '') +
       '</div></div>';
   }
   const first = anns[0];
@@ -86,8 +81,8 @@ function renderHeader(active) {
       : '';
     return '<a href="' + attr(l.href) + '" data-nav="' + attr(l.key) + '"' + activeAttr + '><span>' + esc(l.label) + '</span><span aria-hidden="true">' + ICONS.arrow + '</span></a>' + sub;
   }).join('');
-  return renderAnnouncement() +
-    '<header class="site-header' + (overlay ? ' site-header--overlay' : '') + '" data-site-header>' +
+  const announcementHtml = renderAnnouncement();
+  const headerHtml = '<header class="site-header' + (overlay ? ' site-header--overlay' : '') + '" data-site-header>' +
     '<div class="header__inner">' +
     '<a class="brand" href="index.html" aria-label="' + attr(profileName()) + ' home">' + BRAND_SVG + '</a>' +
     '<nav class="main-nav" aria-label="Primary"><ul class="main-nav__list">' + navHtml + '</ul></nav>' +
@@ -107,6 +102,7 @@ function renderHeader(active) {
     '<a class="mobile-menu__action" href="cart.html">' + ICONS.bag + '<span>Cart</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>' +
     '<p class="mobile-menu__note">Secure payments by Razorpay when online checkout is enabled.</p>' +
     '</div></div></div>';
+  return isHome ? headerHtml + announcementHtml : announcementHtml + headerHtml;
 }
 
 /* ------------------------------- footer ---------------------------------- */
@@ -162,27 +158,42 @@ function initOfferSlider() {
   if (!slider) return;
   const track = $('[data-offer-track]', slider);
   const slides = $$('.offer-slide', track);
-  const dots = $$('[data-offer-dot]', slider);
-  if (slides.length < 2) { slider.classList.add('is-single'); return; }
-  let index = 0; let paused = false; let timer = null;
+  if (!track || slides.length < 2) { slider.classList.add('is-single'); return; }
+
+  let index = 0;
+  let timer = null;
+  let hovered = false;
+  let focused = false;
+  const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   function go(i) {
     index = (i + slides.length) % slides.length;
     track.style.transform = 'translateX(-' + (index * 100) + '%)';
-    dots.forEach((d, di) => { if (di === index) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
   }
-  function start() { stop(); if (!paused) timer = setInterval(() => go(index + 1), 5200); }
-  function stop() { if (timer) clearInterval(timer); timer = null; }
+  function stop() {
+    if (timer) window.clearInterval(timer);
+    timer = null;
+  }
+  function start() {
+    stop();
+    if (!hovered && !focused && !reducedMotion && !document.hidden) {
+      timer = window.setInterval(() => go(index + 1), 5200);
+    }
+  }
+
   $('[data-offer-prev]', slider)?.addEventListener('click', () => { go(index - 1); start(); });
   $('[data-offer-next]', slider)?.addEventListener('click', () => { go(index + 1); start(); });
-  dots.forEach((d) => d.addEventListener('click', () => { go(Number(d.dataset.offerDot)); start(); }));
-  $('[data-offer-toggle]', slider)?.addEventListener('click', (e) => {
-    paused = !paused; slider.classList.toggle('is-paused', paused);
-    e.currentTarget.setAttribute('aria-pressed', String(paused));
-    e.currentTarget.setAttribute('aria-label', paused ? 'Play announcements' : 'Pause announcements');
-    if (paused) stop(); else start();
+  slider.addEventListener('mouseenter', () => { hovered = true; stop(); });
+  slider.addEventListener('mouseleave', () => { hovered = false; start(); });
+  slider.addEventListener('focusin', () => { focused = true; stop(); });
+  slider.addEventListener('focusout', (event) => {
+    focused = Boolean(event.relatedTarget && slider.contains(event.relatedTarget));
+    if (!focused) start();
   });
-  slider.addEventListener('mouseenter', stop); slider.addEventListener('mouseleave', start);
-  slider.addEventListener('focusin', stop); slider.addEventListener('focusout', start);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+    else start();
+  });
   start();
 }
 
