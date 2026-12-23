@@ -127,8 +127,15 @@ test('homepage announcements sit below navigation and slide smoothly without a v
   assert.match(sliderBehavior, /prefers-reduced-motion/);
   assert.doesNotMatch(sliderBehavior, /data-offer-toggle|offer-toggle|paused/);
 
+  assert.match(baseCss, /\.offer-slider__inner\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*height:\s*100%/s);
+  assert.match(baseCss, /\.offer-slider__viewport\s*\{[^}]*flex:\s*1;[^}]*height:\s*100%/s);
+  assert.match(baseCss, /\.offer-slide__text\s*\{[^}]*font-size:\s*12px/s);
   assert.match(baseCss, /\.offer-slider__track\s*\{[^}]*transition:\s*transform 700ms cubic-bezier\(0\.22, 0\.61, 0\.36, 1\)/s);
   assert.match(baseCss, /\.offer-slider\s*\{[^}]*z-index:\s*70/s);
+  const mobileOfferCss = baseCss.slice(baseCss.indexOf('@media (max-width: 640px)'), baseCss.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(mobileOfferCss, /\.offer-slider\s*\{[^}]*height:\s*56px/s);
+  assert.match(mobileOfferCss, /\.offer-slide__text\s*\{[^}]*font-size:\s*11px/s);
+  assert.match(mobileOfferCss, /-webkit-line-clamp:\s*2/);
   assert.match(baseCss, /@media \(prefers-reduced-motion: reduce\)/);
   const announcementAdmin = homeAdmin.slice(homeAdmin.indexOf('function annTab'), homeAdmin.indexOf('/* --------------------------------- sections'));
   assert.match(announcementAdmin, /directly below the navigation and above the hero/);

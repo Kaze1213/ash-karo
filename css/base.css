@@ -435,7 +435,16 @@ img {
   isolation: isolate;
 }
 
+.offer-slider__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
 .offer-slider__viewport {
+  flex: 1;
+  min-width: 0;
   height: 100%;
   overflow: hidden;
 }
@@ -453,18 +462,19 @@ img {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-width: 100%;
+  min-width: 0;
   height: 100%;
   padding: 0 64px;
   white-space: nowrap;
 }
 
 .offer-slide__text {
+  min-width: 0;
   overflow: hidden;
   color: #fff;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   line-height: 1.4;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -478,9 +488,9 @@ img {
   padding-bottom: 2px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   color: #fff;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   line-height: 1.4;
   text-transform: uppercase;
   transition: color 0.2s ease, border-color 0.2s ease;
@@ -544,7 +554,7 @@ img {
 
 @media (max-width: 640px) {
   .offer-slider {
-    height: 52px;
+    height: 56px;
   }
 
   .offer-slide {
@@ -558,9 +568,9 @@ img {
     display: -webkit-box;
     max-width: 100%;
     overflow: hidden;
-    font-size: 9.5px;
-    letter-spacing: 0.1em;
-    line-height: 1.45;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    line-height: 1.35;
     text-align: center;
     white-space: normal;
     -webkit-box-orient: vertical;
