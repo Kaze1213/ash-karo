@@ -24,6 +24,7 @@ const shopLayoutCss = read('css/shop.css');
 const productLayoutCss = read('css/shop.css');
 const shopToolbarRule = shopLayoutCss.match(/\.shop-toolbar\s*\{([^}]*)\}/)?.[1] || '';
 const homePage = read('js/prod/pages/home.js');
+const aboutPage = read('js/prod/pages/about.js');
 const homeAdmin = read('admin/views/homepage.js');
 const categoriesAdmin = read('admin/views/categories.js');
 const pageTemplate = read('scripts/pages.mjs');
@@ -119,6 +120,16 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   assert.match(homeAdmin, /Hide secondary button/);
   assert.match(homeAdmin, /primary_cta: \{ label: c1Hidden \? '' : \(c1l \|\| 'SHOP NOW'\)/);
   assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'NEW ARRIVALS'\)/);
+});
+
+test('About page reuses the Dashboard Our Story image and eagerly loads its main photo', () => {
+  assert.match(aboutPage, /Store\.setting\('content\.about', \{\}\)/);
+  assert.match(aboutPage, /Store\.setting\('home\.story', \{\}\)/);
+  assert.match(aboutPage, /const aboutImage = String\(about\.image_url \|\| story\.image_url \|\| ''\)\.trim\(\)/);
+  assert.match(aboutPage, /picture\(aboutImage, \{ alt: aboutImageAlt, eager: true, fetchPriority: 'high' \}\)/);
+  assert.match(aboutPage, /story\.image_alt/);
+  assert.match(aboutAdmin, /imageFieldHtml\('storyImg'/);
+  assert.match(aboutAdmin, /reused on the About page when no About-specific image is set/);
 });
 
 test('homepage announcements sit below navigation and slide smoothly without a visible pause control', () => {

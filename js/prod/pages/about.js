@@ -8,11 +8,17 @@ async function boot() {
   const { ok } = await bootPage('');
   if (!ok) return;
   const about = Store.setting('content.about', {}) || {};
+  const story = Store.setting('home.story', {}) || {};
   const profile = Store.profileInfo();
   const name = profile.name || 'Ashcollection';
   const published = about.published !== false && String(about.body || '').trim().length > 0;
-  const media = about.image_url
-    ? '<div class="about-media">' + picture(about.image_url, { alt: about.image_alt || name + ' editorial photo', eager: false }) + '</div>'
+  // Prefer an About-specific image, then reuse the Dashboard → Homepage → Our Story upload.
+  const aboutImage = String(about.image_url || story.image_url || '').trim();
+  const aboutImageAlt = about.image_url
+    ? (about.image_alt || name + ' editorial photo')
+    : (story.image_alt || name + ' editorial photo');
+  const media = aboutImage
+    ? '<div class="about-media">' + picture(aboutImage, { alt: aboutImageAlt, eager: true, fetchPriority: 'high' }) + '</div>'
     : '<div class="about-media about-media--art" aria-hidden="true"><div class="editorial-art editorial-art--story"><span>ASH<i>.</i></span></div></div>';
   const values = Array.isArray(about.values) ? about.values.filter((v) => v && (v.title || v.text)) : [];
   const copy = published
