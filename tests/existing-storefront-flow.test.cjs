@@ -92,16 +92,27 @@ test('admin inventory alias dependencies are supplied by migration 001 and repai
   assert.match(storefrontSql, /create or replace function public\.admin_inventory_overview\(/);
 });
 
-test('homepage hero buttons use stable defaults and do not flash before settings hydration', () => {
+test('homepage hero copy does not flash before settings hydration and Dashboard fields remain connected', () => {
   assert.match(homePage, /const DEFAULT_HERO = \{/);
   assert.match(homePage, /function normalizeHeroSettings\(value\)/);
   assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
   assert.match(homePage, /hidden === true/);
   assert.match(homePage, /removeAttribute\('data-home-hero-pending'\)/);
   assert.match(pageTemplate, /page\.page === 'home' \? ' data-home-hero-pending'/);
-  assert.match(pageTemplate, /<noscript><style>body\[data-home-hero-pending\] \.hero__actions, body\[data-home-hero-pending\] \.hero__title/);
-  assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__actions\s*\{\s*visibility:\s*hidden/);
-  assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__title\s*\{\s*visibility:\s*hidden/);
+  assert.match(pageTemplate, /<noscript><style>body\[data-home-hero-pending\] \.hero__copy \{ visibility: visible !important; \}<\/style><\/noscript>/);
+  assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__copy\s*\{\s*visibility:\s*hidden/);
+  assert.doesNotMatch(homeCss, /body\[data-home-hero-pending\] \.hero__(actions|title)/);
+  assert.match(homePage, /esc\(h\.kicker\)/);
+  assert.match(homePage, /esc\(h\.subtitle\)/);
+  assert.match(homePage, /esc\(h\.text\)/);
+  assert.match(homeAdmin, /field\('heroKicker', 'kicker'/);
+  assert.match(homeAdmin, /field\('heroTitle1', 'title_line1'/);
+  assert.match(homeAdmin, /field\('heroTitle2', 'title_line2'/);
+  assert.match(homeAdmin, /field\('heroSubtitle', 'subtitle'/);
+  assert.match(homeAdmin, /id="heroText" name="text"/);
+  assert.match(homeAdmin, /saveSetting\('home\.hero', \{/);
+  assert.match(homeAdmin, /kicker, title_line1: title1, title_line2: title2, subtitle, text/);
+  assert.match(homeAdmin, /image_url: image_url \|\| null/);
   assert.match(homeAdmin, /cta1_hidden/);
   assert.match(homeAdmin, /cta2_hidden/);
   assert.match(homeAdmin, /Hide primary button/);

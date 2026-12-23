@@ -172,7 +172,7 @@ export function layout({ title, description, canonical, noindex, ogImage, siteUr
   <script src="/vendor/supabase.js" defer></script>
   <script src="/js/config.js"></script>
   <script type="module" src="/js/prod/pages/${scripts}" defer></script>
-  <noscript><style>body[data-home-hero-pending] .hero__actions, body[data-home-hero-pending] .hero__title { visibility: visible !important; }</style></noscript>
+  <noscript><style>body[data-home-hero-pending] .hero__copy { visibility: visible !important; }</style></noscript>
 </head>
 <body ${bodyAttrs || ''}>
 ${body}

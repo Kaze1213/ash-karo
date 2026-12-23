@@ -2,14 +2,9 @@
    Ashcollection — homepage
    ========================================================= */
 
-/* Hide the static fallback buttons until the settings-backed hero is ready.
-   * This prevents the first-paint buttons from flashing and then being replaced. */
-body[data-home-hero-pending] .hero__actions {
-  visibility: hidden;
-}
-
-/* Prevent the static fallback headline from flashing before saved hero settings render. */
-body[data-home-hero-pending] .hero__title {
+/* Hide all static fallback hero copy until the Dashboard settings have rendered.
+   * This prevents the kicker, headline, subtitle and buttons from flashing individually. */
+body[data-home-hero-pending] .hero__copy {
   visibility: hidden;
 }
 
