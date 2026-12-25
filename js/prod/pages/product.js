@@ -107,12 +107,12 @@ function infoHtml() {
 }
 
 function detailsHtml(p) {
-  const rows = [];
-  if (p.description) rows.push(['Description', '<p>' + esc(p.description).replace(/\n/g, '<br>') + '</p>']);
-  if (p.fabric) rows.push(['Fabric', '<p>' + esc(p.fabric) + '</p>']);
-  if (p.fit) rows.push(['Fit', '<p>' + esc(p.fit) + '</p>']);
-  const acc = rows.map(([title, body], i) => '<details class="pdp-detail"' + (i === 0 ? ' open' : '') + '><summary>' + esc(title) + '</summary><div class="pdp-detail__body">' + body + '</div></details>').join('');
-  return acc ? '<div class="pdp-details">' + acc + '</div>' : '';
+  const description = String(p.description || '').trim();
+  if (!description) return '';
+  return '<section class="pdp-description" aria-labelledby="pdpDescriptionTitle">' +
+    '<h2 class="pdp-description__title" id="pdpDescriptionTitle">Description</h2>' +
+    '<p class="pdp-description__text">' + esc(description).replace(/\n/g, '<br>') + '</p>' +
+    '</section>';
 }
 
 function renderDetails() {

@@ -17,6 +17,7 @@ const storefrontSql = read('supabase/migrations/202612210002_existing_storefront
 const repairSql = read('supabase/migrations/202612210003_existing_schema_repair.sql');
 const shopPage = read('js/prod/pages/shop.js');
 const productPage = read('js/prod/pages/product.js');
+const productEditor = read('admin/views/product-editor.js');
 const productDetailsBlock = productPage.slice(productPage.indexOf('function detailsHtml'), productPage.indexOf('function renderDetails'));
 const productPurchaseBlock = productPage.slice(productPage.indexOf('function infoHtml'), productPage.indexOf('function detailsHtml'));
 const commonPages = read('js/prod/pages/common.js');
@@ -207,18 +208,23 @@ test('removes only the redundant shop, tax and page-header helper copy', () => {
   assert.doesNotMatch(shopToolbarRule, /position:\s*sticky/);
 });
 
-test('product details and policy accordions sit full-width below the gallery and purchase row', () => {
+test('product description is plain text below the product and comes from the Dashboard field', () => {
   assert.match(productPage, /<section class="pdp-details-full" id="productDetails"/);
   assert.match(productPage, /host\.innerHTML = detailsHtml\(state\.product\)/);
   assert.match(productPage, /renderGallery\(\); renderInfo\(\); renderDetails\(\)/);
   assert.doesNotMatch(productPurchaseBlock, /detailsHtml\(/);
   assert.match(productPurchaseBlock, /data-size-guide/);
-  assert.match(productDetailsBlock, /Description/);
-  assert.match(productDetailsBlock, /Fabric/);
-  assert.match(productDetailsBlock, /Fit/);
-  assert.doesNotMatch(productDetailsBlock, /Care|Tags|Shipping|Returns|Size guide|data-size-guide/);
+  assert.match(productDetailsBlock, /const description = String\(p\.description \|\| ''\)\.trim\(\)/);
+  assert.match(productDetailsBlock, /class="pdp-description"/);
+  assert.match(productDetailsBlock, /pdp-description__text/);
+  assert.match(productDetailsBlock, /esc\(description\)\.replace\(\/\\n\/g, '<br>'\)/);
+  assert.doesNotMatch(productDetailsBlock, /<details|<summary|p\.fabric|p\.fit|Fabric|Fit/);
+  assert.match(productEditor, /label for="peDesc">Description shown below product/);
+  assert.match(productEditor, /This text appears directly below the product, without any click or expand action/);
+  assert.match(productEditor, /description: form\.elements\.description\.value\.trim\(\)/);
   assert.match(productLayoutCss, /\.pdp-details-full\s*\{\s*width:\s*100%/);
-  assert.match(productLayoutCss, /\.pdp-details-full \.pdp-details\s*\{\s*margin-top:\s*0/);
+  assert.match(productLayoutCss, /margin-top:\s*clamp\(16px, 2vw, 24px\)/);
+  assert.match(productLayoutCss, /\.pdp-description__text\s*\{[^}]*font-size:\s*13px/s);
 });
 
 test('Buy It Now alone receives the bright green primary action styling', () => {

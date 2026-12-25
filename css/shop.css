@@ -633,21 +633,32 @@
 
 .pdp-details-full {
   width: 100%;
-  margin-top: clamp(28px, 4vw, 48px);
+  margin-top: clamp(16px, 2vw, 24px);
 }
 
-.pdp-details-full .pdp-details {
-  margin-top: 0;
+.pdp-description {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
 }
 
-.pdp-details-full .pdp-accordions {
-  margin-top: 14px;
+.pdp-description__title {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
 }
 
-.pdp-details {
-  margin-top: 20px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
+.pdp-description__text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
 .pdp-details h2 {
