@@ -99,6 +99,12 @@ test('admin inventory alias dependencies are supplied by migration 001 and repai
 test('homepage hero copy does not flash before settings hydration and Dashboard fields remain connected', () => {
   assert.match(homePage, /const DEFAULT_HERO = \{/);
   assert.match(homePage, /function normalizeHeroSettings\(value\)/);
+  assert.match(homePage, /title_line1: 'FIND YOUR'/);
+  assert.match(homePage, /title_line2: 'STYLE'/);
+  assert.match(homePage, /subtitle: 'NEW SEASON DROP \/ 24'/);
+  assert.match(homePage, /primary_cta: \{ label: 'SHOP COLLECTION'/);
+  assert.match(homePage, /secondary_cta: \{ label: 'DISCOVER NOW'/);
+  assert.match(homePage, /normalizeLegacyHeroCopy\(raw\)/);
   assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
   assert.match(homePage, /hidden === true/);
   assert.match(homePage, /removeAttribute\('data-home-hero-pending'\)/);
@@ -111,6 +117,9 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   assert.match(homePage, /esc\(h\.subtitle\)/);
   assert.match(homePage, /esc\(h\.text\)/);
   assert.match(homeAdmin, /field\('heroKicker', 'kicker'/);
+  assert.match(homeAdmin, /normalizeHeroEditorCopy\(getSetting\('home\.hero'/);
+  assert.match(homeAdmin, /SHOP COLLECTION/);
+  assert.match(homeAdmin, /DISCOVER NOW/);
   assert.match(homeAdmin, /field\('heroTitle1', 'title_line1'/);
   assert.match(homeAdmin, /field\('heroTitle2', 'title_line2'/);
   assert.match(homeAdmin, /field\('heroSubtitle', 'subtitle'/);

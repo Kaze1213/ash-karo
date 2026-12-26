@@ -719,6 +719,8 @@ body[data-home-hero-pending] .hero__copy {
 
 
 /* ASH reference homepage visual system. All new rules are scoped to .ash-home. */
+.ash-home .hero__line { display: inline; }
+.ash-home .hero__line:first-child { margin-right: .22em; }
 .ash-home {
   --ash-white: #fff;
   --ash-soft: #f7f7f7;

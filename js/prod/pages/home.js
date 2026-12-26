@@ -10,17 +10,41 @@ const TRUST_ICONS = [ICONS.shield, ICONS.refresh, ICONS.star, ICONS.truck];
 const HERO_IMAGE = '/assets/home-hero.jpg';
 const HERO_IMAGE_ALT = 'Model wearing a black oversized T-shirt and light cargo trousers against a concrete wall';
 
-const DEFAULT_HERO = {
+const LEGACY_DEFAULT_HERO_COPY = {
   kicker: 'PREMIUM LOOK. AFFORDABLE PRICES.',
   title_line1: 'STYLE THAT',
   title_line2: 'DEFINES YOU',
   subtitle: 'Everyday essentials. Modern fits. Honest prices.',
-  primary_cta: { label: 'SHOP NOW', href: 'shop.html' },
-  secondary_cta: { label: 'NEW ARRIVALS', href: 'shop.html?sort=newest' }
+  primary_cta: 'SHOP NOW',
+  secondary_cta: 'NEW ARRIVALS'
 };
 
+const DEFAULT_HERO = {
+  kicker: '',
+  title_line1: 'FIND YOUR',
+  title_line2: 'STYLE',
+  subtitle: 'NEW SEASON DROP / 24',
+  primary_cta: { label: 'SHOP COLLECTION', href: 'shop.html' },
+  secondary_cta: { label: 'DISCOVER NOW', href: 'shop.html?sort=newest' }
+};
+
+function normalizeLegacyHeroCopy(value) {
+  const next = { ...value };
+  ['kicker', 'title_line1', 'title_line2', 'subtitle'].forEach((field) => {
+    if (next[field] === LEGACY_DEFAULT_HERO_COPY[field]) next[field] = DEFAULT_HERO[field];
+  });
+  ['primary_cta', 'secondary_cta'].forEach((field) => {
+    if (!next[field] || typeof next[field] !== 'object' || Array.isArray(next[field])) return;
+    const cta = { ...next[field] };
+    if (cta.label === LEGACY_DEFAULT_HERO_COPY[field]) cta.label = DEFAULT_HERO[field].label;
+    next[field] = cta;
+  });
+  return next;
+}
+
 function normalizeHeroSettings(value) {
-  const saved = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const saved = normalizeLegacyHeroCopy(raw);
   const normalizeCta = (value, fallback) => {
     const cta = value && typeof value === 'object' ? value : {};
     if (cta.hidden === true) return { label: '', href: '', hidden: true };
@@ -50,7 +74,7 @@ function heroHtml(h) {
   return '<section class="hero ash-hero" aria-labelledby="heroTitle">' +
     '<div class="hero__art">' + art + tag + '</div>' +
     '<div class="hero__inner"><div class="hero__copy">' + kicker +
-    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'STYLE THAT') + '</span><span class="hero__line">' + esc(h.title_line2 || 'DEFINES YOU') + '<span class="hero__dot">.</span></span></h1>' +
+    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'FIND YOUR') + '</span><span class="hero__line">' + esc(h.title_line2 || 'STYLE') + '<span class="hero__dot">.</span></span></h1>' +
     rule + sub + text +
     '<div class="hero__actions">' +
     (h.primary_cta?.label ? '<a class="btn btn--white btn--lg" href="' + attr(h.primary_cta.href || 'shop.html') + '">' + esc(h.primary_cta.label) + ' ' + ICONS.arrow + '</a>' : '') +

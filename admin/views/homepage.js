@@ -27,8 +27,31 @@ export async function renderHomepage(tab) {
 function maxLen(value, max) { return String(value == null ? '' : value).trim().length <= max; }
 
 /* ---------------------------------- hero ---------------------------------- */
+function normalizeHeroEditorCopy(value) {
+  const next = { ...(value && typeof value === 'object' ? value : {}) };
+  const legacy = {
+    kicker: 'PREMIUM LOOK. AFFORDABLE PRICES.',
+    title_line1: 'STYLE THAT',
+    title_line2: 'DEFINES YOU',
+    subtitle: 'Everyday essentials. Modern fits. Honest prices.'
+  };
+  const reference = { kicker: '', title_line1: 'FIND YOUR', title_line2: 'STYLE', subtitle: 'NEW SEASON DROP / 24' };
+  Object.keys(legacy).forEach((field) => {
+    if (next[field] === legacy[field]) next[field] = reference[field];
+  });
+  const normalizeLabel = (field, oldLabel, newLabel) => {
+    if (!next[field] || typeof next[field] !== 'object') return;
+    const cta = { ...next[field] };
+    if (cta.label === oldLabel) cta.label = newLabel;
+    next[field] = cta;
+  };
+  normalizeLabel('primary_cta', 'SHOP NOW', 'SHOP COLLECTION');
+  normalizeLabel('secondary_cta', 'NEW ARRIVALS', 'DISCOVER NOW');
+  return next;
+}
+
 function heroTab(host) {
-  const h = getSetting('home.hero', {}) || {};
+  const h = normalizeHeroEditorCopy(getSetting('home.hero', {}) || {});
   const cta1 = h.primary_cta || {}; const cta2 = h.secondary_cta || {};
   const cta1Hidden = cta1.hidden === true; const cta2Hidden = cta2.hidden === true;
   const field = (id, name, label, value, max, hint, cls) => '<div class="adm-field' + (cls ? ' ' + cls : '') + '"><label for="' + id + '">' + esc(label) + '</label>' +
@@ -37,16 +60,16 @@ function heroTab(host) {
   host.innerHTML = '<form id="heroForm" class="adm-card" novalidate autocomplete="off">' +
     '<div class="adm-card__head"><div><h2>Hero</h2><p>The first thing visitors see. Headline words are auto-capitalised by the design; keep them short and bold.</p></div></div>' +
     '<div class="adm-form-grid">' +
-      field('heroKicker', 'kicker', 'Eyebrow / kicker', h.kicker, 80, 'Small line above the headline, e.g. “PREMIUM LOOK. AFFORDABLE PRICES.”.') +
+      field('heroKicker', 'kicker', 'Eyebrow / kicker', h.kicker, 80, 'Optional short line above the headline.') +
       field('heroTag', 'tag', 'Image tag', h.tag, 60, 'Optional small pill over the hero image area. Leave empty to hide.') +
       field('heroTitle1', 'title_line1', 'Headline line 1', h.title_line1, 40, 'Up to 40 characters. Stored and shown in capitals.') +
       field('heroTitle2', 'title_line2', 'Headline line 2', h.title_line2, 40, 'A full stop is added by the design.') +
       field('heroSubtitle', 'subtitle', 'Subheading', h.subtitle, 120, 'Short supporting line under the headline.', 'adm-field--full') +
       '<div class="adm-field adm-field--full"><label for="heroText">Intro paragraph</label><textarea class="adm-textarea" id="heroText" name="text" maxlength="400" rows="3">' + esc(h.text || '') + '</textarea><p class="adm-field__error" data-err="text" hidden></p></div>' +
-      field('heroCta1Label', 'cta1_label', 'Primary button label', cta1Hidden ? '' : (cta1.label || 'SHOP NOW'), 30, 'Leave empty to use SHOP NOW. Use the checkbox below to hide it.') +
+      field('heroCta1Label', 'cta1_label', 'Primary button label', cta1Hidden ? '' : (cta1.label || 'SHOP COLLECTION'), 30, 'Leave empty to use SHOP COLLECTION. Use the checkbox below to hide it.') +
       field('heroCta1Href', 'cta1_href', 'Primary button link', cta1Hidden ? '' : (cta1.href || 'shop.html'), 300, 'Leave empty to use the default shop.html destination.') +
       '<div class="adm-field adm-field--full"><label class="adm-check" for="heroCta1Hidden"><input type="checkbox" id="heroCta1Hidden" name="cta1_hidden"' + (cta1Hidden ? ' checked' : '') + '><span>Hide primary button</span></label></div>' +
-      field('heroCta2Label', 'cta2_label', 'Secondary button label', cta2Hidden ? '' : (cta2.label || 'NEW ARRIVALS'), 30, 'Leave empty to use NEW ARRIVALS. Use the checkbox below to hide it.') +
+      field('heroCta2Label', 'cta2_label', 'Secondary button label', cta2Hidden ? '' : (cta2.label || 'DISCOVER NOW'), 30, 'Leave empty to use DISCOVER NOW. Use the checkbox below to hide it.') +
       field('heroCta2Href', 'cta2_href', 'Secondary button link', cta2Hidden ? '' : (cta2.href || 'shop.html?sort=newest'), 300, 'Leave empty to use the default new-arrivals destination.') +
       '<div class="adm-field adm-field--full"><label class="adm-check" for="heroCta2Hidden"><input type="checkbox" id="heroCta2Hidden" name="cta2_hidden"' + (cta2Hidden ? ' checked' : '') + '><span>Hide secondary button</span></label></div>' +
       imageFieldHtml('heroImg', h.image_url || null, h.image_alt || '', { label: 'Hero image (optional)', hint: 'Portrait or landscape editorial photo (JPG, PNG, WebP, max 5 MB). Leave empty to keep the default editorial hero image.' }) +
@@ -84,8 +107,8 @@ function heroTab(host) {
       await saveSetting('home.hero', {
         kicker, title_line1: title1, title_line2: title2, subtitle, text,
         image_url: image_url || null, image_alt: image_url ? image_alt : '', tag,
-        primary_cta: { label: c1Hidden ? '' : (c1l || 'SHOP NOW'), href: c1Hidden ? '' : (c1h || 'shop.html'), hidden: c1Hidden },
-        secondary_cta: { label: c2Hidden ? '' : (c2l || 'NEW ARRIVALS'), href: c2Hidden ? '' : (c2h || 'shop.html?sort=newest'), hidden: c2Hidden }
+        primary_cta: { label: c1Hidden ? '' : (c1l || 'SHOP COLLECTION'), href: c1Hidden ? '' : (c1h || 'shop.html'), hidden: c1Hidden },
+        secondary_cta: { label: c2Hidden ? '' : (c2l || 'DISCOVER NOW'), href: c2Hidden ? '' : (c2h || 'shop.html?sort=newest'), hidden: c2Hidden }
       }, { is_public: true });
       toast('Hero saved.');
     } catch (err) { c.markError(form, 'form', c.errMsg(err)); toast(c.errMsg(err), { error: true }); }
