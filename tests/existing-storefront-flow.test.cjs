@@ -237,7 +237,7 @@ test('Size Guide is removed from product, Quick Add, footer and admin while size
 
   assert.doesNotMatch(storefrontShell, /Size guide|sizeGuideHtml|openSizeGuide|data-open-size-guide/i);
   assert.match(storefrontShell, /data-qa-size/);
-  assert.match(storefrontShell, /Choose a size/);
+  assert.match(storefrontShell, /Please choose a size/i);
 
   assert.doesNotMatch(adminPages, /size-guides|sizeGuidesTab|content\.size_guides|Size guides/i);
   assert.match(adminPages, /\['faq', 'FAQ'\]/);
