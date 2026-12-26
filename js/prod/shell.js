@@ -87,8 +87,9 @@ function renderHeader(active) {
     '<a class="brand" href="index.html" aria-label="' + attr(profileName()) + ' home">' + BRAND_SVG + '</a>' +
     '<nav class="main-nav" aria-label="Primary"><ul class="main-nav__list">' + navHtml + '</ul></nav>' +
     '<div class="header-actions">' +
-    '<button class="icon-btn header-search" type="button" data-open-search aria-label="Search ' + attr(profileName()) + '" aria-haspopup="dialog">' + ICONS.search + '</button>' +
+    '<button class="icon-btn header-search" type="button" data-open-search aria-label="Search ' + attr(profileName()) + '" aria-haspopup="dialog">' + ICONS.search + (isHome ? '<span class="header-search__label">Search collection...</span>' : '') + '</button>' +
     '<a class="icon-btn header-account" href="login.html" data-account-link aria-label="Sign in or create an account" title="Sign in or create an account">' + ICONS.user + '<span class="sr-only" data-account-label="header">SIGN IN</span></a>' +
+    (isHome ? '<button class="icon-btn header-wishlist" type="button" data-open-wishlist aria-label="Wishlist, 0 saved items">' + ICONS.heart + '</button>' : '') +
     '<a class="header-bag" href="cart.html" data-cart-link aria-label="Cart, 0 items"><span>Cart</span><span class="header-bag__count">(<span data-cart-count>0</span>)</span></a>' +
     '<button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">' + ICONS.menu + '</button>' +
     '</div></div></header>' +

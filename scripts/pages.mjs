@@ -183,7 +183,7 @@ ${body}
 
 export function pageToHtml(page, { siteUrl = '' } = {}) {
   const canonical = siteUrl ? (page.file === 'index.html' ? siteUrl + '/' : siteUrl + '/' + page.file) : '';
-  const bodyAttrs = `data-page="${page.page}"` +
+  const bodyAttrs = (page.page === 'home' ? 'class="ash-home" ' : '') + `data-page="${page.page}"` +
     (page.policy ? ` data-policy="${page.policy}"` : '') +
     (page.page === 'home' ? ' data-home-hero-pending' : '');
   return layout({

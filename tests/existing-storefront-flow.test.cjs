@@ -102,7 +102,7 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
   assert.match(homePage, /hidden === true/);
   assert.match(homePage, /removeAttribute\('data-home-hero-pending'\)/);
-  assert.match(pageTemplate, /page\.page === 'home' \? ' data-home-hero-pending'/);
+  assert.match(pageTemplate, /page\.page === 'home' \? 'class="ash-home" ' : ''/);\n  assert.match(pageTemplate, /page\.page === 'home' \? ' data-home-hero-pending'/);
   assert.match(pageTemplate, /<noscript><style>body\[data-home-hero-pending\] \.hero__copy \{ visibility: visible !important; \}<\/style><\/noscript>/);
   assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__copy\s*\{\s*visibility:\s*hidden/);
   assert.doesNotMatch(homeCss, /body\[data-home-hero-pending\] \.hero__(actions|title)/);
@@ -123,6 +123,35 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   assert.match(homeAdmin, /Hide secondary button/);
   assert.match(homeAdmin, /primary_cta: \{ label: c1Hidden \? '' : \(c1l \|\| 'SHOP NOW'\)/);
   assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'NEW ARRIVALS'\)/);
+});
+
+test('reference homepage layout remains connected to live Admin and Supabase content', () => {
+  assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
+  assert.match(homePage, /Store\.setting\('home\.story', \{\}\)/);
+  assert.match(homePage, /Store\.setting\('home\.trust', \[\]\)/);
+  assert.match(homePage, /Store\.categories\.slice\(0, 6\)/);
+  assert.match(homePage, /picture\(c\.image_url/);
+  assert.match(homePage, /Store\.api\.listProducts\(\{\}\)/);
+  assert.match(homePage, /data-grid=/);
+  assert.match(homePage, /productCard/);
+  assert.match(homeAdmin, /saveSetting\('home\.hero', \{/);
+  assert.match(categoriesAdmin, /image_url/);
+  assert.match(liveBackend, /async listCategories\(\)/);
+  assert.match(liveBackend, /async listProducts\(params = \{\}\)/);
+  assert.match(storefrontShell, /data-cart-link/);
+  assert.match(storefrontShell, /data-open-search/);
+  assert.match(storefrontShell, /data-open-wishlist/);
+  assert.match(storefrontShell, /header-search__label/);
+  assert.match(storefrontShell, /header-wishlist/);
+  assert.match(pageTemplate, /class="ash-home"/);
+
+  const referenceCss = homeCss.slice(homeCss.indexOf('/* ASH reference homepage visual system.'));
+  assert.match(referenceCss, /\.ash-home \.hero\.ash-hero/);
+  assert.match(referenceCss, /\.ash-home \.ash-category-grid/);
+  assert.match(referenceCss, /\.ash-home \.product-grid/);
+  assert.match(referenceCss, /@media \(max-width: 639px\)/);
+  assert.match(referenceCss, /grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(referenceCss, /\.ash-home \.header-wishlist/);
 });
 
 test('About page reuses the Dashboard Our Story image and eagerly loads its main photo', () => {
@@ -168,7 +197,7 @@ test('homepage announcements sit below navigation and slide smoothly without a v
 });
 
 test('homepage category and Our Story photos have explicit admin upload/save controls', () => {
-  assert.match(homePage, /const cats = Store\.categories\.slice\(0, 3\)/);
+  assert.match(homePage, /const cats = Store\.categories\.slice\(0, 6\)/);\n  assert.match(homePage, /Store\.categories\.slice\(0, 3\)/);
   assert.match(homePage, /c\.image_url \? picture\(c\.image_url/);
   assert.match(categoriesAdmin, /Homepage card image \(optional\)/);
   assert.match(categoriesAdmin, /uploadImageFile\(file, 'site'\)/);
