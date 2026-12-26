@@ -198,7 +198,8 @@ test('homepage announcements sit below navigation and slide smoothly without a v
 });
 
 test('homepage category and Our Story photos have explicit admin upload/save controls', () => {
-  assert.match(homePage, /const cats = Store\.categories\.slice\(0, 6\)/);\n  assert.match(homePage, /Store\.categories\.slice\(0, 3\)/);
+  assert.match(homePage, /const cats = Store\.categories\.slice\(0, 6\)/);
+  assert.match(homePage, /Store\.categories\.slice\(0, 3\)/);
   assert.match(homePage, /c\.image_url \? picture\(c\.image_url/);
   assert.match(categoriesAdmin, /Homepage card image \(optional\)/);
   assert.match(categoriesAdmin, /uploadImageFile\(file, 'site'\)/);
