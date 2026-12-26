@@ -131,8 +131,8 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   assert.match(homeAdmin, /cta2_hidden/);
   assert.match(homeAdmin, /Hide primary button/);
   assert.match(homeAdmin, /Hide secondary button/);
-  assert.match(homeAdmin, /primary_cta: \{ label: c1Hidden \? '' : \(c1l \|\| 'SHOP NOW'\)/);
-  assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'NEW ARRIVALS'\)/);
+  assert.match(homeAdmin, /primary_cta: \{ label: c1Hidden \? '' : \(c1l \|\| 'SHOP COLLECTION'\)/);
+  assert.match(homeAdmin, /secondary_cta: \{ label: c2Hidden \? '' : \(c2l \|\| 'DISCOVER NOW'\)/);
 });
 
 test('reference homepage layout remains connected to live Admin and Supabase content', () => {
