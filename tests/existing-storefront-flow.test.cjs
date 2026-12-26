@@ -102,7 +102,8 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
   assert.match(homePage, /hidden === true/);
   assert.match(homePage, /removeAttribute\('data-home-hero-pending'\)/);
-  assert.match(pageTemplate, /page\.page === 'home' \? 'class="ash-home" ' : ''/);\n  assert.match(pageTemplate, /page\.page === 'home' \? ' data-home-hero-pending'/);
+  assert.match(pageTemplate, /page\.page === 'home' \? 'class="ash-home" ' : ''/);
+  assert.match(pageTemplate, /page\.page === 'home' \? ' data-home-hero-pending'/);
   assert.match(pageTemplate, /<noscript><style>body\[data-home-hero-pending\] \.hero__copy \{ visibility: visible !important; \}<\/style><\/noscript>/);
   assert.match(homeCss, /body\[data-home-hero-pending\] \.hero__copy\s*\{\s*visibility:\s*hidden/);
   assert.doesNotMatch(homeCss, /body\[data-home-hero-pending\] \.hero__(actions|title)/);
