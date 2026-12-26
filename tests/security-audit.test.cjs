@@ -23,13 +23,13 @@ function walk(dir, filter = () => true, list = []) {
 }
 const rel = (p) => path.relative(ROOT, p).replace(/\\/g, '/');
 
-const schema = read('supabase/migrations/0001_schema.sql');
-const rls = read('supabase/migrations/0003_rls_grants.sql');
-const storage = read('supabase/migrations/0004_storage.sql');
-const seed = read('supabase/migrations/0005_seed.sql');
-const functionsSql = read('supabase/migrations/0002_functions.sql');
-const adminSql = read('supabase/migrations/0006_admin_product_rpc.sql');
-const extraSql = read('supabase/migrations/0007_checks_and_helpers.sql');
+const schema = read('supabase/bootstrap-reference/0001_schema.sql');
+const rls = read('supabase/bootstrap-reference/0003_rls_grants.sql');
+const storage = read('supabase/bootstrap-reference/0004_storage.sql');
+const seed = read('supabase/bootstrap-reference/0005_seed.sql');
+const functionsSql = read('supabase/bootstrap-reference/0002_functions.sql');
+const adminSql = read('supabase/bootstrap-reference/0006_admin_product_rpc.sql');
+const extraSql = read('supabase/bootstrap-reference/0007_checks_and_helpers.sql');
 
 test('every public table has RLS enabled and client roles start with all privileges revoked', () => {
   const tables = [...schema.matchAll(/create table if not exists public\.(\w+)/g)].map((m) => m[1]);
@@ -178,9 +178,27 @@ test('all shipped and server JavaScript passes syntax check', () => {
   }
 });
 
+test('existing Supabase compatibility preserves super_admin and legacy schema mapping', () => {
+  const liveBackend = read('js/prod/backend-live.js');
+  const compat = read('supabase/migrations/202612210001_existing_supabase_compat.sql');
+  assert.match(liveBackend, /\.in\('role',\s*\['super_admin',\s*'admin'\]\)/);
+  assert.match(liveBackend, /admin_save_catalogue_product/);
+  assert.match(liveBackend, /price_paise/);
+  assert.match(compat, /add column if not exists show_in_nav/);
+  assert.match(compat, /add column if not exists weight_grams/);
+  assert.match(compat, /add column if not exists price_override_paise/);
+  assert.match(compat, /private\.is_admin\(\)/);
+  assert.match(read('docs/DEPLOYMENT.md'), /do not run the old .*bootstrap SQL/i);
+});
+
 test('migrations are ordered, additive and contain no destructive statements', () => {
   const files = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort();
-  assert.deepEqual(files, ['0001_schema.sql', '0002_functions.sql', '0003_rls_grants.sql', '0004_storage.sql', '0005_seed.sql', '0006_admin_product_rpc.sql', '0007_checks_and_helpers.sql']);
+  assert.deepEqual(files, [
+    '202612210001_existing_supabase_compat.sql',
+    '202612210002_existing_storefront_rpcs.sql',
+    '202612210003_existing_schema_repair.sql',
+    '202612220001_site_settings_key_compat.sql'
+  ], 'only the ordered existing-project additive migrations may be active; bootstrap SQL must remain archived');
   for (const f of files) {
     const txt = read('supabase/migrations/' + f);
     assert.ok(!/\bdrop\s+table\b/i.test(txt), 'destructive DROP TABLE in ' + f);
@@ -189,7 +207,10 @@ test('migrations are ordered, additive and contain no destructive statements', (
     // Migrations must never delete existing rows at migration time. (DELETE statements
     // inside SECURITY DEFINER function bodies are runtime logic and are not matched
     // here because they are indented inside `as $$ ... $$` blocks.)
-    const topLevelDelete = txt.replace(/as \$\$[\s\S]*?\$\$;/g, '').match(/^\s*delete\s+from\s+public\./im);
+    const withoutFunctionBodies = txt
+      .replace(/as \$function\$[\s\S]*?\$function\$;/g, '')
+      .replace(/as \$\$[\s\S]*?\$\$;/g, '');
+    const topLevelDelete = withoutFunctionBodies.match(/^\s*delete\s+from\s+public\./im);
     assert.equal(topLevelDelete, null, 'migration-time data deletion in ' + f);
   }
   assert.match(adminSql, /private\.require_admin\(\)/);

@@ -10,6 +10,58 @@ const TRUST_ICONS = [ICONS.shield, ICONS.refresh, ICONS.star, ICONS.truck];
 const HERO_IMAGE = '/assets/home-hero.jpg';
 const HERO_IMAGE_ALT = 'Model wearing a black oversized T-shirt and light cargo trousers against a concrete wall';
 
+const LEGACY_DEFAULT_HERO_COPY = {
+  kicker: 'PREMIUM LOOK. AFFORDABLE PRICES.',
+  title_line1: 'STYLE THAT',
+  title_line2: 'DEFINES YOU',
+  subtitle: 'Everyday essentials. Modern fits. Honest prices.',
+  primary_cta: 'SHOP NOW',
+  secondary_cta: 'NEW ARRIVALS'
+};
+
+const DEFAULT_HERO = {
+  kicker: '',
+  title_line1: 'FIND YOUR',
+  title_line2: 'STYLE',
+  subtitle: 'NEW SEASON DROP / 24',
+  primary_cta: { label: 'SHOP COLLECTION', href: 'shop.html' },
+  secondary_cta: { label: 'DISCOVER NOW', href: 'shop.html?sort=newest' }
+};
+
+function normalizeLegacyHeroCopy(value) {
+  const next = { ...value };
+  ['kicker', 'title_line1', 'title_line2', 'subtitle'].forEach((field) => {
+    if (next[field] === LEGACY_DEFAULT_HERO_COPY[field]) next[field] = DEFAULT_HERO[field];
+  });
+  ['primary_cta', 'secondary_cta'].forEach((field) => {
+    if (!next[field] || typeof next[field] !== 'object' || Array.isArray(next[field])) return;
+    const cta = { ...next[field] };
+    if (cta.label === LEGACY_DEFAULT_HERO_COPY[field]) cta.label = DEFAULT_HERO[field].label;
+    next[field] = cta;
+  });
+  return next;
+}
+
+function normalizeHeroSettings(value) {
+  const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const saved = normalizeLegacyHeroCopy(raw);
+  const normalizeCta = (value, fallback) => {
+    const cta = value && typeof value === 'object' ? value : {};
+    if (cta.hidden === true) return { label: '', href: '', hidden: true };
+    return {
+      label: String(cta.label || '').trim() || fallback.label,
+      href: String(cta.href || '').trim() || fallback.href,
+      hidden: false
+    };
+  };
+  return {
+    ...DEFAULT_HERO,
+    ...saved,
+    primary_cta: normalizeCta(saved.primary_cta, DEFAULT_HERO.primary_cta),
+    secondary_cta: normalizeCta(saved.secondary_cta, DEFAULT_HERO.secondary_cta)
+  };
+}
+
 function heroHtml(h) {
   const imgUrl = h.image_url || HERO_IMAGE;
   const imgAlt = h.image_url ? (h.image_alt || '') : HERO_IMAGE_ALT;
@@ -17,33 +69,92 @@ function heroHtml(h) {
   const kicker = h.kicker ? '<p class="hero__kicker">' + esc(h.kicker) + '</p>' : '';
   const sub = h.subtitle ? '<p class="hero__sub">' + esc(h.subtitle) + '</p>' : '';
   const text = h.text ? '<p class="hero__text">' + esc(h.text) + '</p>' : '';
-  const rule = (h.subtitle || h.text) ? '<span class="hero__rule" aria-hidden="true"></span>' : '';
   const tag = h.tag ? '<span class="hero__tag"><span class="dot"></span>' + esc(h.tag) + '</span>' : '';
-  return '<section class="hero" aria-labelledby="heroTitle">' +
+  const indicator = '<div class="ash-hero__indicator" aria-label="Hero slide indicator">' +
+    '<span class="ash-hero__count">01 / 04</span>' +
+    '<div class="ash-hero__dots" aria-hidden="true">' +
+      '<span class="ash-hero__dot is-active"></span><span class="ash-hero__dot"></span>' +
+      '<span class="ash-hero__dot"></span><span class="ash-hero__dot"></span>' +
+    '</div><div class="ash-hero__progress" aria-hidden="true"><i></i></div></div>';
+  return '<section class="hero ash-hero" aria-labelledby="heroTitle">' +
     '<div class="hero__art">' + art + tag + '</div>' +
     '<div class="hero__inner"><div class="hero__copy">' + kicker +
-    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'STYLE THAT') + '</span><span class="hero__line">' + esc(h.title_line2 || 'DEFINES YOU') + '<span class="hero__dot">.</span></span></h1>' +
-    rule + sub + text +
+    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'FIND YOUR') + '</span> <span class="hero__line">' + esc(h.title_line2 || 'STYLE') + '<span class="hero__dot">.</span></span></h1>' +
+    sub + text +
     '<div class="hero__actions">' +
     (h.primary_cta?.label ? '<a class="btn btn--white btn--lg" href="' + attr(h.primary_cta.href || 'shop.html') + '">' + esc(h.primary_cta.label) + ' ' + ICONS.arrow + '</a>' : '') +
     (h.secondary_cta?.label ? '<a class="btn btn--ghost-light btn--lg" href="' + attr(h.secondary_cta.href || 'shop.html?sort=newest') + '">' + esc(h.secondary_cta.label) + '</a>' : '') +
-    '</div></div></div></section>';
+    '</div></div></div>' + indicator + '</section>';
+}
+
+function categoryInitials(name) {
+  return String(name || 'ASH').trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase() || 'ASH';
+}
+
+function quickBrowseHtml() {
+  const audiences = [
+    { initial: 'M', title: 'MALE', subtitle: "Men's collection", href: 'shop.html' },
+    { initial: 'F', title: 'FEMALE', subtitle: "Women's collection", href: 'shop.html' },
+    { initial: 'K', title: 'KIDS', subtitle: "Kids' collection", href: 'shop.html' }
+  ];
+  return '<section class="ash-audience" aria-label="Shop by audience"><div class="container ash-audience__track">' +
+    audiences.map((item) => '<a class="ash-audience-card" href="' + attr(item.href) + '">' +
+      '<span class="ash-audience-card__avatar"><span class="ash-audience-card__initials" aria-hidden="true">' + item.initial + '</span></span>' +
+      '<span class="ash-audience-card__copy"><strong>' + item.title + '</strong><small>' + item.subtitle + '</small></span></a>'
+    ).join('') + '</div></section>';
+}
+
+const CATEGORY_SUBTITLES = {
+  shirts: 'Classic & Casual',
+  shirt: 'Classic & Casual',
+  jeans: 'Denim & Cargo',
+  pants: 'Denim & Cargo',
+  tshirts: 'Oversized & Graphic',
+  't-shirts': 'Oversized & Graphic',
+  oversized: 'Relaxed Streetwear',
+  cargo: 'Utility & Streetwear',
+  bottomwear: 'Everyday Bottoms',
+  jacket: 'Winter & Streetwear',
+  hoodie: 'Fleece & Streetwear',
+  accessories: 'Finishing Touches'
+};
+
+function categorySubtitle(category) {
+  const description = String(category.description || '').trim();
+  if (description && !/^explore(?: the)? collection$/i.test(description)) return description;
+  const key = String(category.slug || '').trim().toLowerCase();
+  return CATEGORY_SUBTITLES[key] || 'Everyday essentials';
 }
 
 function categoriesHtml() {
-  const cats = Store.categories.slice(0, 3);
-  if (!cats.length) return '<section class="section categories" id="categories"><div class="container"><p class="catalogue-empty">Categories will appear here once the store is configured.</p></div></section>';
-  return '<section class="section categories" id="categories" aria-labelledby="categoriesHeading"><div class="container">' +
-    '<div class="category-head"><p class="eyebrow">Find your style</p><h2 class="category-head__title" id="categoriesHeading">Explore our collection</h2><span class="category-head__rule" aria-hidden="true"></span></div>' +
-    '<div class="category-grid">' + cats.map((c, i) => {
-      const media = c.image_url ? picture(c.image_url, { alt: c.name + ' collection', eager: false }) : '<span class="category-art" aria-hidden="true"><span>' + String(i + 1).padStart(2, '0') + '</span></span>';
-      return '<a class="category-card" href="shop.html?category=' + encodeURIComponent(c.slug) + '">' + media +
-        '<span class="category-card__bottom"><h3>' + esc(c.name) + '</h3><span class="category-card__cta">View collection ' + ICONS.arrow + '</span></span></a>';
+  const cats = Store.categories.slice(0, 6);
+  if (!cats.length) return '<section class="section categories ash-categories" id="categories"><div class="container"><p class="catalogue-empty">Categories will appear here once the store is configured.</p></div></section>';
+  return '<section class="section categories ash-categories" id="categories" aria-labelledby="categoriesHeading"><div class="container">' +
+    '<div class="ash-section-head"><div><p class="ash-section-kicker">01 / CATEGORY SELECT</p><h2 class="ash-section-title" id="categoriesHeading">EXPLORE OUR COLLECTION</h2></div>' +
+    '<a class="ash-text-link" href="shop.html">SHOP ALL PIECES ' + ICONS.arrow + '</a></div>' +
+    '<div class="ash-category-grid">' + cats.map((c) => {
+      const media = c.image_url
+        ? picture(c.image_url, { alt: c.name + ' collection', eager: false })
+        : '<span class="ash-category-placeholder" aria-hidden="true">' + esc(categoryInitials(c.name)) + '</span>';
+      const subtitle = categorySubtitle(c);
+      return '<a class="ash-category-card" href="shop.html?category=' + encodeURIComponent(c.slug) + '">' +
+        '<span class="ash-category-card__media">' + media + '</span><span class="ash-category-card__badge">Explore</span>' +
+        '<span class="ash-category-card__footer"><span><strong>' + esc(c.name) + '</strong><small>' + esc(subtitle) + '</small></span>' +
+        '<span class="ash-category-card__arrow" aria-hidden="true">›</span></span></a>';
     }).join('') + '</div></div></section>';
 }
 
+function trendingHtml() {
+  const cats = Store.categories.slice(0, 4);
+  if (!cats.length) return '';
+  return '<section class="ash-trending" aria-label="Popular category shortcuts"><div class="container ash-trending__inner">' +
+    '<div class="ash-trending__label"><strong>EXPLORE MORE</strong><small>POPULAR CATEGORIES</small></div>' +
+    '<div class="ash-trending__chips">' + cats.map((c) => '<a href="shop.html?category=' + encodeURIComponent(c.slug) + '">#' + esc(String(c.name || '').replace(/\s+/g, '')) + '</a>').join('') +
+    '</div></div></section>';
+}
+
 function productSectionHtml({ id, eyebrow, title, linkHref, linkLabel, footnote }) {
-  return '<section class="section' + (id === 'new-arrivals' ? ' new-arrivals' : '') + '" aria-labelledby="' + id + 'Heading" data-home-section="' + id + '"><div class="container">' +
+  return '<section class="section ash-product-section' + (id === 'new-arrivals' ? ' new-arrivals' : '') + '" aria-labelledby="' + id + 'Heading" data-home-section="' + id + '"><div class="container">' +
     '<div class="section-head"><div class="section-head__copy"><p class="eyebrow">' + esc(eyebrow) + '</p><h2 class="section-title" id="' + id + 'Heading">' + esc(title) + '<span class="accent">.</span></h2></div>' +
     '<a class="section-link" href="' + attr(linkHref) + '">' + esc(linkLabel) + ' ' + ICONS.arrow + '</a></div>' +
     '<div class="product-grid product-grid--balanced" data-grid="' + id + '">' + skeletonCards(4) + '</div>' +
@@ -55,10 +166,9 @@ function storyHtml(s) {
   const media = s.image_url
     ? picture(s.image_url, { alt: s.image_alt || 'Ashcollection editorial', eager: false })
     : '<div class="editorial-art editorial-art--story" aria-hidden="true"><span>ASH<i>.</i></span></div>';
-  return '<section class="story" id="story" aria-labelledby="storyHeading"><div class="container story__grid">' +
+  return '<section class="story ash-story" id="story" aria-label="Our story"><div class="container story__grid">' +
     '<div class="story__media">' + media + '<p class="story__tag"><span></span>The Ashcollection edit</p></div>' +
     '<div class="story__copy"><p class="eyebrow">' + esc(s.eyebrow || 'Our story') + '</p>' +
-    '<h2 class="story__title" id="storyHeading">' + esc(s.title || 'MODERN ESSENTIALS, HONESTLY PRICED') + '<span class="accent">.</span></h2>' +
     (s.lead ? '<p class="story__lead">' + esc(s.lead) + '</p>' : '') +
     (s.body ? '<p class="story__body">' + esc(s.body) + '</p>' : '') +
     (Array.isArray(s.values) && s.values.length ? '<dl class="story__values">' + s.values.map((v) => '<div class="story__value"><dt>' + esc(v.title || '') + '</dt><dd>' + esc(v.text || '') + '</dd></div>').join('') + '</dl>' : '') +
@@ -69,8 +179,10 @@ function storyHtml(s) {
 function trustHtml() {
   const items = Store.setting('home.trust', []);
   if (!Array.isArray(items) || !items.length) return '';
-  return '<section class="trust-section" aria-label="Why shop with us"><div class="container"><div class="trust-strip trust-strip--rich">' +
-    items.map((it, i) => '<div class="trust-strip__item"><span class="trust-strip__icon">' + (TRUST_ICONS[i % TRUST_ICONS.length]) + '</span><div><strong>' + esc(it.title || '') + '</strong><span>' + esc(it.text || '') + '</span></div></div>').join('') +
+  const labels = items.map((it) => [it && it.title, it && it.text].filter(Boolean).map((v) => String(v).trim()).filter(Boolean).join(' ')).filter(Boolean);
+  if (!labels.length) return '';
+  return '<section class="trust-section ash-trust" aria-label="Store promises"><div class="container">' +
+    '<div class="ash-trust__line">' + labels.map((label, i) => (i ? '<span class="ash-trust__separator" aria-hidden="true">•</span>' : '') + '<span>' + esc(label) + '</span>').join('') +
     '</div></div></section>';
 }
 
@@ -98,16 +210,26 @@ function renderGrid(el, products, emptyText, link) {
   Store.markWishlistButtons(el);
 }
 
+function applyHomepageBrand() {
+  const brand = $('.site-header .brand');
+  if (!brand || brand.dataset.homeBrandReady === 'true') return;
+  brand.dataset.homeBrandReady = 'true';
+  brand.classList.add('brand--home');
+  brand.innerHTML = '<span class="brand__wordmark">ASH</span><span class="brand__descriptor">COLLECTION &amp; JEANS</span>';
+}
+
 async function boot() {
   await Store.init();
   await initShell('home');
+  applyHomepageBrand();
   const main = $('#main');
   if (!Store.api) {
     main.innerHTML = '<div class="container section">' + errorBlock(Store.initError || 'The store is not connected to its backend yet.', 'data-retry') + '</div>';
+    document.body.removeAttribute('data-home-hero-pending');
     $('[data-retry]')?.addEventListener('click', () => location.reload());
     return;
   }
-  const hero = Store.setting('home.hero', {});
+  const hero = normalizeHeroSettings(Store.setting('home.hero', null));
   const sectionsCfg = Store.setting('home.sections', {});
   const order = Array.isArray(sectionsCfg.order) ? sectionsCfg.order : ['categories', 'featured', 'new', 'story', 'trust', 'newsletter'];
   const enabled = sectionsCfg.enabled || {};
@@ -121,21 +243,71 @@ async function boot() {
     else if (key === 'trust') parts.push(trustHtml());
     else if (key === 'newsletter') parts.push(newsletterHtml());
   }
-  main.innerHTML = heroHtml(hero) + parts.join('');
+  main.innerHTML = heroHtml(hero) + (enabled.categories === false ? '' : quickBrowseHtml()) + parts.join('') + trendingHtml();
+  document.body.removeAttribute('data-home-hero-pending');
 
-  // Load real catalogue data for the product sections.
+  // Load explicitly featured/new items first. If published Dashboard products have
+  // not yet been flagged, fall back to the live published catalogue so the homepage
+  // never looks empty merely because those optional flags were not selected.
   const [featured, fresh] = await Promise.allSettled([
     enabled.featured === false ? Promise.resolve({ items: [] }) : Store.api.listProducts({ featured: true }),
     enabled.new === false ? Promise.resolve({ items: [] }) : Store.api.listProducts({ isNew: true })
   ]);
+  let publishedFallback = [];
+  const featuredRows = featured.status === 'fulfilled' ? featured.value.items : [];
+  const freshRows = fresh.status === 'fulfilled' ? fresh.value.items : [];
+  if ((!featuredRows.length || !freshRows.length) && (enabled.featured !== false || enabled.new !== false)) {
+    try {
+      const allPublished = await Store.api.listProducts({});
+      publishedFallback = Array.isArray(allPublished.items) ? allPublished.items : [];
+    } catch (err) {
+      console.warn('Homepage published-product fallback failed', err);
+    }
+  }
   const featuredGrid = $('[data-grid="featured"]'); const newGrid = $('[data-grid="new-arrivals"]');
+  let shownFeatured = featuredRows.slice(0, 4);
+  let shownNew = freshRows.slice(0, 4);
+  let featuredFallbackUsed = false;
+  let newFallbackUsed = false;
+  if (!shownFeatured.length && enabled.featured !== false && publishedFallback.length) {
+    const newIds = new Set(shownNew.map((p) => p.id));
+    shownFeatured = publishedFallback.filter((p) => !newIds.has(p.id)).slice(0, 4);
+    featuredFallbackUsed = shownFeatured.length > 0;
+  }
+  if (!shownNew.length && enabled.new !== false && publishedFallback.length) {
+    const featuredIds = new Set(shownFeatured.map((p) => p.id));
+    shownNew = publishedFallback.filter((p) => !featuredIds.has(p.id)).slice(0, 4);
+    newFallbackUsed = shownNew.length > 0;
+  }
+  function setFallbackHeading(grid, eyebrow, title, href, label) {
+    const section = grid?.closest('[data-home-section]');
+    if (!section) return;
+    const kicker = section.querySelector('.eyebrow');
+    const heading = section.querySelector('.section-title');
+    const link = section.querySelector('.section-link');
+    if (kicker) kicker.textContent = eyebrow;
+    if (heading) heading.textContent = title;
+    if (link) { link.setAttribute('href', href); link.textContent = label; }
+  }
   if (featuredGrid) {
-    if (featured.status === 'fulfilled') renderGrid(featuredGrid, featured.value.items.map((r) => normalizeProduct(r)).slice(0, 4), 'Featured pieces will appear here once published.', 'shop.html');
-    else featuredGrid.innerHTML = errorBlock(featured.reason?.message || 'Could not load featured pieces.', 'data-retry-grid="featured"');
+    if (shownFeatured.length) {
+      if (featuredFallbackUsed) setFallbackHeading(featuredGrid, '02 / Available now', 'THE COLLECTION', 'shop.html', 'SHOP ALL PIECES');
+      renderGrid(featuredGrid, shownFeatured.map((r) => normalizeProduct(r)), 'Published products will appear here.', 'shop.html');
+    } else if (featured.status === 'fulfilled') {
+      renderGrid(featuredGrid, [], 'Featured pieces will appear here once published.', 'shop.html');
+    } else {
+      featuredGrid.innerHTML = errorBlock(featured.reason?.message || 'Could not load featured pieces.', 'data-retry-grid="featured"');
+    }
   }
   if (newGrid) {
-    if (fresh.status === 'fulfilled') renderGrid(newGrid, fresh.value.items.map((r) => normalizeProduct(r)).slice(0, 4), 'New arrivals will appear here once published.', 'shop.html?sort=newest');
-    else newGrid.innerHTML = errorBlock(fresh.reason?.message || 'Could not load new arrivals.', 'data-retry-grid="new"');
+    if (shownNew.length) {
+      if (newFallbackUsed) setFallbackHeading(newGrid, '03 / More to explore', 'MORE TO EXPLORE', 'shop.html', 'SHOP ALL PIECES');
+      renderGrid(newGrid, shownNew.map((r) => normalizeProduct(r)), 'Published products will appear here.', 'shop.html?sort=newest');
+    } else if (fresh.status === 'fulfilled') {
+      renderGrid(newGrid, [], 'New arrivals will appear here once published.', 'shop.html?sort=newest');
+    } else {
+      newGrid.innerHTML = errorBlock(fresh.reason?.message || 'Could not load new arrivals.', 'data-retry-grid="new"');
+    }
   }
   Store.markWishlistButtons(main);
   main.addEventListener('click', async (e) => {
@@ -150,4 +322,9 @@ async function boot() {
   });
 }
 
-boot().catch((err) => { console.error(err); const main = $('#main'); if (main) main.innerHTML = '<div class="container section">' + errorBlock(err.message, 'data-retry') + '</div>'; });
+boot().catch((err) => {
+  console.error(err);
+  const main = $('#main');
+  if (main) main.innerHTML = '<div class="container section">' + errorBlock(err.message, 'data-retry') + '</div>';
+  document.body.removeAttribute('data-home-hero-pending');
+});

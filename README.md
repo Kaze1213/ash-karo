@@ -6,10 +6,11 @@ storefront and admin dashboard in vanilla HTML/CSS/ES modules, backed by Supabas
 hosted checkout, ready to deploy on Cloudflare Pages or Vercel (`vercel.json`).
 
 > **Current status:** all code, migrations, policies and tests are complete in this
-> repository, but **nothing is live yet**. No Supabase project, Razorpay account,
-> Cloudflare Pages project, business details or real product photos were provided,
-> so the live parts are marked **BLOCKED / NOT TESTED** in `docs/TEST_REPORT.md`.
-> Follow `docs/DEPLOYMENT.md` to launch.
+> repository, but **nothing is live yet**. An existing Supabase project is available, but this repository has not yet been
+> executed against its live RPCs, RLS policies, Storage or Auth. Razorpay, hosting,
+> business details and real product photos are also still launch dependencies. Live
+> checks remain **BLOCKED / NOT TESTED** in `docs/TEST_REPORT.md`.
+> Follow `docs/DEPLOYMENT.md` for the existing-project preflight and safe migration path. The live Supabase integration is not considered verified until the preflight report and real RPC tests pass.
 
 ## What is in this repository
 
@@ -19,7 +20,7 @@ hosted checkout, ready to deploy on Cloudflare Pages or Vercel (`vercel.json`).
 | Storefront runtime | `js/prod/` | `store.js` (API facade), `backend-live.js` (Supabase), `backend-mock.js` (test-only), `shell.js`, `util.js`, `pay.js`, `pages/*` |
 | Admin dashboard (SPA) | `admin/` | Real admin at `/admin` with hash routes |
 | Styling | `css/base.css`, `components.css`, `home.css`, `shop.css`, `checkout.css` + `css/prod.css` | ASH CSS files (restyled Dec 2026 to the owner's reference: monochrome palette, overlay header, Big Shoulders Display hero, 3-card collection grid) + production component additions |
-| Database migrations | `supabase/migrations/0001…0007` | Schema, functions/RPCs, RLS/grants, storage, seed, admin product RPC, follow-up fixes |
+| Database compatibility | `supabase/migrations/202612210001_existing_supabase_compat.sql` | Additive compatibility migration for the existing ASH Supabase schema; old clean-room bootstrap SQL is archived under `supabase/bootstrap-reference/` and must not be pushed to the existing project |
 | Edge Functions (Deno) | `supabase/functions/` | `razorpay-create`, `razorpay-verify`, `razorpay-webhook`, `notify-order`, `cleanup-reservations`, `_shared/util.ts` |
 | Build & local tooling | `scripts/` | `build.mjs`, `serve.mjs`, `e2e.mjs`, `pages.mjs` |
 | Tests | `tests/` | `tests/*.test.cjs` (Node test runner) + `tests/e2e/*.cjs` (Playwright, mock build only) |
@@ -38,9 +39,11 @@ node scripts/serve.mjs --dir=dist --port=4180
 # open http://localhost:4180/ and http://localhost:4180/admin/
 ```
 
-* `node scripts/build.mjs` — strict production build. Requires `SUPABASE_URL`,
-  `SUPABASE_ANON_KEY` (anon/publishable key only) and `SITE_URL`; refuses to build
-  if a `service_role`/secret key is supplied. See `.env.example`.
+* `node scripts/build.mjs` — strict production build. Requires `SUPABASE_URL`
+  and a browser-safe `SUPABASE_ANON_KEY` (or Vercel's existing
+  `SUPABASE_PUBLISHABLE_KEY`). Uses explicit `SITE_URL` when supplied; on Vercel,
+  it can derive the site URL from enabled system environment variables. It refuses
+  to build if a `service_role`/secret key is supplied. See `.env.example`.
 * `node scripts/build.mjs --allow-unconfigured` — honest keyless preview build; pages
   render a clear "not connected" state instead of fake data.
 * `node scripts/build.mjs --mock` — builds with `js/prod/backend-mock.js` (localStorage

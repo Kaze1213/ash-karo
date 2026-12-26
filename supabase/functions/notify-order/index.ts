@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   const { data: userData } = await admin.auth.getUser(jwt);
   const uid = userData?.user?.id;
   if (!uid) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
-  const { data: role } = await admin.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle();
+  const { data: role } = await admin.from("user_roles").select("role").eq("user_id", uid).in("role", ["admin", "super_admin"]).limit(1).maybeSingle();
   if (!role) return json({ ok: false, error: "FORBIDDEN" }, 403);
 
   let body: any;
@@ -39,11 +39,14 @@ Deno.serve(async (req) => {
   if (typeof orderId !== "string") return json({ ok: false, error: "INVALID_INPUT" }, 400);
 
   const { data: order } = await admin.from("orders")
-    .select("id, order_number, full_name, email, phone, total_paise, status, courier_name, tracking_number, tracking_url, cancel_reason")
+    .select("id, order_number, customer_name, customer_email, customer_phone, shipping_name, shipping_phone, total_paise, status, courier_name, tracking_number, tracking_url, cancel_reason")
     .eq("id", orderId).maybeSingle();
   if (!order) return json({ ok: false, error: "ORDER_NOT_FOUND" }, 404);
 
-  const event = String(body?.event || order.status);
+  const recipientName = order.shipping_name || order.customer_name || "";
+  const recipientEmail = order.customer_email || "";
+  const recipientPhone = order.shipping_phone || order.customer_phone || "";
+  const event = String(body?.event || order.status).toLowerCase();
   const copy = STATUS_COPY[event];
   if (!copy) return json({ ok: false, error: "UNKNOWN_EVENT" }, 400);
 
@@ -61,7 +64,7 @@ Deno.serve(async (req) => {
     : event === "cancelled" && order.cancel_reason ? `Reason: ${order.cancel_reason}` : "";
 
   // ---- Email (Resend) ------------------------------------------------------
-  if (resendKey && fromEmail) {
+  if (resendKey && fromEmail && recipientEmail) {
     const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#0c0c0d;line-height:1.6">
       <h2 style="margin:0 0 8px">ASHCOLLECTION</h2>
       <p>${esc(copy.line)}</p>
@@ -78,7 +81,7 @@ Deno.serve(async (req) => {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: fromEmail, to: [order.email], subject: `${copy.subject} · ${order.order_number}`, html }),
+        body: JSON.stringify({ from: fromEmail, to: [recipientEmail], subject: `${copy.subject} · ${order.order_number}`, html }),
       });
       const data = await res.json().catch(() => ({}));
       results.push({ channel: "email", provider: "resend", status: res.ok && data?.id ? "sent" : "failed", provider_id: data?.id || null, error: res.ok ? null : (data?.message || `HTTP ${res.status}`) });
@@ -91,7 +94,7 @@ Deno.serve(async (req) => {
 
   // ---- WhatsApp (Meta Cloud API) ------------------------------------------
   if (waToken && waPhoneId && waTemplate) {
-    const phone = "91" + String(order.phone || "").replace(/\D/g, "");
+    const phone = "91" + String(recipientPhone || "").replace(/\D/g, "");
     try {
       const res = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(waPhoneId)}/messages`, {
         method: "POST",

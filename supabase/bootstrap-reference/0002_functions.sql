@@ -15,7 +15,7 @@ create or replace function private.is_admin()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.user_roles
-    where user_id = auth.uid() and role = 'admin'
+    where user_id = auth.uid() and role in ('super_admin', 'admin')
   );
 $$;
 
@@ -23,7 +23,7 @@ create or replace function private.require_admin()
 returns uuid language plpgsql stable security definer set search_path = '' as $$
 declare v_uid uuid := auth.uid();
 begin
-  if v_uid is null or not exists (select 1 from public.user_roles where user_id = v_uid and role = 'admin') then
+  if v_uid is null or not exists (select 1 from public.user_roles where user_id = v_uid and role in ('super_admin', 'admin')) then
     raise exception 'FORBIDDEN' using errcode = '42501';
   end if;
   return v_uid;

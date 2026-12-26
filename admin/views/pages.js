@@ -1,11 +1,11 @@
-/* Admin views: trust & content pages — policies, about, FAQ, size guides, contact. */
+/* Admin views: trust & content pages — policies, about, FAQ and contact. */
 import * as c from '../core.js';
 import { loadSettings, getSetting, saveSetting, imageFieldHtml, wireImageField, moveItem, listRowButtons, draftNotice } from './settings-util.js';
 const { esc, attr, toast, formatDateTime, formatDate, renderMarkdown, debounce } = c;
 
 const TABS = [
   ['policies', 'Policies'], ['about', 'About page'], ['faq', 'FAQ'],
-  ['size-guides', 'Size guides'], ['contact', 'Contact page']
+  ['contact', 'Contact page']
 ];
 const POLICY_KEYS = [
   ['privacy', 'Privacy Policy', 'privacy.html'],
@@ -20,7 +20,7 @@ const MAX_BODY = 30000;
 export async function renderPages(tab, sub) {
   const rid = c.nextRenderId();
   const active = TABS.some((t) => t[0] === tab) ? tab : 'policies';
-  c.setTitle('Pages & policies', 'Policies, About, FAQ, size guides and contact content');
+  c.setTitle('Pages & policies', 'Policies, About, FAQ and contact content');
   c.setActiveNav('pages');
   c.loadingView('Loading page content…');
   try { await loadSettings(true); } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, () => renderPages(tab, sub)); return; }
@@ -32,7 +32,6 @@ export async function renderPages(tab, sub) {
   if (active === 'policies') policiesTab(host, sub);
   else if (active === 'about') aboutTab(host);
   else if (active === 'faq') faqTab(host);
-  else if (active === 'size-guides') sizeGuidesTab(host);
   else contactTab(host);
 }
 
@@ -321,160 +320,6 @@ function faqTab(host) {
       toast(published ? 'FAQ saved and published.' : 'FAQ saved as draft (not visible on the storefront).');
       paint();
     } catch (err) { c.setBusy(btn, false); if (errEl) { errEl.textContent = c.errMsg(err); errEl.hidden = false; } toast(c.errMsg(err), { error: true }); }
-  }
-  paint();
-}
-
-/* -------------------------------- size guides ------------------------------ */
-async function sizeGuidesTab(host) {
-  host.innerHTML = c.loadingBlockInline('Loading categories and size guides…');
-  let categories = [];
-  try { categories = await c.admin().listCategories(); } catch (err) { host.innerHTML = '<div class="adm-error" role="alert"><strong>Could not load size guides.</strong><p>' + esc(c.errMsg(err)) + '</p></div>'; return; }
-  const rawGuides = getSetting('content.size_guides', []);
-  const guides = (Array.isArray(rawGuides) ? rawGuides : []).filter((g) => g && g.category_slug).map((g) => ({
-    category_slug: String(g.category_slug), note: String(g.note || ''),
-    columns: Array.isArray(g.columns) ? g.columns.map(String) : [],
-    rows: Array.isArray(g.rows) ? g.rows.map((r) => (Array.isArray(r) ? r.map((x) => String(x == null ? '' : x)) : [])) : []
-  }));
-  const cats = (Array.isArray(categories) ? categories : []).slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
-  if (!cats.length) {
-    host.innerHTML = c.emptyBlock('Add categories first', 'Size guides are attached to product categories. Create a category (T-Shirts, Shirts, Jeans, Cargo…) before adding measurement charts.', '<a class="adm-btn adm-btn--primary" href="#/categories">GO TO CATEGORIES</a>');
-    return;
-  }
-  let selected = cats[0].slug;
-  let addChoice = '';
-  const findGuide = (slug) => guides.find((g) => g.category_slug === slug);
-
-  function guideIsLive(g) {
-    if (!g) return false;
-    return g.columns.length > 0 && g.rows.length > 0 && g.rows.every((r) => r.length === g.columns.length && r.every((cell) => String(cell).trim() !== ''));
-  }
-  function paint() {
-    const g = findGuide(selected);
-    const cat = cats.find((x) => x.slug === selected) || { name: selected };
-    const missing = cats.filter((x) => !findGuide(x.slug));
-    host.innerHTML = '<div class="adm-pages-grid">' +
-      '<div class="adm-card" style="padding:12px"><p class="adm-subhead" style="padding:0 4px 6px">Charts by category</p>' +
-        cats.map((catItem) => {
-          const gg = findGuide(catItem.slug); const live = guideIsLive(gg);
-          return '<a href="#" data-pick="' + attr(catItem.slug) + '" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid #f0efec;font-size:12.5px;font-weight:700' + (catItem.slug === selected ? ';background:var(--ink);color:#fff' : '') + '">' +
-            '<span>' + esc(catItem.name) + '</span>' + (gg ? (live ? '<span class="adm-badge adm-badge--ok">Ready</span>' : '<span class="adm-badge adm-badge--draft">Incomplete</span>') : '<span class="adm-badge">None</span>') + '</a>';
-        }).join('') +
-        guides.filter((gg) => !cats.some((x) => x.slug === gg.category_slug)).map((gg) => '<a href="#" data-pick="' + attr(gg.category_slug) + '" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid #f0efec;font-size:12.5px;font-weight:700' + (gg.category_slug === selected ? ';background:var(--ink);color:#fff' : '') + '"><span>' + esc(gg.category_slug) + '</span><span class="adm-badge adm-badge--draft">Unknown category</span></a>').join('') +
-      '</div>' +
-      '<section class="adm-card"><div class="adm-card__head"><div><h2 style="font-size:15px">' + esc(cat.name) + ' size guide</h2><p>Shown in the storefront “Size guide” modal for products in this category. Only enter real measurements confirmed by the business or the garment supplier — never invent sizes.</p></div>' +
-        (g ? '<button type="button" class="adm-btn adm-btn--sm adm-btn--ghost" id="sgDelete" style="color:var(--danger)">REMOVE GUIDE</button>' : '') + '</div>' +
-        (g ? guideEditorHtml(g) : c.emptyBlock('No size guide for ' + cat.name, 'Until a chart is saved, the storefront modal honestly says “A size chart has not been published yet.”', '<button type="button" class="adm-btn adm-btn--primary" id="sgCreate">CREATE SIZE GUIDE</button>')) +
-        (missing.length && g ? '<hr class="adm-divider"><div class="adm-link-row"><label class="adm-small adm-muted" for="sgAddCat" style="font-weight:700">Also create a guide for</label><select class="adm-select adm-select--sm" id="sgAddCat"><option value="">Choose category…</option>' + missing.map((x) => '<option value="' + attr(x.slug) + '">' + esc(x.name) + '</option>').join('') + '</select><button type="button" class="adm-btn adm-btn--sm" id="sgAddOther">ADD</button></div>' : '') +
-        '<hr class="adm-divider"><div class="adm-form-actions" style="margin-top:0"><button type="button" class="adm-btn adm-btn--primary" id="sgSave">SAVE ALL SIZE GUIDES</button><span class="adm-small adm-muted">Applies to every category chart.</span></div>' +
-      '</section></div>';
-  }
-  function guideEditorHtml(g) {
-    return '<div id="sgEditor" data-slug="' + attr(g.category_slug) + '">' +
-      '<div class="adm-field"><label for="sgNote">Note above the table</label><input class="adm-input" id="sgNote" maxlength="200" value="' + attr(g.note) + '" placeholder="Measurements are in centimetres unless stated otherwise."><p class="adm-field__hint">Leave blank to use the default note “Measurements are in centimetres unless stated otherwise.”</p></div>' +
-      '<div class="adm-sheet-wrap"><table class="adm-sheet"><thead><tr><th class="adm-sheet__idx">#</th>' +
-        g.columns.map((col, ci) => '<th><div class="adm-sheet__colhead"><input class="adm-input" data-col="' + ci + '" maxlength="30" value="' + attr(col) + '" aria-label="Column ' + (ci + 1) + ' heading" placeholder="Heading"><button type="button" class="adm-icon-btn" data-col-remove="' + ci + '" aria-label="Remove column ' + (ci + 1) + '" title="Remove column"' + (g.columns.length <= 1 ? ' disabled' : '') + '>&times;</button></div></th>').join('') +
-        '<th class="adm-sheet__x"></th></tr></thead><tbody>' +
-        g.rows.map((row, ri) => '<tr><td class="adm-sheet__idx">' + (ri + 1) + '</td>' + g.columns.map((_, ci) => '<td><input class="adm-input" data-cell="' + ri + ':' + ci + '" maxlength="30" value="' + attr(row[ci] == null ? '' : row[ci]) + '" aria-label="Row ' + (ri + 1) + ', ' + esc(g.columns[ci] || 'column ' + (ci + 1)) + '"></td>').join('') +
-          '<td class="adm-sheet__x"><button type="button" class="adm-icon-btn" data-row-remove="' + ri + '" aria-label="Remove row ' + (ri + 1) + '" title="Remove row" style="color:var(--danger)">&times;</button></td></tr>').join('') +
-        '</tbody></table></div>' +
-      '<div class="adm-link-row" style="margin-top:10px"><button type="button" class="adm-btn adm-btn--sm" id="sgAddRow">+ ADD ROW</button><button type="button" class="adm-btn adm-btn--sm" id="sgAddCol">+ ADD COLUMN</button>' +
-        '<span class="adm-small adm-muted">First column is the row label (e.g. Size). Up to 12 columns and 60 rows.</span></div>' +
-      '<p class="adm-field__error" data-err="sgForm" hidden style="margin-top:8px"></p></div>';
-  }
-  function capture() {
-    const ed = host.querySelector('#sgEditor'); if (!ed) return;
-    const g = findGuide(ed.getAttribute('data-slug')); if (!g) return;
-    const noteEl = ed.querySelector('#sgNote'); if (noteEl) g.note = noteEl.value;
-    ed.querySelectorAll('[data-col]').forEach((inp) => { g.columns[Number(inp.getAttribute('data-col'))] = inp.value; });
-    ed.querySelectorAll('[data-cell]').forEach((inp) => {
-      const [ri, ci] = inp.getAttribute('data-cell').split(':').map(Number);
-      if (g.rows[ri]) g.rows[ri][ci] = inp.value;
-    });
-  }
-  function setGuideError(msg) {
-    const el = host.querySelector('[data-err="sgForm"]');
-    if (el) { el.textContent = msg || ''; el.hidden = !msg; if (msg) el.scrollIntoView({ block: 'center' }); }
-  }
-
-  host.addEventListener('click', (e) => {
-    const pick = e.target.closest('[data-pick]');
-    if (pick) {
-      e.preventDefault(); capture(); setGuideError('');
-      selected = pick.getAttribute('data-pick'); paint(); return;
-    }
-    if (e.target.closest('#sgCreate')) {
-      guides.push({ category_slug: selected, note: '', columns: ['Size'], rows: [['']] });
-      paint(); return;
-    }
-    if (e.target.closest('#sgAddOther')) {
-      capture();
-      const sel = host.querySelector('#sgAddCat'); const slug = sel ? sel.value : '';
-      if (!slug) { toast('Choose a category first.', { error: true }); return; }
-      selected = slug;
-      guides.push({ category_slug: slug, note: '', columns: ['Size'], rows: [['']] });
-      paint(); return;
-    }
-    if (e.target.closest('#sgDelete')) {
-      capture();
-      const g = findGuide(selected); if (!g) return;
-      guides.splice(guides.indexOf(g), 1);
-      toast('Size guide removed (save to apply).'); paint(); return;
-    }
-    const ed = host.querySelector('#sgEditor'); if (!ed) return;
-    const g = findGuide(selected); if (!g) return;
-    if (e.target.closest('#sgAddRow')) {
-      capture(); if (g.rows.length >= 60) { setGuideError('A chart can have up to 60 rows.'); return; }
-      g.rows.push(g.columns.map(() => '')); paint(); setGuideError('');
-      const inputs = host.querySelectorAll('#sgEditor tbody tr:last-child [data-cell]'); if (inputs[0]) inputs[0].focus();
-      return;
-    }
-    if (e.target.closest('#sgAddCol')) {
-      capture(); if (g.columns.length >= 12) { setGuideError('A chart can have up to 12 columns.'); return; }
-      g.columns.push(''); g.rows.forEach((r) => { while (r.length < g.columns.length) r.push(''); }); paint(); setGuideError('');
-      const heads = host.querySelectorAll('#sgEditor [data-col]'); if (heads[heads.length - 1]) heads[heads.length - 1].focus();
-      return;
-    }
-    const colRm = e.target.closest('[data-col-remove]');
-    if (colRm) {
-      capture(); if (g.columns.length <= 1) return;
-      const ci = Number(colRm.getAttribute('data-col-remove'));
-      g.columns.splice(ci, 1); g.rows.forEach((r) => r.splice(ci, 1)); paint(); setGuideError(''); return;
-    }
-    const rowRm = e.target.closest('[data-row-remove]');
-    if (rowRm) { capture(); g.rows.splice(Number(rowRm.getAttribute('data-row-remove')), 1); paint(); setGuideError(''); return; }
-    if (e.target.closest('#sgSave')) saveAll();
-  });
-  host.addEventListener('change', (e) => {
-    if (e.target.id === 'sgAddCat') addChoice = e.target.value;
-  });
-
-  function saveAll() {
-    capture(); setGuideError('');
-    const clean = []; const errs = [];
-    guides.forEach((g) => {
-      const label = (cats.find((x) => x.slug === g.category_slug) || { name: g.category_slug }).name;
-      const columns = g.columns.map((x) => x.trim()); const rows = g.rows.map((r) => g.columns.map((_, i) => String(r[i] == null ? '' : r[i]).trim()));
-      if (g.note.trim().length > 200) { errs.push(label + ': note must be 200 characters or fewer.'); return; }
-      if (!columns.length || columns.some((x) => !x)) { errs.push(label + ': every column needs a heading (or remove empty columns).'); return; }
-      if (!rows.length) { errs.push(label + ': add at least one row of measurements.'); return; }
-      const badRow = rows.findIndex((r) => r.some((cell) => !cell));
-      if (badRow !== -1) { errs.push(label + ': row ' + (badRow + 1) + ' has an empty cell. Fill it in or remove the row.'); return; }
-      if (rows.some((r) => r.some((cell) => cell.length > 30))) { errs.push(label + ': each value must be 30 characters or fewer.'); return; }
-      clean.push({ category_slug: g.category_slug, note: g.note.trim(), columns, rows });
-    });
-    if (errs.length) {
-      setGuideError(errs[0] + (errs.length > 1 ? ' (+' + (errs.length - 1) + ' more)' : ''));
-      toast(errs[0], { error: true }); return;
-    }
-    const btn = host.querySelector('#sgSave'); c.setBusy(btn, true, 'SAVING…');
-    saveSetting('content.size_guides', clean, { is_public: true }).then(() => {
-      guides.length = 0; clean.forEach((g) => guides.push({ ...g, columns: g.columns.slice(), rows: g.rows.map((r) => r.slice()) }));
-      toast(clean.length ? 'Size guides saved.' : 'All size guides removed — the storefront shows “not published yet”.');
-      paint();
-    }).catch((err) => {
-      c.setBusy(btn, false); setGuideError(c.errMsg(err)); toast(c.errMsg(err), { error: true });
-    });
   }
   paint();
 }

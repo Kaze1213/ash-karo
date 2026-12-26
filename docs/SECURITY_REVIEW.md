@@ -53,7 +53,7 @@ insert policy/grant on `user_roles`, and `FORBIDDEN` handling.
 
 ## 3. Data protection (RLS & least privilege)
 
-* RLS enabled on **all 24** public tables (`0003_rls_grants.sql`); asserted by test.
+* RLS enabled on **all 24** public tables (`supabase/bootstrap-reference/0003_rls_grants.sql`); asserted by test.
 * `revoke all on table … from anon, authenticated` first, then explicit grants:
   * public read (select) only for published catalogue rows (`products` with
     `status='published'`, their `product_images`/`product_variants`),
@@ -165,7 +165,7 @@ insert policy/grant on `user_roles`, and `FORBIDDEN` handling.
 ## 7. BLOCKED live verification checklist (do at deployment)
 
 1. **Supabase Security Advisor** — Dashboard → Advisors → Security Advisor: run after
-   `supabase db push`; resolve every finding (expected focus: RLS enabled, functions
+   after the existing-project preflight and compatibility migration; do not run the archived bootstrap files on the existing project. Resolve every finding (expected focus: RLS enabled, functions
    with mutable `search_path`, exposed `SECURITY DEFINER` functions, auth settings).
 2. **RLS live tests** with two customers + one admin (Supabase SQL editor or anon
    PostgREST requests): customer A cannot select/update customer B's orders,
@@ -195,7 +195,7 @@ insert policy/grant on `user_roles`, and `FORBIDDEN` handling.
 * **Mock/live parity bug (found by E2E):** admin moving an order to
   `return_requested` did not record `return_requested_at` / `return_reason` in the
   mock; fixed in `js/prod/backend-mock.js` and the live SQL
-  (`admin_update_order_status` in `0002_functions.sql`) now sets the timestamp and
+  (`admin_update_order_status` in `supabase/bootstrap-reference/0002_functions.sql`) now sets the timestamp and
   optional note on that transition. Tests now assert both fields.
 * **Unsubstantiated marketing copy in seeds (found during review):** initial seed
   strings ("Premium Look. Affordable Prices.", "Secure Payments", "Easy Returns",
@@ -221,7 +221,7 @@ insert policy/grant on `user_roles`, and `FORBIDDEN` handling.
 
 ## 9. Residual risks / recommendations
 
-* **No live execution yet** of SQL migrations, RLS policies, Edge Functions or
+* **No live execution yet** of the new compatibility migration, RLS policies, Edge Functions or
   Razorpay — treat deployment testing (§7) as mandatory before taking real orders.
 * **Rate limiting** is partial (newsletter, tracking); order creation relies on
   stock locks, coupon limits and payment expiry, not IP throttling. Supabase Auth and

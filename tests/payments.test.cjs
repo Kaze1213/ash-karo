@@ -18,8 +18,7 @@ const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const fn = (name) => read(`supabase/functions/${name}/index.ts`);
 const util = read('supabase/functions/_shared/util.ts');
-const schema = read('supabase/migrations/0001_schema.sql');
-const functions = read('supabase/migrations/0002_functions.sql');
+const storefrontSql = read('supabase/migrations/202612210002_existing_storefront_rpcs.sql');
 
 test('razorpay-create never trusts a client amount and guards live keys', () => {
   const src = fn('razorpay-create');
@@ -50,6 +49,8 @@ test('razorpay-verify checks the HMAC over order_id|payment_id and re-checks pay
   assert.match(src, /p_signature_verified:\s*true/);
   assert.match(src, /if \(order\.payment_status === "paid"\) return json\(\{ ok: true, already_processed: true/);
   assert.match(src, /payment\.status === "authorized"/);
+  assert.match(src, /payment\.status !== "captured"/);
+  assert.ok(!/\["captured",\s*"authorized"\]\.includes\(payment\.status\)/.test(src));
   assert.ok(!/process\.env\.RAZORPAY_KEY_SECRET/.test(src));
 });
 
@@ -62,7 +63,8 @@ test('razorpay-webhook verifies HMAC against the RAW body before parsing and de-
   assert.match(src, /x-razorpay-signature/);
   assert.match(src, /safeEqual\(expected, signature\)/);
   assert.match(src, /x-razorpay-event-id/);
-  assert.match(src, /from\("webhook_events"\)\.select\("event_id"\)\.eq\("event_id", eventId\)/);
+  assert.match(src, /from\("webhook_events"\)\.select\("id"\)\.eq\("id", eventId\)/);
+  assert.match(src, /insert\(\{ id: eventId, provider: "razorpay", event_type: eventType \}\)/);
   assert.match(src, /duplicate: true/);
   assert.match(src, /confirm_payment/);
   assert.match(src, /fail_payment/);
@@ -70,26 +72,22 @@ test('razorpay-webhook verifies HMAC against the RAW body before parsing and de-
   assert.ok(!/req\.json\(\)/.test(src), 'webhook must not parse JSON via req.json() before signature verification');
 });
 
-test('SQL: webhook_events PK and confirm_payment are idempotent and server-authoritative', () => {
-  assert.match(schema, /create table if not exists public\.webhook_events \(\s*event_id text primary key/);
-  const start = functions.indexOf('create or replace function public.confirm_payment(');
-  const end = functions.indexOf('create or replace function public.fail_payment(', start);
-  const body = functions.slice(start, end);
-  assert.ok(start > 0 && end > start);
-  assert.match(body, /if exists \(select 1 from public\.payments where provider_payment_id = p_payment_id and status = 'paid'\)/);
-  assert.match(body, /p_amount_paise <> v_order\.total_paise/);
-  assert.match(body, /for update/);
-  assert.match(body, /if v_order\.status = 'cancelled' then/);
-  assert.match(body, /late_capture/);
-  const grantMatches = [...functions.matchAll(/grant execute on function public\.confirm_payment\([^;]+;/g)].map((m) => m[0]);
-  assert.equal(grantMatches.length, 1);
-  assert.match(grantMatches[0], /to service_role;/);
-  assert.ok(!/grant execute on function public\.confirm_payment[^;]*to (anon|authenticated|public)/.test(functions), 'confirm_payment must never be callable by browser roles');
+test('active existing-project confirm_payment RPC is locked, amount-checked and service-role-only', () => {
+  const start = storefrontSql.indexOf('create or replace function public.confirm_payment(');
+  const end = storefrontSql.indexOf('create or replace function public.fail_payment(', start);
+  const body = storefrontSql.slice(start, end);
+  assert.ok(start > 0 && end > start, 'active migration must define confirm_payment');
+  assert.match(body, /select \* into o from public\.orders where id = p_order_id for update/);
+  assert.match(body, /p_amount_paise <> o\.total_paise/);
+  assert.match(body, /o\.status <> 'Pending' or o\.payment_status <> 'pending'/);
+  assert.match(body, /reservation_expires_at/);
+  assert.match(body, /status = 'captured'/);
+  assert.match(storefrontSql, /grant execute on function public\.confirm_payment\(uuid,text,text,integer,boolean,jsonb,text\) to service_role/);
+  assert.match(storefrontSql, /revoke all on function public\.confirm_payment\(uuid,text,text,integer,boolean,jsonb,text\) from public, anon, authenticated/);
   assert.match(util, /crypto\.subtle\.sign\("HMAC"/);
   assert.match(util, /diff \|= \(a\.charCodeAt\(i\) \|\| 0\) \^ \(b\.charCodeAt\(i\) \|\| 0\)/);
   assert.match(util, /const key = Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/);
 });
-
 test('reference HMAC math: checkout signature = HMAC_SHA256(order_id + "|" + payment_id, key_secret)', () => {
   const hmacHex = (secret, message) => crypto.createHmac('sha256', secret).update(message).digest('hex');
   const secret = 'test_key_secret_not_real';

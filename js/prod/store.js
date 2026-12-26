@@ -250,7 +250,7 @@ export const Store = {
     const saved = this.wishlist.length;
     document.querySelectorAll('[data-cart-count]').forEach((n) => { n.textContent = String(count); });
     document.querySelectorAll('[data-menu-cart-count]').forEach((n) => { n.textContent = String(count); });
-    document.querySelectorAll('[data-cart-link]').forEach((l) => l.setAttribute('aria-label', 'Bag, ' + count + (count === 1 ? ' item' : ' items')));
+    document.querySelectorAll('[data-cart-link]').forEach((l) => l.setAttribute('aria-label', 'Cart, ' + count + (count === 1 ? ' item' : ' items')));
     document.querySelectorAll('[data-wishlist-count]').forEach((n) => { n.textContent = String(saved); n.hidden = saved === 0; });
     document.querySelectorAll('[data-menu-wishlist-count]').forEach((n) => { n.textContent = String(saved); });
     document.querySelectorAll('[data-open-wishlist]').forEach((b) => b.setAttribute('aria-label', 'Wishlist, ' + saved + (saved === 1 ? ' saved item' : ' saved items')));
@@ -280,7 +280,7 @@ export const Store = {
 
   /** Quote the current cart on the server. */
   async quote(couponCode) {
-    if (!this.cart.length) return { ok: false, code: 'CART_EMPTY', error: 'Your bag is empty.' };
+    if (!this.cart.length) return { ok: false, code: 'CART_EMPTY', error: 'Your cart is empty.' };
     return this.api.quoteCart(this.cart, couponCode || null);
   }
 };

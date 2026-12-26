@@ -14,9 +14,9 @@ export {
   HEX_RE, EMAIL_RE, emptyState, slugify, discountPct, debounce, ApiError
 };
 
-export const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered', 'cancelled', 'return_requested', 'returned', 'refund_pending', 'refunded'];
-export const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refund_pending', 'refunded'];
-export const PAYMENT_METHOD_LABEL = { pending: 'Pending', paid: 'Paid', failed: 'Failed', refund_pending: 'Refund pending', refunded: 'Refunded' };
+export const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered', 'cancelled', 'returned', 'refunded'];
+export const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'];
+export const PAYMENT_METHOD_LABEL = { pending: 'Pending', paid: 'Paid', failed: 'Failed', refunded: 'Refunded' };
 export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 

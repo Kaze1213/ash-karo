@@ -1,0 +1,26 @@
+name: ASH compatibility checks
+
+on:
+  push:
+    branches:
+      - fix/supabase-compat-20261221
+  pull_request:
+    branches:
+      - ash-production-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run build, payment, security and live-flow contract tests
+        run: node --test tests/*.test.cjs

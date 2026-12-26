@@ -61,11 +61,14 @@ export function pageHead({ crumbs = [], eyebrow = '', title, accent = true, asid
     return (c.href && !last ? '<a href="' + attr(c.href) + '">' : '<span' + (last ? ' aria-current="page"' : '') + '>') + esc(c.label) + (c.href && !last ? '</a>' : '</span>') +
       (last ? '' : '<span aria-hidden="true">/</span>');
   }).join('');
+  const heading = eyebrow || title || aside
+    ? '<div class="page-head__row"><div>' + (eyebrow ? '<p class="eyebrow">' + esc(eyebrow) + '</p>' : '') +
+      (title ? '<h1 class="page-title">' + esc(title) + (accent ? '<span class="accent">.</span>' : '') + '</h1>' : '') + '</div>' +
+      (aside ? '<div class="page-head__aside">' + aside + '</div>' : '') + '</div>'
+    : '';
   return '<section class="page-head"><div class="container">' +
     (crumbs.length ? '<nav class="breadcrumbs" aria-label="Breadcrumb">' + crumbHtml + '</nav>' : '') +
-    '<div class="page-head__row"><div>' + (eyebrow ? '<p class="eyebrow">' + esc(eyebrow) + '</p>' : '') +
-    '<h1 class="page-title">' + esc(title) + (accent ? '<span class="accent">.</span>' : '') + '</h1></div>' +
-    (aside ? '<div class="page-head__aside">' + aside + '</div>' : '') + '</div></div></section>';
+    heading + '</div></section>';
 }
 
 export function statusBadge(status) {

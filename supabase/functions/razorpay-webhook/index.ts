@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const eventId = req.headers.get("x-razorpay-event-id") || ("sha256:" + (await sha256Hex(rawBody)));
   const admin = adminClient();
 
-  const { data: seen } = await admin.from("webhook_events").select("event_id").eq("event_id", eventId).maybeSingle();
+  const { data: seen } = await admin.from("webhook_events").select("id").eq("id", eventId).maybeSingle();
   if (seen) return json({ ok: true, duplicate: true });
 
   const entity = payload?.payload?.payment?.entity || payload?.payload?.order?.entity || {};
@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
       }
     }
     // Unhandled event types are acknowledged and recorded only.
-    await admin.from("webhook_events").insert({ event_id: eventId, provider: "razorpay", event_type: eventType }).then(() => {}, () => {});
+    await admin.from("webhook_events").insert({ id: eventId, provider: "razorpay", event_type: eventType }).then(() => {}, () => {});
     return json({ ok: true, event: eventType, result });
   } catch (err) {
     console.error("Webhook processing error", eventType, err instanceof Error ? err.message : String(err));

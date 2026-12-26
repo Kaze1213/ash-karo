@@ -30,8 +30,17 @@ function decodeJwtRole(token) {
 }
 
 let supabaseUrl = env('SUPABASE_URL');
-let supabaseAnonKey = env('SUPABASE_ANON_KEY');
-const siteUrl = env('SITE_URL').replace(/\/+$/, '');
+// Vercel currently stores Supabase's browser-safe key under SUPABASE_PUBLISHABLE_KEY.
+// Keep SUPABASE_ANON_KEY as the canonical name for Cloudflare/local environments.
+let supabaseAnonKey = env('SUPABASE_ANON_KEY') || env('SUPABASE_PUBLISHABLE_KEY');
+
+// SITE_URL is an explicit override. On Vercel, derive it from system-provided
+// deployment domains when the project does not define SITE_URL itself.
+const vercelEnv = env('VERCEL_ENV');
+const vercelHost = vercelEnv === 'production'
+  ? (env('VERCEL_PROJECT_PRODUCTION_URL') || env('VERCEL_URL'))
+  : (env('VERCEL_URL') || env('VERCEL_BRANCH_URL') || env('VERCEL_PROJECT_PRODUCTION_URL'));
+const siteUrl = (env('SITE_URL') || (vercelHost ? `https://${vercelHost}` : '')).replace(/\/+$/, '');
 
 if (MOCK) {
   supabaseUrl = '';
@@ -39,9 +48,9 @@ if (MOCK) {
 } else if (!ALLOW_UNCONFIGURED) {
   const missing = [];
   if (!supabaseUrl) missing.push('SUPABASE_URL');
-  if (!supabaseAnonKey) missing.push('SUPABASE_ANON_KEY');
-  if (!siteUrl) missing.push('SITE_URL');
-  if (missing.length) fail(`Missing required environment variable(s): ${missing.join(', ')}.\nSet them in Cloudflare Pages > Settings > Environment variables (or your shell).\nFor a keyless local preview run with --allow-unconfigured (the storefront will show a clear "not connected" state).`);
+  if (!supabaseAnonKey) missing.push('SUPABASE_ANON_KEY (or SUPABASE_PUBLISHABLE_KEY)');
+  if (!siteUrl) missing.push('SITE_URL (or Vercel system URL variables)');
+  if (missing.length) fail(`Missing required environment variable(s): ${missing.join(', ')}.\nConfigure SUPABASE_URL and either SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY. Set SITE_URL explicitly, or enable Vercel system environment variables (VERCEL_URL / VERCEL_PROJECT_PRODUCTION_URL).\nFor a keyless local preview run with --allow-unconfigured (the storefront will show a clear "not connected" state).`);
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(supabaseUrl)) fail('SUPABASE_URL must look like https://<project-ref>.supabase.co');
   if (!/^https?:\/\//i.test(siteUrl)) fail('SITE_URL must be an absolute URL such as https://ashcollection.in');
   if (/^sb_secret_/i.test(supabaseAnonKey) || decodeJwtRole(supabaseAnonKey) === 'service_role') fail('Refusing to build: the key provided looks like a Supabase service_role/secret key. Only the anon/publishable key may be shipped to browsers.');
