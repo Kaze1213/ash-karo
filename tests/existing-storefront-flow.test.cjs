@@ -166,9 +166,9 @@ test('About page reuses the Dashboard Our Story image and eagerly loads its main
   assert.match(homeAdmin, /reused on the About page when no About-specific image is set/);
 });
 
-test('homepage announcements sit below navigation and slide smoothly without a visible pause control', () => {
+test('homepage announcements sit above navigation and slide smoothly without a visible pause control', () => {
   const headerBlock = storefrontShell.slice(storefrontShell.indexOf('function renderHeader'), storefrontShell.indexOf('/* ------------------------------- footer'));
-  assert.match(headerBlock, /return isHome \? headerHtml \+ announcementHtml : announcementHtml \+ headerHtml/);
+  assert.match(headerBlock, /return announcementHtml \+ headerHtml/);
 
   const announcementBlock = storefrontShell.slice(storefrontShell.indexOf('function renderAnnouncement'), storefrontShell.indexOf('function pageCategories'));
   assert.match(announcementBlock, /data-offer-prev/);
@@ -194,14 +194,14 @@ test('homepage announcements sit below navigation and slide smoothly without a v
   assert.match(mobileOfferCss, /-webkit-line-clamp:\s*2/);
   assert.match(baseCss, /@media \(prefers-reduced-motion: reduce\)/);
   const announcementAdmin = homeAdmin.slice(homeAdmin.indexOf('function annTab'), homeAdmin.indexOf('/* --------------------------------- sections'));
-  assert.match(announcementAdmin, /directly below the navigation and above the hero/);
+  assert.match(announcementAdmin, /above the navigation and hero/);
   assert.match(announcementAdmin, /remains in the top bar/);
 });
 
 test('homepage category and Our Story photos have explicit admin upload/save controls', () => {
   assert.match(homePage, /const cats = Store\.categories\.slice\(0, 6\)/);
   assert.match(homePage, /Store\.categories\.slice\(0, 3\)/);
-  assert.match(homePage, /c\.image_url \? picture\(c\.image_url/);
+  assert.match(homePage, /const media = c\.image_url[\s\S]*?picture\(c\.image_url/);
   assert.match(categoriesAdmin, /Homepage card image \(optional\)/);
   assert.match(categoriesAdmin, /uploadImageFile\(file, 'site'\)/);
   assert.match(categoriesAdmin, /image_url: image \|\| null/);

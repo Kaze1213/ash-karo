@@ -107,7 +107,7 @@ function annTab(host) {
   }
   function paint(focusSel) {
     host.innerHTML = '<form id="annForm" class="adm-card" novalidate autocomplete="off">' +
-      '<div class="adm-card__head"><div><h2>Announcements</h2><p>On the homepage, announcements rotate in a slim bar directly below the navigation and above the hero. Visitors can use the arrows to browse; the bar rotates automatically. On other pages, the first announcement remains in the top bar. Keep them factual — no unconfirmed offers, discounts or shipping promises.</p></div>' +
+      '<div class="adm-card__head"><div><h2>Announcements</h2><p>On the homepage, announcements rotate in a slim bar above the navigation and hero. Visitors can use the arrows to browse; the bar rotates automatically. On other pages, the first announcement remains in the top bar. Keep them factual — no unconfirmed offers, discounts or shipping promises.</p></div>' +
       '<button type="button" class="adm-btn adm-btn--sm" id="annAdd"' + (items.length >= MAX ? ' disabled' : '') + '>+ ADD ANNOUNCEMENT</button></div>' +
       (items.length
         ? '<div class="adm-list-editor">' + items.map((a, i) => '<div class="adm-list-row" data-idx="' + i + '"><div class="adm-list-row__fields">' +
