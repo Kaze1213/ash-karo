@@ -189,9 +189,10 @@ test('homepage announcements sit above navigation and slide smoothly without a v
   assert.match(headerBlock, /return announcementHtml \+ headerHtml/);
 
   const announcementBlock = storefrontShell.slice(storefrontShell.indexOf('function renderAnnouncement'), storefrontShell.indexOf('function pageCategories'));
+  const announcementSettings = storefrontShell.slice(storefrontShell.indexOf('function homeAnnouncements'), storefrontShell.indexOf('function renderAnnouncement'));
+  assert.match(announcementSettings, /FREE SHIPPING ON ORDERS OVER ₹1999/);
   assert.match(announcementBlock, /data-offer-prev/);
   assert.match(announcementBlock, /data-offer-next/);
-  assert.match(announcementBlock, /FREE SHIPPING ON ORDERS OVER ₹1999/);
   assert.doesNotMatch(announcementBlock, /data-offer-toggle|offer-toggle|offer-controls|offer-dots/);
 
   const sliderBehavior = storefrontShell.slice(storefrontShell.indexOf('function initOfferSlider'), storefrontShell.indexOf('/* --------------------------------- modals'));
