@@ -230,6 +230,17 @@ test('product description is plain text below the product and comes from the Das
   assert.match(productLayoutCss, /\.pdp-description__text\s*\{[^}]*font-size:\s*13px/s);
 });
 
+test('product page hides the nonessential shipping, returns and secure-payment info block', () => {
+  const start = productPage.indexOf('function infoHtml()');
+  const end = productPage.indexOf('function detailsHtml(', start);
+  const info = productPage.slice(start, end);
+  assert.doesNotMatch(info, /pdp-perks|pdp-perk|Secure payment|Shipping details shown at checkout|returnDays/);
+  assert.match(info, /data-add-to-bag/);
+  assert.match(info, /data-buy-now/);
+  assert.match(info, /data-wishlist=/);
+  assert.match(info, /data-size=/);
+});
+
 test('Size Guide is removed from product, Quick Add, footer and admin while size selection stays', () => {
   assert.doesNotMatch(productPage, /Size guide|data-size-guide|openSizeGuide/i);
   assert.match(productPage, /aria-label="Choose size"/);

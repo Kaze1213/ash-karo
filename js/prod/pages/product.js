@@ -66,7 +66,6 @@ function galleryHtml() {
 function infoHtml() {
   const p = state.product;
   const v = selectedVariant();
-  const shipping = Store.shipping();
   const price = v && v.price_override_paise ? v.price_override_paise : p.price_paise;
   const mrp = Math.max(p.mrp_paise || 0, price);
   const pct = discountPct(price, mrp);
@@ -77,7 +76,6 @@ function infoHtml() {
   const saveLabel = Store.isWishlisted(p.id) ? 'SAVED TO WISHLIST' : 'SAVE TO WISHLIST';
   const productCrumbs = [{ label: 'Home', href: 'index.html' }, { label: 'Shop', href: 'shop.html' }];
   if (p.category) productCrumbs.push({ label: p.category.name, href: 'shop.html?category=' + encodeURIComponent(p.category.slug) });
-  const returnDays = shipping.return_window_days;
   return '<nav class="breadcrumbs pdp-breadcrumbs" aria-label="Breadcrumb">' + productCrumbs.map((c) => '<a href="' + attr(c.href) + '">' + esc(c.label) + '</a><span aria-hidden="true">/</span>').join('') + '<span aria-current="page">' + esc(p.name) + '</span></nav>' +
     '<div class="pdp-topline">' + (p.category ? '<p class="eyebrow"><a href="shop.html?category=' + encodeURIComponent(p.category.slug) + '">' + esc(p.category.name) + '</a></p>' : '') +
     (p.is_new ? '<span class="badge badge--new">NEW</span>' : '') + (p.is_featured ? '<span class="badge">FEATURED</span>' : '') + (!p.in_stock ? '<span class="badge badge--oos">SOLD OUT</span>' : '') + '</div>' +
@@ -99,11 +97,7 @@ function infoHtml() {
     (p.in_stock ? '<button type="button" class="btn btn--light btn--block buy-now" data-buy-now>BUY IT NOW ' + ICONS.arrow + '</button>' : '') +
     '<button type="button" class="btn btn--ghost btn--block pdp-save' + (Store.isWishlisted(p.id) ? ' is-active' : '') + '" data-wishlist="' + attr(p.id) + '" aria-pressed="' + Store.isWishlisted(p.id) + '">' + ICONS.heart + ' <span data-wishlist-label>' + saveLabel + '</span></button>' +
     '<div class="pdp-error field-error" data-pdp-error role="alert" hidden></div>' +
-    '<div class="pdp-perks">' +
-    '<div class="pdp-perk">' + ICONS.truck + '<div><strong>Shipping</strong><span>' + (shipping.fee_paise > 0 ? 'Calculated at checkout' + (shipping.free_threshold_paise > 0 ? ' · free above ' + money(shipping.free_threshold_paise) : '') : 'Shipping details shown at checkout') + '</span></div></div>' +
-    '<div class="pdp-perk">' + ICONS.refresh + '<div><strong>Returns</strong><span>' + (returnDays > 0 ? returnDays + '-day return window on eligible orders' : 'See our returns policy or contact support') + '</span></div></div>' +
-    '<div class="pdp-perk">' + ICONS.shield + '<div><strong>Secure payment</strong><span>Payments processed by Razorpay when online checkout is enabled.</span></div></div>' +
-    '</div>';
+    '';
 }
 
 function detailsHtml(p) {
