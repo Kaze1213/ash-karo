@@ -103,7 +103,7 @@ function renderHeader(active) {
     '<a class="mobile-menu__action" href="cart.html">' + ICONS.bag + '<span>Cart</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>' +
     '<p class="mobile-menu__note">Secure payments by Razorpay when online checkout is enabled.</p>' +
     '</div></div></div>';
-  return isHome ? headerHtml + announcementHtml : announcementHtml + headerHtml;
+  return announcementHtml + headerHtml;
 }
 
 /* ------------------------------- footer ---------------------------------- */
