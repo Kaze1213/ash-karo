@@ -91,10 +91,10 @@ function infoHtml() {
     (!p.variants.length ? '<p class="pdp-stock pdp-stock--out">This piece is not available in any size yet.</p>' : '') +
     '<div class="pdp-buy-row">' +
     '<div class="qty-control" role="group" aria-label="Quantity"><button class="qty-btn" type="button" data-qty="-1" aria-label="Decrease quantity"' + (state.qty <= 1 ? ' disabled' : '') + '>' + ICONS.minus + '</button><span class="qty-value" data-qty-value aria-live="polite">' + state.qty + '</span><button class="qty-btn" type="button" data-qty="1" aria-label="Increase quantity">' + ICONS.plus + '</button></div>' +
-    '<button type="button" class="btn btn--dark btn--lg pdp-add" data-add-to-bag' + (!p.in_stock ? ' disabled' : '') + '>' + (p.in_stock ? 'ADD TO CART' : 'SOLD OUT') + '</button>' +
     '</div>' +
     '<p class="pdp-stock' + (stock === 0 ? ' pdp-stock--out' : '') + '" data-pdp-stock aria-live="polite">' + esc(stockText || (p.in_stock ? 'Select a colour and size to see availability.' : 'Currently out of stock.')) + '</p>' +
     (p.in_stock ? '<button type="button" class="btn btn--light btn--block buy-now" data-buy-now>BUY IT NOW ' + ICONS.arrow + '</button>' : '') +
+    '<button type="button" class="btn btn--dark btn--lg btn--block pdp-add" data-add-to-bag' + (!p.in_stock ? ' disabled' : '') + '>' + (p.in_stock ? 'ADD TO CART' : 'SOLD OUT') + '</button>' +
     '<button type="button" class="btn btn--ghost btn--block pdp-save' + (Store.isWishlisted(p.id) ? ' is-active' : '') + '" data-wishlist="' + attr(p.id) + '" aria-pressed="' + Store.isWishlisted(p.id) + '">' + ICONS.heart + ' <span data-wishlist-label>' + saveLabel + '</span></button>' +
     '<div class="pdp-error field-error" data-pdp-error role="alert" hidden></div>' +
     '';

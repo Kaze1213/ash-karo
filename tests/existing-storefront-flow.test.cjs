@@ -230,6 +230,27 @@ test('product description is plain text below the product and comes from the Das
   assert.match(productLayoutCss, /\.pdp-description__text\s*\{[^}]*font-size:\s*13px/s);
 });
 
+test('product purchase controls follow the reference order on desktop and mobile', () => {
+  const qty = productPurchaseBlock.indexOf('class="pdp-buy-row"');
+  const stock = productPurchaseBlock.indexOf('data-pdp-stock');
+  const buyNow = productPurchaseBlock.indexOf('data-buy-now');
+  const addToCart = productPurchaseBlock.indexOf('data-add-to-bag');
+  const wishlist = productPurchaseBlock.indexOf('data-wishlist=');
+  assert.ok(qty >= 0 && qty < stock && stock < buyNow && buyNow < addToCart && addToCart < wishlist,
+    'Expected Quantity → Availability → Buy It Now → Add to Cart → Wishlist');
+  const quantityRow = productPurchaseBlock.slice(qty, stock);
+  assert.match(quantityRow, /class="qty-control"/);
+  assert.doesNotMatch(quantityRow, /data-add-to-bag/);
+  assert.match(productPurchaseBlock, /btn--light btn--block buy-now/);
+  assert.match(productPurchaseBlock, /btn--dark btn--lg btn--block pdp-add/);
+
+  assert.match(productLayoutCss, /\.pdp-buy-row \.qty-control\s*\{[^}]*width:\s*168px/s);
+  assert.match(productLayoutCss, /\.pdp-add\s*\{[^}]*width:\s*100%/s);
+  const mobilePurchaseCss = productLayoutCss.slice(productLayoutCss.indexOf('@media (max-width: 699px)'), productLayoutCss.indexOf('/* ---------------------------------- cart'));
+  assert.doesNotMatch(mobilePurchaseCss, /order:\s*-1|flex-basis:\s*100%/);
+  assert.match(mobilePurchaseCss, /\.pdp-buy-row \.qty-control[^}]*width:\s*168px/s);
+});
+
 test('product page hides the nonessential shipping, returns and secure-payment info block', () => {
   const start = productPage.indexOf('function infoHtml()');
   const end = productPage.indexOf('function detailsHtml(', start);
