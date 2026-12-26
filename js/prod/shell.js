@@ -135,7 +135,6 @@ function renderFooter() {
     cats.map((c) => '<li><a href="shop.html?category=' + encodeURIComponent(c.slug) + '">' + esc(c.name) + '</a></li>').join('') +
     '<li><a href="shop.html?sort=popular">Best sellers</a></li></ul></div>' +
     '<div class="footer-col"><h2>Help</h2><ul>' +
-    '<li><button type="button" data-open-size-guide>Size guide</button></li>' +
     '<li><a href="track.html">Track order</a></li><li><a href="faq.html">FAQs</a></li>' +
     '<li><a href="contact.html">Contact</a></li><li><a href="shipping-policy.html">Shipping</a></li><li><a href="returns-policy.html">Returns &amp; refunds</a></li></ul></div>' +
     '<div class="footer-col"><h2>Company</h2><ul>' +
@@ -245,23 +244,6 @@ function trapFocus(container, event) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }
 
-/* ------------------------------- size guide ------------------------------- */
-function sizeGuideHtml(product, categorySlug) {
-  const guides = Store.setting('content.size_guides', []);
-  const list = Array.isArray(guides) ? guides : [];
-  const guide = list.find((g) => g && (g.category_slug === categorySlug || g.category === categorySlug || (product && g.product_id === product.id)));
-  if (!guide || !Array.isArray(guide.columns) || !guide.columns.length || !Array.isArray(guide.rows) || !guide.rows.length) {
-    return '<p class="modal-muted">A size chart has not been published yet. Please contact customer care for measurements before ordering.</p>';
-  }
-  return '<p class="modal-muted">' + esc(guide.note || 'Measurements are in centimetres unless stated otherwise.') + '</p>' +
-    '<div class="table-wrap"><table class="size-table"><thead><tr>' + guide.columns.map((c) => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
-    guide.rows.map((r) => '<tr>' + (Array.isArray(r) ? r : guide.columns.map((c) => r[c])).map((cell, i) => i === 0 ? '<th scope="row">' + esc(cell) + '</th>' : '<td>' + esc(cell) + '</td>').join('') + '</tr>').join('') +
-    '</tbody></table></div>';
-}
-export function openSizeGuide(product, categorySlug) {
-  openModal({ title: 'Size guide', eyebrow: 'Find your fit', content: '<div class="modal-copy">' + sizeGuideHtml(product, categorySlug) + '</div>' + (product ? '<p class="modal-note"><a href="' + attr(productPath(product)) + '">Back to ' + esc(product.name) + '</a></p>' : '') });
-}
-
 /* ------------------------------- wishlist --------------------------------- */
 export async function openWishlist() {
   openModal({ title: 'Your wishlist', eyebrow: 'Saved pieces', content: loadingBlock('Loading your wishlist…') });
@@ -302,7 +284,7 @@ async function openQuickAdd(productId) {
     '<div class="option-block"><div class="option-head"><span class="option-label">Colour: <span data-qa-color>' + esc(state.color) + '</span></span></div><div class="color-swatches" data-qa-colors>' +
     product.colors.map((c) => '<button type="button" class="color-swatch' + (c.name === state.color ? ' is-active' : '') + '" data-qa-color-btn="' + attr(c.name) + '" aria-label="Colour ' + attr(c.name) + '" aria-pressed="' + (c.name === state.color) + '" style="--swatch:' + attr(c.hex) + '"><span></span></button>').join('') +
     '</div></div>' +
-    '<div class="option-block"><div class="option-head"><span class="option-label">Size</span><button type="button" class="text-link" data-open-size-guide-inline>Size guide</button></div><div class="size-grid size-grid--compact" data-qa-sizes></div></div>' +
+    '<div class="option-block"><div class="option-head"><span class="option-label">Size</span></div><div class="size-grid size-grid--compact" data-qa-sizes></div></div>' +
     '<div class="field-error" data-qa-error role="alert" hidden></div>' +
     '<button type="button" class="btn btn--dark btn--block" data-qa-add>ADD TO CART</button>' +
     '<a class="quick-add__link" href="' + attr(productPath(product)) + '">View full details ' + ICONS.arrow + '</a>' +
@@ -324,7 +306,6 @@ async function openQuickAdd(productId) {
       if (cb) { state.color = cb.dataset.qaColorBtn; $$('[data-qa-color-btn]', body).forEach((b) => { const on = b === cb; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); }); renderSizes(); return; }
       const sb = e.target.closest('[data-qa-size]');
       if (sb && !sb.disabled) { state.size = sb.dataset.qaSize; $$('[data-qa-size]', body).forEach((b) => { const on = b === sb; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); }); return; }
-      if (e.target.closest('[data-open-size-guide-inline]')) { openSizeGuide(product, product.category?.slug); return; }
       const add = e.target.closest('[data-qa-add]');
       if (add) {
         const err = $('[data-qa-error]', body);
@@ -436,7 +417,6 @@ export async function initShell(active) {
     if (t.closest('[data-open-search]')) { e.preventDefault(); setMenu(false); openSearch(); return; }
     if (t.closest('[data-close-search]')) { closeSearch(); return; }
     if (t.closest('[data-open-wishlist]')) { e.preventDefault(); setMenu(false); openWishlist(); return; }
-    if (t.closest('[data-open-size-guide]')) { e.preventDefault(); openSizeGuide(null, null); return; }
     if (t.closest('[data-close-modal]')) { closeModal(); return; }
     const wish = t.closest('[data-wishlist]');
     if (wish) { e.preventDefault(); await Store.toggleWishlist(wish.getAttribute('data-wishlist')); Store.markWishlistButtons(); return; }

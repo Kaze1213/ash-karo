@@ -1,8 +1,8 @@
 /* Product detail page: real data, real variant stock, gallery, wishlist,
-   buy now, related pieces, size guide, shipping/returns answers and
+   buy now, related pieces, shipping/returns answers and
    product + breadcrumb structured data generated from actual fields. */
 import { Store } from '../store.js';
-import { initShell, openSizeGuide } from '../shell.js';
+import { initShell } from '../shell.js';
 import {
   $, $$, esc, attr, ICONS, normalizeProduct, productCard, galleryFor, money, discountPct,
   picture, emptyState, errorBlock, toast, ORDER_STATUS_LABELS
@@ -87,7 +87,7 @@ function infoHtml() {
     (p.colors.length ? '<div class="option-block"><div class="option-head"><span class="option-label">Colour: <strong data-selected-color>' + esc(state.color || '') + '</strong></span></div><div class="color-swatches" role="group" aria-label="Choose colour">' +
       p.colors.map((c) => '<button type="button" class="color-swatch' + (c.name === state.color ? ' is-active' : '') + '" data-color="' + attr(c.name) + '" aria-label="' + attr(c.name) + '" aria-pressed="' + (c.name === state.color) + '" title="' + attr(c.name) + '" style="--swatch:' + attr(c.hex) + '"><span></span></button>').join('') +
       '</div></div>' : '') +
-    (p.colors.length ? '<div class="option-block"><div class="option-head"><span class="option-label">Size</span><button type="button" class="text-link" data-size-guide>Size guide</button></div><div class="size-grid" role="group" aria-label="Choose size">' +
+    (p.colors.length ? '<div class="option-block"><div class="option-head"><span class="option-label">Size</span></div><div class="size-grid" role="group" aria-label="Choose size">' +
       sizes.map((sz) => { const vv = color.variants.find((x) => x.size === sz); const out = !vv || (vv.stock || 0) <= 0; return '<button type="button" class="size-btn' + (state.size === sz ? ' is-active' : '') + '" data-size="' + attr(sz) + '" aria-pressed="' + (state.size === sz) + '"' + (out ? ' disabled aria-label="Size ' + attr(sz) + ' out of stock"' : ' aria-label="Size ' + attr(sz) + '"') + '>' + esc(sz) + '</button>'; }).join('') +
       '</div>' + (p.colors.some((c) => c.variants.every((x) => (x.stock || 0) <= 0)) ? '<p class="pdp-stock pdp-stock--out">Some colours are fully sold out.</p>' : '') + '</div>' : '') +
     (!p.variants.length ? '<p class="pdp-stock pdp-stock--out">This piece is not available in any size yet.</p>' : '') +
@@ -141,7 +141,6 @@ function wireInfo() {
     }
     const sb = t.closest('[data-size]');
     if (sb && !sb.disabled) { state.size = sb.dataset.size; state.qty = 1; renderInfo(); return; }
-    if (t.closest('[data-size-guide]')) { openSizeGuide(p, p.category?.slug); return; }
     const qb = t.closest('[data-qty]');
     if (qb && !qb.disabled) {
       const v = selectedVariant(); const max = Math.min(10, Math.max(1, v ? v.stock || 1 : 10));

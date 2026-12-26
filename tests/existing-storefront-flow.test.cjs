@@ -17,6 +17,7 @@ const storefrontSql = read('supabase/migrations/202612210002_existing_storefront
 const repairSql = read('supabase/migrations/202612210003_existing_schema_repair.sql');
 const shopPage = read('js/prod/pages/shop.js');
 const productPage = read('js/prod/pages/product.js');
+const adminPages = read('admin/views/pages.js');
 const productEditor = read('admin/views/product-editor.js');
 const productDetailsBlock = productPage.slice(productPage.indexOf('function detailsHtml'), productPage.indexOf('function renderDetails'));
 const productPurchaseBlock = productPage.slice(productPage.indexOf('function infoHtml'), productPage.indexOf('function detailsHtml'));
@@ -213,7 +214,9 @@ test('product description is plain text below the product and comes from the Das
   assert.match(productPage, /host\.innerHTML = detailsHtml\(state\.product\)/);
   assert.match(productPage, /renderGallery\(\); renderInfo\(\); renderDetails\(\)/);
   assert.doesNotMatch(productPurchaseBlock, /detailsHtml\(/);
-  assert.match(productPurchaseBlock, /data-size-guide/);
+  assert.doesNotMatch(productPurchaseBlock, /data-size-guide|Size guide/i);
+  assert.match(productPurchaseBlock, /data-size="/);
+  assert.match(productPurchaseBlock, /aria-label="Choose size"/);
   assert.match(productDetailsBlock, /const description = String\(p\.description \|\| ''\)\.trim\(\)/);
   assert.match(productDetailsBlock, /class="pdp-description"/);
   assert.match(productDetailsBlock, /pdp-description__text/);
@@ -225,6 +228,23 @@ test('product description is plain text below the product and comes from the Das
   assert.match(productLayoutCss, /\.pdp-details-full\s*\{\s*width:\s*100%/);
   assert.match(productLayoutCss, /margin-top:\s*clamp\(16px, 2vw, 24px\)/);
   assert.match(productLayoutCss, /\.pdp-description__text\s*\{[^}]*font-size:\s*13px/s);
+});
+
+test('Size Guide is removed from product, Quick Add, footer and admin while size selection stays', () => {
+  assert.doesNotMatch(productPage, /Size guide|data-size-guide|openSizeGuide/i);
+  assert.match(productPage, /aria-label="Choose size"/);
+  assert.match(productPage, /data-size="/);
+
+  assert.doesNotMatch(storefrontShell, /Size guide|sizeGuideHtml|openSizeGuide|data-open-size-guide/i);
+  assert.match(storefrontShell, /data-qa-size/);
+  assert.match(storefrontShell, /Choose a size/);
+
+  assert.doesNotMatch(adminPages, /size-guides|sizeGuidesTab|content\.size_guides|Size guides/i);
+  assert.match(adminPages, /\['faq', 'FAQ'\]/);
+  assert.match(adminPages, /\['contact', 'Contact page'\]/);
+
+  assert.doesNotMatch(baseCss, /size-table|Size guide/i);
+  assert.match(baseCss, /\.table-wrap\s*\{/);
 });
 
 test('Buy It Now alone receives the bright green primary action styling', () => {
