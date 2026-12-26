@@ -4,7 +4,7 @@
 import { Store } from '../store.js';
 import { initShell, openModal } from '../shell.js';
 import {
-  $, $$, esc, attr, ICONS, normalizeProduct, productCard, skeletonCards, emptyState, errorBlock, money, debounce
+  $, $$, esc, attr, ICONS, normalizeProduct, productCard, skeletonCards, emptyState, errorBlock, debounce
 } from '../util.js';
 import { bootPage, pageHead, safeRedirect } from './common.js';
 
@@ -104,9 +104,13 @@ function renderShellState() {
   const crumbList = [{ label: 'Home', href: 'index.html' }, { label: 'Shop', href: 'shop.html' }];
   if (state.category !== 'all' && state.category) crumbList.push({ label: Store.categories.find((c) => c.slug === state.category)?.name || 'Category' });
   if (state.q) crumbList.push({ label: 'Search' });
-  const shipping = Store.shipping();
-  const aside = '<p>Browse every published piece. Filter by category, size, colour, price and availability.</p><p class="page-head__count" id="shopCount" aria-live="polite">Loading…</p>';
-  $('#main').innerHTML = pageHead({ crumbs: crumbList, eyebrow: state.q ? 'Search / Ashcollection' : 'The collection', title: title, aside, accent: !state.q && title !== 'Shop' ? true : true }) +
+  const showContextHeading = Boolean(state.q || state.newOnly || state.featuredOnly || (state.category !== 'all' && state.category));
+  $('#main').innerHTML = pageHead({
+    crumbs: crumbList,
+    eyebrow: showContextHeading ? (state.q ? 'Search / Ashcollection' : '') : '',
+    title: showContextHeading ? title : '',
+    aside: ''
+  }) +
     '<div class="shop-toolbar"><div class="container shop-toolbar__inner">' +
     '<div class="shop-filters" role="group" aria-label="Filter by category">' +
     '<button class="filter-chip' + (state.category === 'all' ? ' is-active' : '') + '" type="button" data-category-filter="all" aria-pressed="' + (state.category === 'all') + '">All pieces</button>' +
@@ -120,7 +124,7 @@ function renderShellState() {
     '<button class="shop-clear" type="button" data-clear-filters' + (hasActiveFilters() ? '' : ' hidden') + '>Clear all</button>' +
     '</div></div></div>' +
     '<section class="shop-section" aria-label="Products"><div class="container">' +
-    '<div class="shop-count-row"><p>Prices include applicable taxes. ' + (shipping.fee_paise > 0 ? (shipping.free_threshold_paise > 0 ? 'Shipping calculated at checkout — free above ' + money(shipping.free_threshold_paise) + '.' : 'Shipping calculated at checkout.') : 'Shipping charges, if any, are shown at checkout.') + '</p>' +
+    '<div class="shop-count-row">' +
     '<button class="text-link shop-filter-toggle" type="button" data-toggle-filters aria-expanded="false" aria-controls="shopFilters">Filters</button></div>' +
     '<div class="shop-layout">' +
     '<aside class="shop-filters-panel" id="shopFilters" aria-label="Product filters">' +
@@ -148,14 +152,12 @@ function renderShellState() {
 
 function renderResults() {
   const grid = $('#shopGrid'); if (!grid) return;
-  const count = $('#shopCount');
-  if (state.loading) { grid.innerHTML = skeletonCards(6); if (count) count.textContent = 'Loading…'; return; }
-  if (state.error) { grid.innerHTML = errorBlock(state.error, 'data-retry-shop'); if (count) count.textContent = ''; return; }
+  if (state.loading) { grid.innerHTML = skeletonCards(6); return; }
+  if (state.error) { grid.innerHTML = errorBlock(state.error, 'data-retry-shop'); return; }
   const rows = filtered();
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   if (state.page > pages) state.page = pages;
   const slice = rows.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
-  if (count) count.textContent = state.loading ? '' : rows.length + (rows.length === 1 ? ' piece' : ' pieces');
   const clearBtn = $('[data-clear-filters]'); if (clearBtn) clearBtn.hidden = !hasActiveFilters();
   const toggle = $('[data-toggle-filters]'); if (toggle) toggle.textContent = (hasActiveFilters() ? 'Filters • ' : 'Filters');
   if (!rows.length) {

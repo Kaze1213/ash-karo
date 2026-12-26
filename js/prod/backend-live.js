@@ -3,9 +3,76 @@
    service_role key or Razorpay secret in this file or in window.ASH_CONFIG. */
 import { ApiError } from './util.js';
 
-const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,weight_grams,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_override_paise,stock,is_active,sort_order)';
+// Keep the storefront readable against the pre-migration Supabase schema. The
+// weight_grams and price_override_paise aliases are added by migration 001; the
+// normalizer below falls back to legacy product/variant fields until it is applied.
+const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,stock,is_active,sort_order)';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const LEGACY_ORDER_STATUS = {
+  pending: 'Pending', confirmed: 'Confirmed', processing: 'Processing', packed: 'Packed',
+  shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled',
+  returned: 'Returned', refunded: 'Refunded'
+};
+
+function normalizeStatus(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, '_');
+}
+
+function normalizeCategory(row) {
+  return row ? { ...row, show_in_nav: row.show_in_nav !== false } : row;
+}
+
+function normalizeProduct(row) {
+  if (!row) return row;
+  return {
+    ...row,
+    weight_grams: row.weight_grams ?? null,
+    product_variants: (row.product_variants || []).map((variant) => ({
+      ...variant,
+      price_override_paise: variant.price_override_paise ?? variant.price_paise ?? null
+    }))
+  };
+}
+
+function normalizeOrder(row) {
+  if (!row) return row;
+  const address = row.shipping_address || {
+    full_name: row.shipping_name || row.customer_name || row.full_name || '',
+    phone: row.shipping_phone || row.customer_phone || row.phone || '',
+    line1: row.shipping_line1 || row.line1 || '',
+    line2: row.shipping_line2 || row.line2 || '',
+    landmark: row.shipping_landmark || row.landmark || '',
+    city: row.shipping_city || row.city || '',
+    state: row.shipping_state || row.state || '',
+    pincode: row.shipping_pincode || row.pincode || '',
+    country: row.shipping_country || row.country || 'IN'
+  };
+  const items = (row.order_items || []).map((item) => ({
+    ...item,
+    qty: item.qty ?? item.quantity ?? 0,
+    image_url: item.image_url ?? item.image_path ?? null
+  })).sort((a, b) => (a.id || 0) - (b.id || 0));
+  const history = (row.order_status_history || []).map((item) => ({
+    ...item,
+    status: normalizeStatus(item.status ?? item.to_status),
+    from_status: item.from_status ? normalizeStatus(item.from_status) : null,
+    to_status: item.to_status ? normalizeStatus(item.to_status) : undefined
+  })).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  return {
+    ...row,
+    full_name: row.full_name || row.customer_name || row.shipping_name || '',
+    email: row.email || row.customer_email || '',
+    phone: row.phone || row.customer_phone || row.shipping_phone || '',
+    shipping_address: address,
+    status: normalizeStatus(row.status),
+    payment_status: normalizeStatus(row.payment_status),
+    dispatched_at: row.dispatched_at ?? row.shipped_at ?? null,
+    order_items: items,
+    order_notes: row.order_notes || [],
+    order_status_history: history
+  };
+}
 
 function friendly(error) {
   const msg = String(error?.message || 'Request failed.');
@@ -71,7 +138,7 @@ export async function createBackend(config) {
       return out;
     },
     async listCategories() {
-      return must(await sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true })) || [];
+      return (must(await sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true })) || []).map(normalizeCategory);
     },
     async listProducts(params = {}) {
       let q = sb.from('products').select(PRODUCT_SELECT).eq('status', 'published');
@@ -85,7 +152,7 @@ export async function createBackend(config) {
       if (params.featured) q = q.eq('is_featured', true);
       if (params.isNew) q = q.eq('is_new', true);
       const rows = must(await q.order('created_at', { ascending: false })) || [];
-      return { items: rows, total: rows.length };
+      return { items: rows.map(normalizeProduct), total: rows.length };
     },
     async getBestSellerIds() {
       const res = await sb.rpc('best_seller_ids', { p_limit: 200 });
@@ -99,7 +166,7 @@ export async function createBackend(config) {
         ? await sb.from('products').select(PRODUCT_SELECT).eq('id', key).maybeSingle()
         : await sb.from('products').select(PRODUCT_SELECT).eq('slug', key).maybeSingle();
       if (res.error) { if (res.error.code === 'PGRST116') return null; throw new ApiError(friendly(res.error), res.error.code); }
-      return res.data || null;
+      return normalizeProduct(res.data) || null;
     },
     async quoteCart(items, coupon) {
       const res = await sb.rpc('quote_cart', { p_items: items, p_coupon: coupon || null });
@@ -187,7 +254,7 @@ export async function createBackend(config) {
     async isAdmin() {
       const user = await currentUser();
       if (!user) return false;
-      const { data, error } = await sb.from('user_roles').select('role').eq('user_id', user.id).eq('role', 'admin').maybeSingle();
+      const { data, error } = await sb.from('user_roles').select('role').eq('user_id', user.id).in('role', ['super_admin', 'admin']).limit(1).maybeSingle();
       return !error && Boolean(data);
     },
     async getProfile() {
@@ -205,23 +272,89 @@ export async function createBackend(config) {
     },
 
     /* ---------------- wishlist & cart ---------------- */
-    async getWishlist() { return (await rpcCall('get_wishlist')).product_ids || []; },
-    async mergeWishlist(ids) { return (await rpcCall('merge_wishlist', { p_product_ids: ids })).product_ids || []; },
+    async getWishlist() {
+      const user = await requireUser();
+      const wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (!wishlist) return [];
+      const rows = must(await sb.from('wishlist_items').select('product_id').eq('wishlist_id', wishlist.id)) || [];
+      const ids = rows.map((row) => row.product_id);
+      if (!ids.length) return [];
+      const published = must(await sb.from('products').select('id').in('id', ids).eq('status', 'published')) || [];
+      const allowed = new Set(published.map((row) => row.id));
+      return ids.filter((id) => allowed.has(id));
+    },
+    async mergeWishlist(ids) {
+      const user = await requireUser();
+      let wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (!wishlist) wishlist = must(await sb.from('wishlists').insert({ user_id: user.id }).select('id').single());
+      const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => UUID_RE.test(String(id))))];
+      const published = uniqueIds.length
+        ? (must(await sb.from('products').select('id').in('id', uniqueIds).eq('status', 'published')) || [])
+        : [];
+      if (published.length) {
+        must(await sb.from('wishlist_items').upsert(
+          published.map((row) => ({ wishlist_id: wishlist.id, product_id: row.id })),
+          { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }
+        ));
+      }
+      const rows = must(await sb.from('wishlist_items').select('product_id').eq('wishlist_id', wishlist.id)) || [];
+      const idsAfterMerge = rows.map((row) => row.product_id);
+      if (!idsAfterMerge.length) return [];
+      const stillPublished = must(await sb.from('products').select('id').in('id', idsAfterMerge).eq('status', 'published')) || [];
+      const allowed = new Set(stillPublished.map((row) => row.id));
+      return idsAfterMerge.filter((id) => allowed.has(id));
+    },
     async addServerWishlist(productId) {
       const user = await requireUser();
-      must(await sb.from('wishlists').upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true }));
-      must(await sb.from('wishlist_items').upsert({ wishlist_id: user.id, product_id: productId }, { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }));
+      const published = must(await sb.from('products').select('id').eq('id', productId).eq('status', 'published').maybeSingle());
+      if (!published) return;
+      let wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (!wishlist) wishlist = must(await sb.from('wishlists').insert({ user_id: user.id }).select('id').single());
+      must(await sb.from('wishlist_items').upsert({ wishlist_id: wishlist.id, product_id: productId }, { onConflict: 'wishlist_id,product_id', ignoreDuplicates: true }));
     },
     async removeServerWishlist(productId) {
       const user = await requireUser();
-      must(await sb.from('wishlist_items').delete().eq('wishlist_id', user.id).eq('product_id', productId));
+      const wishlist = must(await sb.from('wishlists').select('id').eq('user_id', user.id).maybeSingle());
+      if (wishlist) must(await sb.from('wishlist_items').delete().eq('wishlist_id', wishlist.id).eq('product_id', productId));
     },
     async getServerCart() {
-      const res = await rpcSoft('get_cart');
-      return res && res.ok ? res.items || [] : [];
+      const user = await currentUser();
+      if (!user) return [];
+      const cart = must(await sb.from('carts').select('id').eq('user_id', user.id).maybeSingle());
+      if (!cart) return [];
+      const rows = must(await sb.from('cart_items').select('variant_id,quantity').eq('cart_id', cart.id)) || [];
+      return rows.map((row) => ({ variant_id: row.variant_id, qty: row.quantity }));
     },
     async syncCart(items) {
-      await rpcCall('sync_cart', { p_items: items || [] });
+      const user = await requireUser();
+      let cart = must(await sb.from('carts').select('id').eq('user_id', user.id).maybeSingle());
+      if (!cart) cart = must(await sb.from('carts').insert({ user_id: user.id }).select('id').single());
+
+      const requested = new Map();
+      for (const item of Array.isArray(items) ? items : []) {
+        const variantId = String(item?.variant_id || '');
+        if (!UUID_RE.test(variantId)) continue;
+        const qty = Math.max(1, Math.min(10, Number.parseInt(item?.qty, 10) || 1));
+        requested.set(variantId, Math.min(10, (requested.get(variantId) || 0) + qty));
+      }
+
+      const ids = [...requested.keys()];
+      const variants = ids.length
+        ? (must(await sb.from('product_variants').select('id,product_id,stock,is_active').in('id', ids)) || [])
+        : [];
+      const productIds = [...new Set(variants.map((variant) => variant.product_id))];
+      const published = productIds.length
+        ? new Set((must(await sb.from('products').select('id').in('id', productIds).eq('status', 'published')) || []).map((row) => row.id))
+        : new Set();
+      const valid = new Map(variants
+        .filter((variant) => variant.is_active && Number(variant.stock) > 0 && published.has(variant.product_id))
+        .map((variant) => [variant.id, Math.min(requested.get(variant.id) || 1, Number(variant.stock))]));
+
+      const existing = must(await sb.from('cart_items').select('id,variant_id').eq('cart_id', cart.id)) || [];
+      const staleIds = existing.filter((row) => !valid.has(row.variant_id)).map((row) => row.id);
+      if (staleIds.length) must(await sb.from('cart_items').delete().in('id', staleIds));
+      const rows = [...valid].map(([variant_id, quantity]) => ({ cart_id: cart.id, variant_id, quantity }));
+      if (rows.length) must(await sb.from('cart_items').upsert(rows, { onConflict: 'cart_id,variant_id' }));
       return true;
     },
 
@@ -252,23 +385,82 @@ export async function createBackend(config) {
     },
     async getMyOrders() {
       const rows = must(await sb.from('orders').select('*, order_items(*), order_status_history(*)').order('created_at', { ascending: false })) || [];
-      return rows.map((o) => ({
-        ...o,
-        order_items: (o.order_items || []).slice().sort((a, b) => (a.id || 0) - (b.id || 0)),
-        order_status_history: (o.order_status_history || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-      }));
+      return rows.map(normalizeOrder);
     },
-    async cancelMyOrder(id, reason) { return rpcSoft('cancel_my_order', { p_order_id: id, p_reason: reason || null }); },
+    async cancelMyOrder(id, reason) { return rpcSoft('customer_cancel_order', { p_order_id: id, p_reason: reason || null }); },
     async requestReturn(id, reason) { return rpcSoft('request_return', { p_order_id: id, p_reason: reason }); },
 
     /* ---------------- admin ---------------- */
     admin: {
       async stats() { return rpcCall('admin_dashboard_stats'); },
       async listProducts() {
-        return must(await sb.from('products').select('*, category:categories(id,slug,name), product_images(*), product_variants(*)').order('updated_at', { ascending: false })) || [];
+        return (must(await sb.from('products').select('*, category:categories(id,slug,name), product_images(*), product_variants(*)').order('updated_at', { ascending: false })) || []).map(normalizeProduct);
       },
       async saveProduct(payload) {
-        return rpcCall('admin_save_product', { p_product: payload.product, p_variants: payload.variants, p_images: payload.images });
+        const variantRows = Array.isArray(payload.variants) ? payload.variants : [];
+        const existingIds = variantRows.map((v) => v.id).filter((id) => UUID_RE.test(String(id || '')));
+        const stockByVariant = new Map();
+        if (existingIds.length) {
+          const [inventoryRows, variantRowsCurrent, inventoryOverview] = await Promise.all([
+            sb.from('inventory').select('variant_id,quantity').in('variant_id', existingIds),
+            sb.from('product_variants').select('id,stock').in('id', existingIds),
+            rpcCall('admin_inventory_overview')
+          ]);
+          const inventories = must(inventoryRows) || [];
+          const currentVariants = must(variantRowsCurrent) || [];
+          const legacyStockFallbackIds = new Set((inventoryOverview?.legacy_stock_fallback_ids || []).map(String));
+          const fallbackStock = new Map(currentVariants.map((v) => [v.id, Number(v.stock) || 0]));
+          for (const v of currentVariants) stockByVariant.set(v.id, fallbackStock.get(v.id));
+          for (const row of inventories) {
+            const inventoryQuantity = Number(row.quantity) || 0;
+            const legacyVariantStock = fallbackStock.get(row.variant_id) || 0;
+            // The security-definer inventory RPC confirms this row has no
+            // movement or order history, so its old variant mirror is safer
+            // than the legacy zero default until migration reconciliation.
+            const isUninitializedLegacyRow = legacyStockFallbackIds.has(row.variant_id);
+            stockByVariant.set(row.variant_id, isUninitializedLegacyRow ? legacyVariantStock : inventoryQuantity);
+          }
+        }
+        // inventory.quantity is authoritative once the row has operational
+        // history. An untouched legacy zero row falls back to variant.stock.
+        const safeVariants = variantRows.map((variant) =>
+          variant.id && stockByVariant.has(variant.id)
+            ? { ...variant, stock: stockByVariant.get(variant.id) }
+            : variant
+        );
+        // Send both field names: the existing RPC expects legacy price_paise,
+        // while the migrated RPC uses price_override_paise.
+        const rpcVariants = safeVariants.map((variant) => ({
+          ...variant,
+          price_paise: variant.price_override_paise ?? variant.price_paise ?? null
+        }));
+        const productId = await rpcCall('admin_save_catalogue_product', {
+          p_product: payload.product, p_variants: rpcVariants, p_images: payload.images
+        });
+        // Keep the new alias in sync after migration. Before migration, fall back
+        // to the existing price_paise column instead of failing product saves.
+        for (const variant of safeVariants) {
+          if (!variant?.sku) continue;
+          const aliasUpdate = await sb.from('product_variants')
+            .update({ price_override_paise: variant.price_override_paise ?? null })
+            .eq('product_id', productId)
+            .eq('sku', variant.sku);
+          const aliasError = aliasUpdate.error;
+          const aliasColumnMissing = aliasError && (
+            aliasError.code === '42703' ||
+            aliasError.code === 'PGRST204' ||
+            /price_override_paise.*(does not exist|could not find)|could not find.*price_override_paise/i.test(aliasError.message || '')
+          );
+          if (aliasColumnMissing) {
+            must(await sb.from('product_variants')
+              .update({ price_paise: variant.price_override_paise ?? variant.price_paise ?? null })
+              .eq('product_id', productId)
+              .eq('sku', variant.sku));
+          } else {
+            must(aliasUpdate);
+          }
+        }
+        return productId;
       },
       async deleteProduct(id) { return rpcCall('admin_delete_product', { p_product_id: id }); },
       async duplicateProduct(id) { return rpcCall('admin_duplicate_product', { p_product_id: id }); },
@@ -276,7 +468,9 @@ export async function createBackend(config) {
       async uploadImage(file, folder = 'products') {
         if (!file || !UPLOAD_TYPES[file.type]) throw new ApiError('Only JPG, PNG or WebP images are allowed.', 'UPLOAD_FAILED');
         if (file.size > 5 * 1024 * 1024) throw new ApiError('Images must be 5 MB or smaller.', 'UPLOAD_FAILED');
-        const bucket = folder === 'site' ? 'site-assets' : 'product-images';
+        // The existing project has one approved public bucket. Site assets use
+        // their own prefix inside it rather than a non-existent site-assets bucket.
+        const bucket = 'product-images';
         const prefix = folder === 'site' ? 'site' : 'products';
         const path = prefix + '/' + new Date().toISOString().slice(0, 7) + '/' + crypto.randomUUID() + '.' + UPLOAD_TYPES[file.type];
         const up = await sb.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false, cacheControl: '31536000' });
@@ -284,7 +478,7 @@ export async function createBackend(config) {
         const { data } = sb.storage.from(bucket).getPublicUrl(path);
         return { url: data.publicUrl, path };
       },
-      async listCategories() { return must(await sb.from('categories').select('*').order('sort_order', { ascending: true })) || []; },
+      async listCategories() { return (must(await sb.from('categories').select('*').order('sort_order', { ascending: true })) || []).map(normalizeCategory); },
       async saveCategory(cat) {
         const payload = {
           slug: cat.slug, name: cat.name, description: cat.description || null, image_url: cat.image_url || null,
@@ -299,12 +493,14 @@ export async function createBackend(config) {
         must(await sb.from('categories').delete().eq('id', id));
       },
       async listOrders() {
-        return must(await sb.from('orders').select('*, order_items(*), payments(*), order_notes(*), order_status_history(*)').order('created_at', { ascending: false }).limit(500)) || [];
+        return (must(await sb.from('orders').select('*, order_items(*), payments(*), order_notes(*), order_status_history(*)').order('created_at', { ascending: false }).limit(500)) || []).map(normalizeOrder);
       },
       async updateOrderStatus(id, status, opts = {}) {
+        const legacyStatus = LEGACY_ORDER_STATUS[normalizeStatus(status)];
+        if (!legacyStatus) throw new ApiError('This order status is not available in the current Supabase order_status enum.', 'STATUS_UNSUPPORTED');
         return rpcCall('admin_update_order_status', {
-          p_order_id: id, p_status: status, p_note: opts.note || null, p_courier: opts.courier || null,
-          p_tracking: opts.tracking || null, p_tracking_url: opts.tracking_url || null
+          p_order_id: id, p_status: legacyStatus, p_note: opts.note || null, p_courier: opts.courier || null,
+          p_tracking_number: opts.tracking || null, p_tracking_url: opts.tracking_url || null
         });
       },
       async markRefund(id, amountPaise, reference, note) {
@@ -321,16 +517,22 @@ export async function createBackend(config) {
         return rpcCall('admin_adjust_inventory', { p_variant_id: variantId, p_delta: delta, p_reason: reason, p_note: note || null });
       },
       async listCustomers(search) { return (await rpcCall('admin_list_customers', { p_search: search || null })).customers || []; },
-      async listCoupons() { return must(await sb.from('coupons').select('*').order('created_at', { ascending: false })) || []; },
+      async listCoupons() {
+        return (must(await sb.from('coupons').select('*').order('created_at', { ascending: false })) || []).map((row) => ({
+          ...row,
+          discount_type: row.discount_type === 'flat' ? 'fixed' : row.discount_type,
+          per_customer_limit: row.per_user_limit == null ? 0 : row.per_user_limit
+        }));
+      },
       async saveCoupon(coupon) {
         const payload = {
           code: String(coupon.code || '').trim().toUpperCase(), description: coupon.description || null,
-          discount_type: coupon.discount_type, discount_value: Number(coupon.discount_value) || 0,
+          discount_type: coupon.discount_type === 'fixed' ? 'flat' : coupon.discount_type, discount_value: Number(coupon.discount_value) || 0,
           min_order_paise: Number(coupon.min_order_paise) || 0,
           max_discount_paise: coupon.max_discount_paise ? Number(coupon.max_discount_paise) : null,
           starts_at: coupon.starts_at || null, expires_at: coupon.expires_at || null,
           usage_limit: coupon.usage_limit ? Number(coupon.usage_limit) : null,
-          per_customer_limit: coupon.per_customer_limit == null || coupon.per_customer_limit === '' ? 1 : Number(coupon.per_customer_limit),
+          per_user_limit: coupon.per_customer_limit == null || coupon.per_customer_limit === '' || Number(coupon.per_customer_limit) === 0 ? null : Number(coupon.per_customer_limit),
           is_active: coupon.is_active !== false
         };
         if (coupon.id) return must(await sb.from('coupons').update(payload).eq('id', coupon.id).select('*').single());

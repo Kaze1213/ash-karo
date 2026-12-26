@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const NODE = process.execPath;
-const SCRUB = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SITE_URL', 'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'RAZORPAY_LIVE_APPROVED', 'RESEND_API_KEY', 'WHATSAPP_TOKEN'];
+const SCRUB = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SITE_URL', 'VERCEL_ENV', 'VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL', 'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'RAZORPAY_LIVE_APPROVED', 'RESEND_API_KEY', 'WHATSAPP_TOKEN'];
 
 function fakeJwt(payload) {
   const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -46,7 +46,7 @@ test('strict production build fails without required environment variables', () 
   const b = runBuild([]);
   try {
     assert.notEqual(b.status, 0);
-    assert.match(b.stderr, /Missing required environment variable\(s\): SUPABASE_URL, SUPABASE_ANON_KEY, SITE_URL/);
+    assert.match(b.stderr, /Missing required environment variable\(s\): SUPABASE_URL, SUPABASE_ANON_KEY \(or SUPABASE_PUBLISHABLE_KEY\), SITE_URL \(or Vercel system URL variables\)/);
   } finally { b.cleanup(); }
 });
 
@@ -59,6 +59,41 @@ test('strict build refuses a service_role or secret key in SUPABASE_ANON_KEY', (
       assert.match(b.stderr, /Refusing to build/i);
     } finally { b.cleanup(); }
   }
+});
+
+test('Vercel preview accepts the configured Supabase publishable-key name and derives its preview URL', () => {
+  const b = runBuild([], {
+    SUPABASE_URL: 'https://exampleproject.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key_only',
+    VERCEL_ENV: 'preview',
+    VERCEL_URL: 'ash-karo-git-fix-preview.vercel.app',
+    VERCEL_PROJECT_PRODUCTION_URL: 'ash-karo.vercel.app'
+  });
+  try {
+    assert.equal(b.status, 0, b.stderr + '\\n' + b.stdout);
+    assert.match(b.stdout, /Built Ashcollection \(PRODUCTION\)/);
+    const config = fs.readFileSync(path.join(b.out, 'js/config.js'), 'utf8');
+    assert.ok(config.includes('sb_publishable_test_key_only'));
+    assert.match(config, /"configured": true/);
+    const sitemap = fs.readFileSync(path.join(b.out, 'sitemap.xml'), 'utf8');
+    assert.match(sitemap, /ash-karo-git-fix-preview\.vercel\.app/);
+  } finally { b.cleanup(); }
+});
+
+test('Vercel production uses the project production domain instead of the unique deployment URL', () => {
+  const b = runBuild([], {
+    SUPABASE_URL: 'https://exampleproject.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key_only',
+    VERCEL_ENV: 'production',
+    VERCEL_URL: 'ash-karo-random-deployment.vercel.app',
+    VERCEL_PROJECT_PRODUCTION_URL: 'ash-karo.vercel.app'
+  });
+  try {
+    assert.equal(b.status, 0, b.stderr + '\\n' + b.stdout);
+    const sitemap = fs.readFileSync(path.join(b.out, 'sitemap.xml'), 'utf8');
+    assert.match(sitemap, /ash-karo\.vercel\.app/);
+    assert.ok(!sitemap.includes('ash-karo-random-deployment.vercel.app'));
+  } finally { b.cleanup(); }
 });
 
 test('configured production build emits SEO, headers and no test/demo artefacts', () => {
@@ -130,6 +165,8 @@ test('configured production build emits SEO, headers and no test/demo artefacts'
       assert.ok(!/aggregateRating|ratingValue|reviewCount/.test(html), page + ' must not emit fake review structured data');
     }
     const indexHtml = fs.readFileSync(path.join(b.out, 'index.html'), 'utf8');
+    assert.match(indexHtml, /<body data-page="home" data-home-hero-pending>/);
+    assert.match(indexHtml, /<noscript><style>body\[data-home-hero-pending\] \.hero__copy/);
     const ld = JSON.parse(indexHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     assert.equal(ld['@type'], 'WebSite');
     assert.equal(ld.url, 'https://shop.example.test/');

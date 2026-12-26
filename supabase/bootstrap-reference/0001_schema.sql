@@ -14,7 +14,7 @@ create schema if not exists private;
 -- Enums
 -- ----------------------------------------------------------------------------
 do $$ begin
-  create type public.app_role as enum ('admin');
+  create type public.app_role as enum ('super_admin', 'admin', 'staff');
 exception when duplicate_object then null; end $$;
 
 do $$ begin

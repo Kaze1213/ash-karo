@@ -4,20 +4,18 @@ const { esc, attr, money, toast, formatDateTime } = c;
 
 const TRANSITIONS = {
   pending: ['confirmed', 'cancelled'],
-  confirmed: ['processing', 'packed', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
   processing: ['packed', 'cancelled'],
   packed: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
-  delivered: ['return_requested', 'refund_pending'],
-  return_requested: ['returned', 'delivered'],
-  returned: ['refund_pending'],
-  refund_pending: ['refunded'],
-  cancelled: [],
+  shipped: ['delivered', 'returned'],
+  delivered: ['returned'],
+  returned: ['refunded'],
+  cancelled: ['refunded'],
   refunded: []
 };
-const NOTIFY_EVENTS = ['confirmed', 'processing', 'packed', 'shipped', 'delivered', 'cancelled', 'return_requested', 'returned', 'refund_pending', 'refunded'];
-const EVENT_FOR_STATUS = { confirmed: 'confirmed', processing: 'processing', packed: 'packed', shipped: 'shipped', delivered: 'delivered', cancelled: 'cancelled', return_requested: 'return_requested', returned: 'returned', refund_pending: 'refund_pending', refunded: 'refunded' };
-const PAY_METHOD_LABEL = { created: 'Created', pending: 'Pending', paid: 'Paid', failed: 'Failed', refund_pending: 'Refund pending', refunded: 'Refunded' };
+const NOTIFY_EVENTS = ['confirmed', 'processing', 'packed', 'shipped', 'delivered', 'cancelled', 'return_requested', 'returned', 'refunded'];
+const EVENT_FOR_STATUS = { confirmed: 'confirmed', processing: 'processing', packed: 'packed', shipped: 'shipped', delivered: 'delivered', cancelled: 'cancelled', returned: 'returned', refunded: 'refunded' };
+const PAY_METHOD_LABEL = { created: 'Created', pending: 'Pending', paid: 'Paid', failed: 'Failed', refunded: 'Refunded' };
 
 export async function renderOrderDetail(orderId) {
   const rid = c.nextRenderId();
@@ -40,7 +38,7 @@ export async function renderOrderDetail(orderId) {
   const history = Array.isArray(order.order_status_history) ? order.order_status_history.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) : [];
   const addr = order.shipping_address || {};
   const transitions = TRANSITIONS[order.status] || [];
-  const canRecordRefund = ['paid', 'refund_pending'].includes(order.payment_status) && order.status !== 'refunded';
+  const canRecordRefund = order.payment_status === 'paid' && ['returned', 'cancelled'].includes(order.status);
   const units = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
   const total = Number(order.total_paise) || 0;
   const paymentStatus = order.payment_status || 'pending';
@@ -94,10 +92,10 @@ export async function renderOrderDetail(orderId) {
       '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
       '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="odStatusSave">UPDATE STATUS</button></div>' +
     '</form>';
-  } else if (transitions.includes('refunded')) {
-    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">This order is awaiting a refund. Record it with the Razorpay reference in the “Record refund” section below — that sets the order and payment status to Refunded.</p>';
+  } else if (canRecordRefund) {
+    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">The order is eligible for a refund. Process it in Razorpay first, then record the refund reference in the section below.</p>';
   } else {
-    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">' + (order.status === 'refunded' ? 'This order is fully closed — it was refunded and no further status changes are possible.' : 'This order is cancelled. Stock and coupon usage were released; no further status changes are possible.') + '</p>';
+    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">' + (order.status === 'refunded' ? 'This order is fully closed — it was refunded and no further status changes are possible.' : 'No further status changes are available for this order.') + '</p>';
   }
 
   const refundFormHtml = canRecordRefund
@@ -148,7 +146,7 @@ export async function renderOrderDetail(orderId) {
 
   const paymentsHtml = payments.length
     ? payments.map((p) => '<div class="adm-payment-block">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px"><strong>' + money(p.amount_paise || 0) + '</strong>' + c.badge(PAY_METHOD_LABEL[p.status] || p.status || '—', p.status === 'paid' ? 'paid' : p.status === 'failed' ? 'failed' : (p.status === 'refunded' || p.status === 'refund_pending') ? String(p.status) : 'pending') + '</div>' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px"><strong>' + money(p.amount_paise || 0) + '</strong>' + c.badge(PAY_METHOD_LABEL[p.status] || p.status || '—', p.status === 'paid' ? 'paid' : p.status === 'failed' ? 'failed' : p.status === 'refunded' ? 'refunded' : 'pending') + '</div>' +
         '<dl class="adm-kv">' +
           '<div><dt>Provider</dt><dd>' + esc(p.provider || 'razorpay') + (p.method ? ' · ' + esc(p.method) : '') + '</dd></div>' +
           '<div><dt>Order ID</dt><dd>' + (p.provider_order_id ? '<code>' + esc(p.provider_order_id) + '</code>' : '<span class="adm-muted">Not created</span>') + '</dd></div>' +
@@ -248,11 +246,11 @@ export async function renderOrderDetail(orderId) {
         opts.courier = courier; opts.tracking = tracking; if (url) opts.tracking_url = url;
       }
       let msg = 'Change the status from ' + c.statusLabel(order.status) + ' to ' + c.statusLabel(next) + '? Every status change is timestamped in the order history.';
-      if (next === 'cancelled') msg = 'Cancel this order? Reserved stock will be released and coupon usage restored. If payment was captured, the payment moves to Refund pending until you record the refund.';
+      if (next === 'cancelled') msg = 'Cancel this order? The existing database helper restores stock and releases coupon usage. If payment was captured, process the refund in Razorpay after the return/cancellation decision, then record it here.';
       else if (next === 'shipped') msg = 'Mark as shipped via ' + opts.courier + ' · tracking ' + opts.tracking + '? The customer will see this tracking information.';
       else if (next === 'delivered') msg = 'Mark this order as delivered? Only do this once the customer has actually received it.';
       else if (next === 'confirmed') msg = 'Confirm this order? Only paid orders can be confirmed.';
-      else if (next === 'refund_pending') msg = 'Move this order to Refund pending? You will still need to process the refund in Razorpay and record the reference here.';
+
       const ok = await c.confirmModal({ title: 'Update order status', message: msg, confirmLabel: 'MARK ' + String(c.statusLabel(next)).toUpperCase() });
       if (!ok) return;
       const btn = v.querySelector('#odStatusSave');

@@ -10,6 +10,34 @@ const TRUST_ICONS = [ICONS.shield, ICONS.refresh, ICONS.star, ICONS.truck];
 const HERO_IMAGE = '/assets/home-hero.jpg';
 const HERO_IMAGE_ALT = 'Model wearing a black oversized T-shirt and light cargo trousers against a concrete wall';
 
+const DEFAULT_HERO = {
+  kicker: 'PREMIUM LOOK. AFFORDABLE PRICES.',
+  title_line1: 'STYLE THAT',
+  title_line2: 'DEFINES YOU',
+  subtitle: 'Everyday essentials. Modern fits. Honest prices.',
+  primary_cta: { label: 'SHOP NOW', href: 'shop.html' },
+  secondary_cta: { label: 'NEW ARRIVALS', href: 'shop.html?sort=newest' }
+};
+
+function normalizeHeroSettings(value) {
+  const saved = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const normalizeCta = (value, fallback) => {
+    const cta = value && typeof value === 'object' ? value : {};
+    if (cta.hidden === true) return { label: '', href: '', hidden: true };
+    return {
+      label: String(cta.label || '').trim() || fallback.label,
+      href: String(cta.href || '').trim() || fallback.href,
+      hidden: false
+    };
+  };
+  return {
+    ...DEFAULT_HERO,
+    ...saved,
+    primary_cta: normalizeCta(saved.primary_cta, DEFAULT_HERO.primary_cta),
+    secondary_cta: normalizeCta(saved.secondary_cta, DEFAULT_HERO.secondary_cta)
+  };
+}
+
 function heroHtml(h) {
   const imgUrl = h.image_url || HERO_IMAGE;
   const imgAlt = h.image_url ? (h.image_alt || '') : HERO_IMAGE_ALT;
@@ -55,10 +83,9 @@ function storyHtml(s) {
   const media = s.image_url
     ? picture(s.image_url, { alt: s.image_alt || 'Ashcollection editorial', eager: false })
     : '<div class="editorial-art editorial-art--story" aria-hidden="true"><span>ASH<i>.</i></span></div>';
-  return '<section class="story" id="story" aria-labelledby="storyHeading"><div class="container story__grid">' +
+  return '<section class="story" id="story" aria-label="Our story"><div class="container story__grid">' +
     '<div class="story__media">' + media + '<p class="story__tag"><span></span>The Ashcollection edit</p></div>' +
     '<div class="story__copy"><p class="eyebrow">' + esc(s.eyebrow || 'Our story') + '</p>' +
-    '<h2 class="story__title" id="storyHeading">' + esc(s.title || 'MODERN ESSENTIALS, HONESTLY PRICED') + '<span class="accent">.</span></h2>' +
     (s.lead ? '<p class="story__lead">' + esc(s.lead) + '</p>' : '') +
     (s.body ? '<p class="story__body">' + esc(s.body) + '</p>' : '') +
     (Array.isArray(s.values) && s.values.length ? '<dl class="story__values">' + s.values.map((v) => '<div class="story__value"><dt>' + esc(v.title || '') + '</dt><dd>' + esc(v.text || '') + '</dd></div>').join('') + '</dl>' : '') +
@@ -104,10 +131,11 @@ async function boot() {
   const main = $('#main');
   if (!Store.api) {
     main.innerHTML = '<div class="container section">' + errorBlock(Store.initError || 'The store is not connected to its backend yet.', 'data-retry') + '</div>';
+    document.body.removeAttribute('data-home-hero-pending');
     $('[data-retry]')?.addEventListener('click', () => location.reload());
     return;
   }
-  const hero = Store.setting('home.hero', {});
+  const hero = normalizeHeroSettings(Store.setting('home.hero', null));
   const sectionsCfg = Store.setting('home.sections', {});
   const order = Array.isArray(sectionsCfg.order) ? sectionsCfg.order : ['categories', 'featured', 'new', 'story', 'trust', 'newsletter'];
   const enabled = sectionsCfg.enabled || {};
@@ -122,6 +150,7 @@ async function boot() {
     else if (key === 'newsletter') parts.push(newsletterHtml());
   }
   main.innerHTML = heroHtml(hero) + parts.join('');
+  document.body.removeAttribute('data-home-hero-pending');
 
   // Load real catalogue data for the product sections.
   const [featured, fresh] = await Promise.allSettled([
@@ -150,4 +179,9 @@ async function boot() {
   });
 }
 
-boot().catch((err) => { console.error(err); const main = $('#main'); if (main) main.innerHTML = '<div class="container section">' + errorBlock(err.message, 'data-retry') + '</div>'; });
+boot().catch((err) => {
+  console.error(err);
+  const main = $('#main');
+  if (main) main.innerHTML = '<div class="container section">' + errorBlock(err.message, 'data-retry') + '</div>';
+  document.body.removeAttribute('data-home-hero-pending');
+});

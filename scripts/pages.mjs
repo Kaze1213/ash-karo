@@ -34,8 +34,8 @@ export const PAGES = [
   },
   {
     file: 'cart.html', page: 'cart', module: 'cart.js', css: ['checkout'], noindex: true,
-    title: 'Your Bag | Ashcollection',
-    description: 'Review the pieces in your bag before checkout.'
+    title: 'Your Cart | Ashcollection',
+    description: 'Review product images, quantities, prices and your order total before checkout.'
   },
   {
     file: 'checkout.html', page: 'checkout', module: 'checkout.js', css: ['checkout'], noindex: true,
@@ -172,6 +172,7 @@ export function layout({ title, description, canonical, noindex, ogImage, siteUr
   <script src="/vendor/supabase.js" defer></script>
   <script src="/js/config.js"></script>
   <script type="module" src="/js/prod/pages/${scripts}" defer></script>
+  <noscript><style>body[data-home-hero-pending] .hero__copy { visibility: visible !important; }</style></noscript>
 </head>
 <body ${bodyAttrs || ''}>
 ${body}
@@ -182,7 +183,9 @@ ${body}
 
 export function pageToHtml(page, { siteUrl = '' } = {}) {
   const canonical = siteUrl ? (page.file === 'index.html' ? siteUrl + '/' : siteUrl + '/' + page.file) : '';
-  const bodyAttrs = `data-page="${page.page}"` + (page.policy ? ` data-policy="${page.policy}"` : '');
+  const bodyAttrs = `data-page="${page.page}"` +
+    (page.policy ? ` data-policy="${page.policy}"` : '') +
+    (page.page === 'home' ? ' data-home-hero-pending' : '');
   return layout({
     title: page.title, description: page.description, canonical, noindex: Boolean(page.noindex),
     siteUrl, css: assetCss(page), scripts: page.module, bodyAttrs,

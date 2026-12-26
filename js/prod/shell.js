@@ -23,21 +23,16 @@ function homeAnnouncements() {
 function renderAnnouncement() {
   const anns = homeAnnouncements();
   if (document.body.dataset.page === 'home') {
-    // The editorial homepage hero stays clean unless the store owner adds
-    // announcements in Admin → Homepage → Announcements.
+    // Keep the homepage announcement strip directly below the primary navigation.
     if (!anns.length) return '';
-    return '<div class="offer-slider" data-offer-slider aria-label="Store offers">' +
+    return '<div class="offer-slider" data-offer-slider role="region" aria-roledescription="carousel" aria-label="Store announcements">' +
       '<div class="container offer-slider__inner">' +
-      '<button class="offer-nav offer-nav--prev" type="button" data-offer-prev aria-label="Previous announcement">' + ICONS.arrowLeft + '</button>' +
-      '<div class="offer-slider__viewport"><div class="offer-slider__track" data-offer-track>' +
-      anns.map((a) => '<div class="offer-slide"><span class="offer-slide__text">' + esc(a.text) + '</span>' +
+      (anns.length > 1 ? '<button class="offer-nav offer-nav--prev" type="button" data-offer-prev aria-label="Previous announcement">' + ICONS.arrowLeft + '</button>' : '') +
+      '<div class="offer-slider__viewport"><div class="offer-slider__track" data-offer-track aria-live="off">' +
+      anns.map((a, i) => '<div class="offer-slide" role="group" aria-roledescription="slide" aria-label="Announcement ' + (i + 1) + ' of ' + anns.length + '"><span class="offer-slide__text">' + esc(a.text) + '</span>' +
         (a.link_label && a.link_href ? '<a class="offer-slide__link" href="' + attr(a.link_href) + '">' + esc(a.link_label) + ' ' + ICONS.arrow + '</a>' : '') + '</div>').join('') +
       '</div></div>' +
-      '<div class="offer-controls">' +
-      '<button class="offer-toggle" type="button" data-offer-toggle aria-label="Pause announcements" aria-pressed="false"><span class="icon-pause" aria-hidden="true">II</span><span class="icon-play" aria-hidden="true">&#9654;</span></button>' +
-      '<div class="offer-dots" role="tablist" aria-label="Announcements">' + anns.map((_, i) => '<button class="offer-dot" type="button" role="tab" data-offer-dot="' + i + '" aria-label="Announcement ' + (i + 1) + '"' + (i === 0 ? ' aria-current="true"' : '') + '></button>').join('') + '</div>' +
-      '</div>' +
-      '<button class="offer-nav offer-nav--next" type="button" data-offer-next aria-label="Next announcement">' + ICONS.arrowRight + '</button>' +
+      (anns.length > 1 ? '<button class="offer-nav offer-nav--next" type="button" data-offer-next aria-label="Next announcement">' + ICONS.arrowRight + '</button>' : '') +
       '</div></div>';
   }
   const first = anns[0];
@@ -86,15 +81,15 @@ function renderHeader(active) {
       : '';
     return '<a href="' + attr(l.href) + '" data-nav="' + attr(l.key) + '"' + activeAttr + '><span>' + esc(l.label) + '</span><span aria-hidden="true">' + ICONS.arrow + '</span></a>' + sub;
   }).join('');
-  return renderAnnouncement() +
-    '<header class="site-header' + (overlay ? ' site-header--overlay' : '') + '" data-site-header>' +
+  const announcementHtml = renderAnnouncement();
+  const headerHtml = '<header class="site-header' + (overlay ? ' site-header--overlay' : '') + '" data-site-header>' +
     '<div class="header__inner">' +
     '<a class="brand" href="index.html" aria-label="' + attr(profileName()) + ' home">' + BRAND_SVG + '</a>' +
     '<nav class="main-nav" aria-label="Primary"><ul class="main-nav__list">' + navHtml + '</ul></nav>' +
     '<div class="header-actions">' +
     '<button class="icon-btn header-search" type="button" data-open-search aria-label="Search ' + attr(profileName()) + '" aria-haspopup="dialog">' + ICONS.search + '</button>' +
     '<a class="icon-btn header-account" href="login.html" data-account-link aria-label="Sign in or create an account" title="Sign in or create an account">' + ICONS.user + '<span class="sr-only" data-account-label="header">SIGN IN</span></a>' +
-    '<a class="header-bag" href="cart.html" data-cart-link aria-label="Bag, 0 items"><span>Bag</span><span class="header-bag__count">(<span data-cart-count>0</span>)</span></a>' +
+    '<a class="header-bag" href="cart.html" data-cart-link aria-label="Cart, 0 items"><span>Cart</span><span class="header-bag__count">(<span data-cart-count>0</span>)</span></a>' +
     '<button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">' + ICONS.menu + '</button>' +
     '</div></div></header>' +
     '<div class="mobile-menu" id="mobileMenu" hidden role="dialog" aria-modal="true" aria-label="Menu">' +
@@ -104,9 +99,10 @@ function renderHeader(active) {
     '<a class="mobile-menu__action" href="account.html" data-account-link>' + ICONS.user + '<span data-account-label="mobile">Sign in</span></a>' +
     '<a class="mobile-menu__action" href="track.html">' + ICONS.truck + '<span>Track order</span></a>' +
     '<button class="mobile-menu__action" type="button" data-open-wishlist>' + ICONS.heart + '<span>Wishlist</span><span class="mobile-menu__count" data-menu-wishlist-count>0</span></button>' +
-    '<a class="mobile-menu__action" href="cart.html">' + ICONS.bag + '<span>Your bag</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>' +
+    '<a class="mobile-menu__action" href="cart.html">' + ICONS.bag + '<span>Cart</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>' +
     '<p class="mobile-menu__note">Secure payments by Razorpay when online checkout is enabled.</p>' +
     '</div></div></div>';
+  return isHome ? headerHtml + announcementHtml : announcementHtml + headerHtml;
 }
 
 /* ------------------------------- footer ---------------------------------- */
@@ -139,7 +135,6 @@ function renderFooter() {
     cats.map((c) => '<li><a href="shop.html?category=' + encodeURIComponent(c.slug) + '">' + esc(c.name) + '</a></li>').join('') +
     '<li><a href="shop.html?sort=popular">Best sellers</a></li></ul></div>' +
     '<div class="footer-col"><h2>Help</h2><ul>' +
-    '<li><button type="button" data-open-size-guide>Size guide</button></li>' +
     '<li><a href="track.html">Track order</a></li><li><a href="faq.html">FAQs</a></li>' +
     '<li><a href="contact.html">Contact</a></li><li><a href="shipping-policy.html">Shipping</a></li><li><a href="returns-policy.html">Returns &amp; refunds</a></li></ul></div>' +
     '<div class="footer-col"><h2>Company</h2><ul>' +
@@ -162,27 +157,42 @@ function initOfferSlider() {
   if (!slider) return;
   const track = $('[data-offer-track]', slider);
   const slides = $$('.offer-slide', track);
-  const dots = $$('[data-offer-dot]', slider);
-  if (slides.length < 2) { slider.classList.add('is-single'); return; }
-  let index = 0; let paused = false; let timer = null;
+  if (!track || slides.length < 2) { slider.classList.add('is-single'); return; }
+
+  let index = 0;
+  let timer = null;
+  let hovered = false;
+  let focused = false;
+  const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   function go(i) {
     index = (i + slides.length) % slides.length;
     track.style.transform = 'translateX(-' + (index * 100) + '%)';
-    dots.forEach((d, di) => { if (di === index) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
   }
-  function start() { stop(); if (!paused) timer = setInterval(() => go(index + 1), 5200); }
-  function stop() { if (timer) clearInterval(timer); timer = null; }
+  function stop() {
+    if (timer) window.clearInterval(timer);
+    timer = null;
+  }
+  function start() {
+    stop();
+    if (!hovered && !focused && !reducedMotion && !document.hidden) {
+      timer = window.setInterval(() => go(index + 1), 5200);
+    }
+  }
+
   $('[data-offer-prev]', slider)?.addEventListener('click', () => { go(index - 1); start(); });
   $('[data-offer-next]', slider)?.addEventListener('click', () => { go(index + 1); start(); });
-  dots.forEach((d) => d.addEventListener('click', () => { go(Number(d.dataset.offerDot)); start(); }));
-  $('[data-offer-toggle]', slider)?.addEventListener('click', (e) => {
-    paused = !paused; slider.classList.toggle('is-paused', paused);
-    e.currentTarget.setAttribute('aria-pressed', String(paused));
-    e.currentTarget.setAttribute('aria-label', paused ? 'Play announcements' : 'Pause announcements');
-    if (paused) stop(); else start();
+  slider.addEventListener('mouseenter', () => { hovered = true; stop(); });
+  slider.addEventListener('mouseleave', () => { hovered = false; start(); });
+  slider.addEventListener('focusin', () => { focused = true; stop(); });
+  slider.addEventListener('focusout', (event) => {
+    focused = Boolean(event.relatedTarget && slider.contains(event.relatedTarget));
+    if (!focused) start();
   });
-  slider.addEventListener('mouseenter', stop); slider.addEventListener('mouseleave', start);
-  slider.addEventListener('focusin', stop); slider.addEventListener('focusout', start);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+    else start();
+  });
   start();
 }
 
@@ -234,23 +244,6 @@ function trapFocus(container, event) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }
 
-/* ------------------------------- size guide ------------------------------- */
-function sizeGuideHtml(product, categorySlug) {
-  const guides = Store.setting('content.size_guides', []);
-  const list = Array.isArray(guides) ? guides : [];
-  const guide = list.find((g) => g && (g.category_slug === categorySlug || g.category === categorySlug || (product && g.product_id === product.id)));
-  if (!guide || !Array.isArray(guide.columns) || !guide.columns.length || !Array.isArray(guide.rows) || !guide.rows.length) {
-    return '<p class="modal-muted">A size chart has not been published yet. Please contact customer care for measurements before ordering.</p>';
-  }
-  return '<p class="modal-muted">' + esc(guide.note || 'Measurements are in centimetres unless stated otherwise.') + '</p>' +
-    '<div class="table-wrap"><table class="size-table"><thead><tr>' + guide.columns.map((c) => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
-    guide.rows.map((r) => '<tr>' + (Array.isArray(r) ? r : guide.columns.map((c) => r[c])).map((cell, i) => i === 0 ? '<th scope="row">' + esc(cell) + '</th>' : '<td>' + esc(cell) + '</td>').join('') + '</tr>').join('') +
-    '</tbody></table></div>';
-}
-export function openSizeGuide(product, categorySlug) {
-  openModal({ title: 'Size guide', eyebrow: 'Find your fit', content: '<div class="modal-copy">' + sizeGuideHtml(product, categorySlug) + '</div>' + (product ? '<p class="modal-note"><a href="' + attr(productPath(product)) + '">Back to ' + esc(product.name) + '</a></p>' : '') });
-}
-
 /* ------------------------------- wishlist --------------------------------- */
 export async function openWishlist() {
   openModal({ title: 'Your wishlist', eyebrow: 'Saved pieces', content: loadingBlock('Loading your wishlist…') });
@@ -291,9 +284,9 @@ async function openQuickAdd(productId) {
     '<div class="option-block"><div class="option-head"><span class="option-label">Colour: <span data-qa-color>' + esc(state.color) + '</span></span></div><div class="color-swatches" data-qa-colors>' +
     product.colors.map((c) => '<button type="button" class="color-swatch' + (c.name === state.color ? ' is-active' : '') + '" data-qa-color-btn="' + attr(c.name) + '" aria-label="Colour ' + attr(c.name) + '" aria-pressed="' + (c.name === state.color) + '" style="--swatch:' + attr(c.hex) + '"><span></span></button>').join('') +
     '</div></div>' +
-    '<div class="option-block"><div class="option-head"><span class="option-label">Size</span><button type="button" class="text-link" data-open-size-guide-inline>Size guide</button></div><div class="size-grid size-grid--compact" data-qa-sizes></div></div>' +
+    '<div class="option-block"><div class="option-head"><span class="option-label">Size</span></div><div class="size-grid size-grid--compact" data-qa-sizes></div></div>' +
     '<div class="field-error" data-qa-error role="alert" hidden></div>' +
-    '<button type="button" class="btn btn--dark btn--block" data-qa-add>ADD TO BAG</button>' +
+    '<button type="button" class="btn btn--dark btn--block" data-qa-add>ADD TO CART</button>' +
     '<a class="quick-add__link" href="' + attr(productPath(product)) + '">View full details ' + ICONS.arrow + '</a>' +
     '</div></div>';
   openModal({ title: 'Quick add', content, onReady(body) {
@@ -313,7 +306,6 @@ async function openQuickAdd(productId) {
       if (cb) { state.color = cb.dataset.qaColorBtn; $$('[data-qa-color-btn]', body).forEach((b) => { const on = b === cb; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); }); renderSizes(); return; }
       const sb = e.target.closest('[data-qa-size]');
       if (sb && !sb.disabled) { state.size = sb.dataset.qaSize; $$('[data-qa-size]', body).forEach((b) => { const on = b === sb; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); }); return; }
-      if (e.target.closest('[data-open-size-guide-inline]')) { openSizeGuide(product, product.category?.slug); return; }
       const add = e.target.closest('[data-qa-add]');
       if (add) {
         const err = $('[data-qa-error]', body);
@@ -322,7 +314,7 @@ async function openQuickAdd(productId) {
         if (!v || v.stock <= 0) { err.textContent = 'That size is out of stock.'; err.hidden = false; return; }
         Store.addToCart(v.id, state.qty || 1);
         closeModal();
-        toast('Added to your bag.', { href: 'cart.html', label: 'VIEW BAG' });
+        toast('Added to cart.', { href: 'cart.html', label: 'VIEW CART' });
       }
     });
   } });
@@ -425,7 +417,6 @@ export async function initShell(active) {
     if (t.closest('[data-open-search]')) { e.preventDefault(); setMenu(false); openSearch(); return; }
     if (t.closest('[data-close-search]')) { closeSearch(); return; }
     if (t.closest('[data-open-wishlist]')) { e.preventDefault(); setMenu(false); openWishlist(); return; }
-    if (t.closest('[data-open-size-guide]')) { e.preventDefault(); openSizeGuide(null, null); return; }
     if (t.closest('[data-close-modal]')) { closeModal(); return; }
     const wish = t.closest('[data-wishlist]');
     if (wish) { e.preventDefault(); await Store.toggleWishlist(wish.getAttribute('data-wishlist')); Store.markWishlistButtons(); return; }

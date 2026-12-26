@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
   const { data: order, error } = await admin.from("orders")
-    .select("id, order_number, user_id, guest_token, status, payment_status, total_paise, full_name, email, phone, reservation_expires_at")
+    .select("id, order_number, user_id, guest_token, status, payment_status, total_paise, customer_name, customer_email, customer_phone, shipping_name, shipping_phone, reservation_expires_at")
     .eq("id", orderId).maybeSingle();
   if (error || !order) return json({ ok: false, error: "ORDER_NOT_FOUND" }, 404);
 
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   }
   if (!authorised) return json({ ok: false, error: "ORDER_NOT_FOUND" }, 404);
 
-  if (order.payment_status !== "pending" || order.status !== "pending") {
+  if (order.payment_status !== "pending" || order.status !== "Pending") {
     return json({ ok: false, error: "NOT_PAYABLE", message: "This order is not awaiting payment." }, 409);
   }
   if (order.reservation_expires_at && new Date(order.reservation_expires_at).getTime() < Date.now()) {
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
 
   // Reuse an existing pending Razorpay order for this order (idempotent retries).
   const { data: existing } = await admin.from("payments")
-    .select("id, provider_order_id, status").eq("order_id", order.id).eq("status", "pending")
+    .select("id, provider_order_id, status").eq("order_id", order.id).eq("status", "created")
     .not("provider_order_id", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   let rzpOrderId: string | null = existing?.provider_order_id || null;
@@ -84,10 +84,10 @@ Deno.serve(async (req) => {
       .select("id").eq("order_id", order.id).eq("status", "created")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (attempt?.id) {
-      await admin.from("payments").update({ provider_order_id: rzpOrderId, status: "pending" }).eq("id", attempt.id);
+      await admin.from("payments").update({ provider_order_id: rzpOrderId, status: "created" }).eq("id", attempt.id);
     } else {
       await admin.from("payments").insert({
-        order_id: order.id, provider_order_id: rzpOrderId, amount_paise: order.total_paise, status: "pending",
+        order_id: order.id, provider_order_id: rzpOrderId, amount_paise: order.total_paise, status: "created",
       });
     }
   }
@@ -100,7 +100,11 @@ Deno.serve(async (req) => {
     currency: "INR",
     name: "Ashcollection",
     description: "Order " + order.order_number,
-    prefill: { name: order.full_name || "", email: order.email || "", contact: order.phone || "" },
+    prefill: {
+      name: order.shipping_name || order.customer_name || "",
+      email: order.customer_email || "",
+      contact: order.shipping_phone || order.customer_phone || "",
+    },
     notes: { order_id: order.id, order_number: order.order_number },
   });
 });

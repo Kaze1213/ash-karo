@@ -4,7 +4,7 @@ const { esc, attr, toast, SLUG_RE, slugify } = c;
 
 export async function renderCategories() {
   const rid = c.nextRenderId();
-  c.setTitle('Categories', 'Storefront navigation and catalogue filters');
+  c.setTitle('Categories', 'Homepage photo tiles and shop navigation. The first 3 active categories by sort order appear on the homepage.');
   c.setActiveNav('categories');
   c.loadingView('Loading categories…');
   let categories = [];
@@ -32,11 +32,11 @@ export async function renderCategories() {
           '<div class="adm-field adm-field--full"><label for="catDesc">Short description</label><textarea class="adm-textarea" id="catDesc" name="description" maxlength="200" rows="2" placeholder="Shown on the homepage category card (optional).">' + esc(cat.description || '') + '</textarea><p class="adm-field__error" data-err="description" hidden></p></div>' +
           '<div class="adm-field"><label for="catOrder">Sort order</label><input class="adm-input" id="catOrder" name="sort_order" type="number" step="1" min="0" max="9999" value="' + attr(String(cat.sort_order)) + '"><p class="adm-field__hint">Lower numbers appear first.</p><p class="adm-field__error" data-err="sort_order" hidden></p></div>' +
           '<div class="adm-field"><span class="adm-label">Visibility</span><label class="adm-check"><input type="checkbox" id="catActive" name="is_active"' + (cat.is_active !== false ? ' checked' : '') + '><span>Active<small class="adm-muted" style="display:block">Inactive categories are hidden from the storefront.</small></span></label><label class="adm-check"><input type="checkbox" id="catNav" name="show_in_nav"' + (cat.show_in_nav !== false ? ' checked' : '') + '><span>Show in navigation<small class="adm-muted" style="display:block">Adds a link to the header menu (max 6 shown).</small></span></label></div>' +
-          '<div class="adm-field adm-field--full"><span class="adm-label">Category image (optional)</span>' +
+          '<div class="adm-field adm-field--full"><span class="adm-label">Homepage card image (optional)</span>' +
             '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
               '<div id="catImgPreview" style="width:72px;height:90px;border:1px solid var(--line);background:var(--soft);display:grid;place-items:center;overflow:hidden;flex:0 0 auto">' + (image ? '<img src="' + attr(image) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '<span class="adm-small adm-muted">None</span>') + '</div>' +
               '<div style="flex:1;min-width:200px"><label class="sr-only" for="catImgFile">Upload category image</label><input type="file" id="catImgFile" accept="image/jpeg,image/png,image/webp">' +
-                '<p class="adm-field__hint" id="catImgHint">JPG, PNG or WebP, max 5 MB. Use a real photographed or brand asset — no stock or AI images. If none is set, the category card shows a typographic tile.</p>' +
+                '<p class="adm-field__hint" id="catImgHint">This photo appears on the homepage category card. JPG, PNG or WebP, max 5 MB. Upload the image, then click SAVE CHANGES. Without a photo, the card shows its numbered artwork.</p>' +
                 (image ? '<button type="button" class="adm-btn adm-btn--xs" id="catImgRemove" style="margin-top:6px">REMOVE IMAGE</button>' : '') + '</div>' +
             '</div><p class="adm-field__error" data-err="image_url" hidden></p></div>' +
         '</div>' +
@@ -95,6 +95,7 @@ export async function renderCategories() {
             const first = form.elements[Object.keys(errors)[0]]; if (first && first.focus) first.focus();
             return;
           }
+          if (uploading) { c.markError(form, 'form', 'Wait for the homepage image upload to finish before saving.'); return; }
           saving = true; c.setBusy(saveBtn, true, 'SAVING…');
           try {
             await c.admin().saveCategory({
@@ -144,7 +145,7 @@ export async function renderCategories() {
     } catch (err) { c.setBusy(btn, false); c.toastErr(err); }
   }
 
-  const html = c.sectionHead('Categories', 'Categories power storefront navigation, homepage category cards and shop filters. Deleting is blocked while products still use a category.',
+  const html = c.sectionHead('Categories', 'Homepage images: edit a category and upload its Homepage card image. The first 3 active categories by sort order appear under “Explore our collection”. Deleting is blocked while products still use a category.',
       '<button type="button" class="adm-btn adm-btn--primary" id="catNew">ADD CATEGORY</button>') +
     c.mockNotice() +
     '<div class="adm-card"><div id="catTable"></div></div>';

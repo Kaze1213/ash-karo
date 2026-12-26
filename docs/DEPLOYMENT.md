@@ -19,45 +19,65 @@ verified by you on real infrastructure before accepting real orders.
 
 | Item | Needed for |
 | --- | --- |
-| Supabase account + new project (free tier works to start) | DB, Auth, Storage, Edge Functions |
-| Supabase CLI (`npm i -g supabase`, or `npx supabase`) | pushing migrations/functions.** [BLOCKED in build env]** |
+| Existing ASH Supabase project (do not create a replacement) | DB, Auth, Storage, Edge Functions |
+| Supabase CLI (`npm i -g supabase`, or `npx supabase`) | inspect/apply the additive compatibility migration and deploy functions after schema review |
 | Razorpay account (**test mode first**) | online payments |
 | Cloudflare account + GitHub repo access | Pages hosting |
 | Real business details: legal name, support email/phone, business address, socials, GSTIN (if applicable), confirmed shipping/returns/cancellation/privacy/terms text, approved size charts | store profile + policy pages (launch blockers) |
 | Real product photographs (JPEG/PNG/WebP, ≤ 5 MB each) | catalogue publishing (DB blocks publishing without them) |
 | Optional: Resend account + verified sender domain; Meta WhatsApp Cloud API app/template | email/WhatsApp notifications |
 
-If you don't have the Supabase CLI locally, you can run the SQL migrations by
-pasting `supabase/migrations/0001…0007` in order into the Supabase SQL Editor.
-Function deployment needs the CLI or Dashboard function editor.
+**Existing ASH Supabase project: do not run the old `0001…0007` bootstrap SQL.**
+Those files describe a separate clean-room schema and do not match the database
+already holding your products, orders, roles and inventory. They are now kept under
+`supabase/bootstrap-reference/` for reference only.
+
+For the existing project, first run the read-only reports in
+`supabase/EXISTING_PROJECT_PREFLIGHT.sql` and
+`supabase/EXISTING_PROJECT_MIGRATION_CHECK.sql`. The active migrations are ordered:
+`202612210001_existing_supabase_compat.sql` adds compatibility columns and admin
+support tables; `202612210002_existing_storefront_rpcs.sql` adds checkout, order,
+inventory and admin RPCs; `202612210003_existing_schema_repair.sql` is an idempotent
+repair guard for catalogue aliases and admin support objects if an earlier step was
+skipped or partially applied. All are additive. Do not deploy Edge Functions or
+enable checkout until the migration check confirms the required columns and RPCs
+exist. Function deployment needs the CLI or Dashboard function editor.
 
 ---
 
-## 1. Supabase project & database **[BLOCKED until credentials]**
+## 1. Existing Supabase project & database **[PREFLIGHT REQUIRED]**
 
-1. Create a project at https://supabase.com/dashboard (note the project ref, e.g.
-   `abcdefghijklmnop`; region closest to India, e.g. Mumbai/Singapore).
-2. Link and push (migrations are additive; there is nothing to delete):
+1. Use the existing ASH Supabase project. Do not create a replacement project and
+   do not overwrite its schema. Its migration history already contains
+   `20261218171105`, `20261218171208`, and `20261218171232`; the old numbered
+   bootstrap files did not come from that history.
+2. Run `supabase/EXISTING_PROJECT_PREFLIGHT.sql` once in SQL Editor and save the
+   single JSON result. It confirms the remaining RPC signatures, enum labels,
+   triggers, constraints, RLS policies and Storage state.
+3. After merging this compatibility branch, link the project and inspect migration
+   status before pushing:
 
    ```bash
    supabase login
-   supabase link --project-ref <project-ref>
-   supabase db push
+   supabase link --project-ref <your-existing-project-ref>
+   supabase migration list
    ```
 
-   Or SQL Editor: run `0001_schema.sql`, `0002_functions.sql`,
-   `0003_rls_grants.sql`, `0004_storage.sql`, `0005_seed.sql`,
-   `0006_admin_product_rpc.sql`, `0007_checks_and_helpers.sql` in that order.
-   All are safe on a fresh project; `0005` uses `on conflict do nothing`.
-3. Confirm:
-   * 24 tables in `public`, RLS enabled on every one.
-   * Storage buckets `product-images` and `site-assets` exist (public, 5 MB limit,
-     jpeg/png/webp) with four policies each.
-   * Function grants: `confirm_payment`, `fail_payment`,
-     `release_expired_reservations` executable only by `service_role`.
-4. Run **Dashboard → Advisors → Security Advisor** and resolve anything it reports
-   (see `docs/SECURITY_REVIEW.md` §7). Also run Database → Advisors → Performance
-   Advisor for index suggestions.
+   Confirm the pending migrations are the three timestamped existing-project
+   migrations above, in order. If any old `0001`–`0007` bootstrap migration appears,
+   stop: the local checkout is wrong or the archived files have been reintroduced.
+   Then run `supabase db push` after reviewing the CLI plan. These migrations add
+   columns, support tables, triggers and RPCs; stock reconciliation is narrowly
+   limited to untouched zero-quantity inventory rows with a positive legacy variant
+   stock mirror and no order/movement history. They do not drop existing products,
+   customers, roles, orders or storage objects.
+4. Compare the report against the existing project's real table columns,
+   enum labels, RPC signatures, triggers, RLS policies and buckets. Do not expect
+   the greenfield-only 24-table layout or `site-assets` bucket from the archived
+   reference schema.
+5. Only after the preflight has been reviewed and the compatibility branch approved,
+   apply the three ordered additive migrations. Then run Dashboard → Advisors → Security
+   Advisor and Database → Advisors → Performance Advisor.
 
 > If you later change schema: add a new migration file; never edit applied ones or
 > drop production data without explicit owner approval + backup.
@@ -135,8 +155,10 @@ rate limits/CAPTCHA as appropriate for your traffic.
 
 ## 4. First admin account (one-time, no public admin signup)
 
-The user must exist in Supabase Auth **and** have a row in `public.user_roles`
-with `role = 'admin'`. There is no UI/API to grant admin.
+The user must exist in Supabase Auth and have a row in `public.user_roles` with
+`role = 'super_admin'` or `role = 'admin'`. The current owner already has
+`super_admin`; do not insert a duplicate or downgrade that role. There is no UI/API
+to grant admin.
 
 1. Create the owner's account: either register at `https://<domain>/register.html`
    and click the confirmation email, or Dashboard → Authentication → Users → **Add
@@ -152,7 +174,7 @@ with `role = 'admin'`. There is no UI/API to grant admin.
    -- verify
    select u.id, u.email, r.role
    from auth.users u join public.user_roles r on r.user_id = u.id
-   where r.role = 'admin';
+   where r.role in ('super_admin', 'admin');
    ```
 
 4. Sign in at `https://<domain>/admin/` with that email/password. Customer accounts

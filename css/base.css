@@ -427,7 +427,7 @@ img {
 /* Offer slider (homepage) */
 .offer-slider {
   position: relative;
-  z-index: 90;
+  z-index: 70;
   height: var(--offer-h);
   overflow: hidden;
   background: var(--ink);
@@ -435,7 +435,16 @@ img {
   isolation: isolate;
 }
 
+.offer-slider__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
 .offer-slider__viewport {
+  flex: 1;
+  min-width: 0;
   height: 100%;
   overflow: hidden;
 }
@@ -443,7 +452,7 @@ img {
 .offer-slider__track {
   display: flex;
   height: 100%;
-  transition: transform 520ms var(--ease);
+  transition: transform 700ms cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: transform;
 }
 
@@ -453,18 +462,19 @@ img {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-width: 100%;
+  min-width: 0;
   height: 100%;
-  padding: 0 188px;
+  padding: 0 64px;
   white-space: nowrap;
 }
 
 .offer-slide__text {
+  min-width: 0;
   overflow: hidden;
   color: #fff;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   line-height: 1.4;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -478,9 +488,9 @@ img {
   padding-bottom: 2px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   color: #fff;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   line-height: 1.4;
   text-transform: uppercase;
   transition: color 0.2s ease, border-color 0.2s ease;
@@ -528,87 +538,17 @@ img {
   stroke-linejoin: round;
 }
 
-.offer-controls {
-  position: absolute;
-  top: 0;
-  right: 48px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 100%;
-}
-
-.offer-dots {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-}
-
-.offer-dot {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 36px;
-}
-
-.offer-dot span {
-  display: block;
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.36);
-  transition: width 0.25s ease, background-color 0.25s ease;
-}
-
-.offer-dot[aria-current='true'] span {
-  width: 15px;
-  background: #fff;
-}
-
-.offer-toggle {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 36px;
-  color: rgba(255, 255, 255, 0.72);
-  transition: color 0.2s ease;
-}
-
-.offer-toggle:hover {
-  color: #fff;
-}
-
-.offer-toggle svg {
-  width: 12px;
-  height: 12px;
-  fill: currentColor;
-}
-
-.offer-toggle .icon-play {
+.offer-slider.is-single .offer-nav {
   display: none;
-}
-
-.offer-slider.is-paused .offer-toggle .icon-pause {
-  display: none;
-}
-
-.offer-slider.is-paused .offer-toggle .icon-play {
-  display: block;
 }
 
 @media (max-width: 900px) {
   .offer-slide {
-    justify-content: flex-start;
-    padding: 0 132px 0 var(--gutter);
+    padding: 0 var(--gutter);
   }
 
   .offer-nav {
     display: none;
-  }
-
-  .offer-controls {
-    right: 6px;
   }
 }
 
@@ -619,16 +559,19 @@ img {
 
   .offer-slide {
     gap: 0;
-    padding: 6px 140px 6px 14px;
+    justify-content: center;
+    padding: 6px 14px;
     white-space: normal;
   }
 
   .offer-slide__text {
     display: -webkit-box;
+    max-width: 100%;
     overflow: hidden;
-    font-size: 9.5px;
-    letter-spacing: 0.1em;
-    line-height: 1.45;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    line-height: 1.35;
+    text-align: center;
     white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -637,13 +580,11 @@ img {
   .offer-slide__link {
     display: none;
   }
+}
 
-  .offer-dot[aria-current='true'] span {
-    width: 12px;
-  }
-
-  .offer-toggle {
-    width: 28px;
+@media (prefers-reduced-motion: reduce) {
+  .offer-slider__track {
+    transition: none;
   }
 }
 
@@ -2219,49 +2160,10 @@ img {
   stroke-linejoin: round;
 }
 
-/* Size guide + legal tables */
+/* Responsive tables used by legal and policy content */
 .table-wrap {
   margin-block: 14px 18px;
   overflow-x: auto;
-}
-
-.size-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  text-align: left;
-}
-
-.size-table caption {
-  margin-bottom: 7px;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-align: left;
-  text-transform: uppercase;
-}
-
-.size-table th,
-.size-table td {
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-}
-
-.size-table th {
-  background: var(--soft);
-  color: var(--ink-soft);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.size-table td {
-  color: var(--muted);
-  font-weight: 600;
 }
 
 .faq-list details {

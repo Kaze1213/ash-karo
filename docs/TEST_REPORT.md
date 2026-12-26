@@ -1,7 +1,14 @@
 # Test Report — what was executed, what is blocked
 
-Last run: 2026-12-21, branch `ash-production-build` (includes the owner-requested
+Last recorded baseline run: 2026-12-21, branch `ash-production-build` (includes the owner-requested
 storefront restyle; see §3.6).
+
+**Branch-specific status:** the test counts below are historical mock-build results,
+not a fresh run of the current existing-Supabase compatibility branch. The active
+migration set and payment/build compatibility tests have changed since that run.
+A GitHub Actions workflow has been added to re-run the Node test suite on this
+branch; live PostgreSQL, RLS, Storage, Edge Functions and Razorpay test-mode execution
+remain unverified until the owner runs the migration and test checklist.
 
 ## 1. Test environment
 
@@ -234,14 +241,14 @@ against the local mock build; console and page errors were empty at every viewpo
 
 | Item | Status | Why / what is needed |
 | --- | --- | --- |
-| Apply migrations `0001…0007` to Supabase | **BLOCKED** | no Supabase project/CLI/DB; run `supabase db push` (`docs/DEPLOYMENT.md` §1) |
-| Execute RLS/grants/functions/triggers in real Postgres | **BLOCKED / NOT TESTED** | no Postgres/Supabase; unit tests only read SQL text |
+| Apply the existing-project compatibility migration | **BLOCKED / NOT RUN** | existing DB schema is now known at table/column level; run the read-only preflight and review all RPC signatures before applying `202612210001_existing_supabase_compat.sql` |
+| Execute RLS/grants/functions/triggers in real Postgres | **BLOCKED / NOT TESTED** | the live project exists, but no SQL migration or runtime test has been executed from this branch; unit tests only read SQL text |
 | Supabase Security Advisor + Performance Advisor | **BLOCKED** | needs project access |
 | Live RLS tests with real anon/authenticated/service_role JWTs | **BLOCKED / NOT TESTED** | needs project; checklist in `docs/SECURITY_REVIEW.md` §7 |
 | Storage buckets/policies live (upload valid file, reject >5 MB / wrong MIME, anon denied) | **BLOCKED / NOT TESTED** | needs project storage |
 | Deploy & execute Edge Functions (Deno) | **BLOCKED / NOT TESTED** | no Deno/Supabase CLI; code reviewed + static tests only |
 | Live Auth: real signup confirmation email, reset email, sessions | **BLOCKED / NOT TESTED** | needs Supabase Auth + email; mock auth passes |
-| Live storefront against Supabase (`backend-live.js` REST queries, RPC calls, Storage uploads) | **BLOCKED / NOT TESTED** | never executed against a real project |
+| Live storefront against Supabase (`backend-live.js` REST queries, RPC calls, Storage uploads) | **BLOCKED / NOT TESTED** | never executed against the owner's existing project; remaining RPC contracts must be checked via `supabase/EXISTING_PROJECT_PREFLIGHT.sql` |
 | Razorpay test-mode: order create, hosted checkout, success/failure/cancel, refund, real webhook delivery, duplicate replay, wrong signature | **BLOCKED / NOT TESTED** | no Razorpay keys/webhook; signature math verified independently; mock payment only in tests |
 | Razorpay live payments | **BLOCKED — requires explicit owner approval** | off by default (`checkout.online_payments_enabled=false`, test mode on, `RAZORPAY_LIVE_APPROVED` unset) |
 | Notifications via Resend / WhatsApp | **BLOCKED / NOT TESTED** (unconfigured honest state verified in admin flow) | no provider credentials/verified sender/template |
