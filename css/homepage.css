@@ -177,7 +177,7 @@
   .ash-home .header-actions .ash-cart-link .cart-count[hidden] { font-size: 7.5px; }
   .ash-home .ash-hero { min-height: 374px; }
   .ash-home .ash-hero__slide img { object-position: 78% 50%; }
-  .ash-home .ash-hero__scrim { background: linear-gradient(90deg,rgba(8,9,10,.72) 0%,rgba(8,9,10,.48) 48%,rgba(8,9,10,.12) 100%); }
+  .ash-home .ash-hero__scrim { background: linear-gradient(90deg,#08090a 0%,#08090a 42%,rgba(8,9,10,.94) 58%,rgba(8,9,10,.22) 88%,rgba(8,9,10,0) 100%); }
   .ash-home .ash-hero__content { align-items: center; padding-top: 34px; padding-bottom: 86px; }
   .ash-home .ash-hero__copy { width: min(100%,330px); }
   .ash-home .ash-hero__eyebrow { margin-bottom: 10px; font-size: 8px; letter-spacing: .13em; }
