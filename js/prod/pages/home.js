@@ -69,17 +69,22 @@ function heroHtml(h) {
   const kicker = h.kicker ? '<p class="hero__kicker">' + esc(h.kicker) + '</p>' : '';
   const sub = h.subtitle ? '<p class="hero__sub">' + esc(h.subtitle) + '</p>' : '';
   const text = h.text ? '<p class="hero__text">' + esc(h.text) + '</p>' : '';
-  const rule = (h.subtitle || h.text) ? '<span class="hero__rule" aria-hidden="true"></span>' : '';
   const tag = h.tag ? '<span class="hero__tag"><span class="dot"></span>' + esc(h.tag) + '</span>' : '';
+  const indicator = '<div class="ash-hero__indicator" aria-label="Hero slide indicator">' +
+    '<span class="ash-hero__count">01 / 04</span>' +
+    '<div class="ash-hero__dots" aria-hidden="true">' +
+      '<span class="ash-hero__dot is-active"></span><span class="ash-hero__dot"></span>' +
+      '<span class="ash-hero__dot"></span><span class="ash-hero__dot"></span>' +
+    '</div><div class="ash-hero__progress" aria-hidden="true"><i></i></div></div>';
   return '<section class="hero ash-hero" aria-labelledby="heroTitle">' +
     '<div class="hero__art">' + art + tag + '</div>' +
     '<div class="hero__inner"><div class="hero__copy">' + kicker +
-    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'FIND YOUR') + '</span><span class="hero__line">' + esc(h.title_line2 || 'STYLE') + '<span class="hero__dot">.</span></span></h1>' +
-    rule + sub + text +
+    '<h1 class="hero__title" id="heroTitle"><span class="hero__line">' + esc(h.title_line1 || 'FIND YOUR') + '</span> <span class="hero__line">' + esc(h.title_line2 || 'STYLE') + '<span class="hero__dot">.</span></span></h1>' +
+    sub + text +
     '<div class="hero__actions">' +
     (h.primary_cta?.label ? '<a class="btn btn--white btn--lg" href="' + attr(h.primary_cta.href || 'shop.html') + '">' + esc(h.primary_cta.label) + ' ' + ICONS.arrow + '</a>' : '') +
     (h.secondary_cta?.label ? '<a class="btn btn--ghost-light btn--lg" href="' + attr(h.secondary_cta.href || 'shop.html?sort=newest') + '">' + esc(h.secondary_cta.label) + '</a>' : '') +
-    '</div></div></div></section>';
+    '</div></div></div>' + indicator + '</section>';
 }
 
 function categoryInitials(name) {
@@ -87,18 +92,39 @@ function categoryInitials(name) {
 }
 
 function quickBrowseHtml() {
-  const cats = Store.categories.slice(0, 3);
-  if (!cats.length) return '';
-  return '<section class="ash-audience" aria-label="Quick category filters"><div class="container ash-audience__track">' +
-    cats.map((c) => {
-      const avatar = c.image_url
-        ? picture(c.image_url, { alt: c.name + ' category', eager: false })
-        : '<span class="ash-audience-card__initials" aria-hidden="true">' + esc(categoryInitials(c.name)) + '</span>';
-      return '<a class="ash-audience-card" href="shop.html?category=' + encodeURIComponent(c.slug) + '">' +
-        '<span class="ash-audience-card__avatar">' + avatar + '</span>' +
-        '<span class="ash-audience-card__copy"><strong>' + esc(c.name) + '</strong><small>Explore collection</small></span>' +
-        '<span class="ash-audience-card__badge">EXPLORE</span></a>';
-    }).join('') + '</div></section>';
+  const shortcuts = [
+    { initial: 'N', title: 'NEW ARRIVALS', subtitle: 'Freshly added pieces', badge: 'NEW', href: 'shop.html?sort=newest' },
+    { initial: 'F', title: 'FEATURED', subtitle: 'Curated essentials', badge: 'HOT', href: 'shop.html?featured=1' },
+    { initial: 'A', title: 'ALL PIECES', subtitle: 'Browse the collection', badge: 'ALL', href: 'shop.html' }
+  ];
+  return '<section class="ash-audience" aria-label="Quick shopping filters"><div class="container ash-audience__track">' +
+    shortcuts.map((item) => '<a class="ash-audience-card" href="' + attr(item.href) + '">' +
+      '<span class="ash-audience-card__avatar"><span class="ash-audience-card__initials" aria-hidden="true">' + item.initial + '</span></span>' +
+      '<span class="ash-audience-card__copy"><strong>' + item.title + '</strong><small>' + item.subtitle + '</small></span>' +
+      '<span class="ash-audience-card__badge">' + item.badge + '</span></a>'
+    ).join('') + '</div></section>';
+}
+
+const CATEGORY_SUBTITLES = {
+  shirts: 'Classic & Casual',
+  shirt: 'Classic & Casual',
+  jeans: 'Denim & Cargo',
+  pants: 'Denim & Cargo',
+  tshirts: 'Oversized & Graphic',
+  't-shirts': 'Oversized & Graphic',
+  oversized: 'Relaxed Streetwear',
+  cargo: 'Utility & Streetwear',
+  bottomwear: 'Everyday Bottoms',
+  jacket: 'Winter & Streetwear',
+  hoodie: 'Fleece & Streetwear',
+  accessories: 'Finishing Touches'
+};
+
+function categorySubtitle(category) {
+  const description = String(category.description || '').trim();
+  if (description && !/^explore(?: the)? collection$/i.test(description)) return description;
+  const key = String(category.slug || '').trim().toLowerCase();
+  return CATEGORY_SUBTITLES[key] || 'Everyday essentials';
 }
 
 function categoriesHtml() {
@@ -111,9 +137,9 @@ function categoriesHtml() {
       const media = c.image_url
         ? picture(c.image_url, { alt: c.name + ' collection', eager: false })
         : '<span class="ash-category-placeholder" aria-hidden="true">' + esc(categoryInitials(c.name)) + '</span>';
-      const subtitle = String(c.description || 'Explore the collection').trim();
+      const subtitle = categorySubtitle(c);
       return '<a class="ash-category-card" href="shop.html?category=' + encodeURIComponent(c.slug) + '">' +
-        '<span class="ash-category-card__media">' + media + '</span><span class="ash-category-card__badge">EXPLORE</span>' +
+        '<span class="ash-category-card__media">' + media + '</span><span class="ash-category-card__badge">Explore</span>' +
         '<span class="ash-category-card__footer"><span><strong>' + esc(c.name) + '</strong><small>' + esc(subtitle) + '</small></span>' +
         '<span class="ash-category-card__arrow" aria-hidden="true">›</span></span></a>';
     }).join('') + '</div></div></section>';
@@ -148,9 +174,7 @@ function storyHtml(s) {
     (s.body ? '<p class="story__body">' + esc(s.body) + '</p>' : '') +
     (Array.isArray(s.values) && s.values.length ? '<dl class="story__values">' + s.values.map((v) => '<div class="story__value"><dt>' + esc(v.title || '') + '</dt><dd>' + esc(v.text || '') + '</dd></div>').join('') + '</dl>' : '') +
     (s.cta_label ? '<div class="story__actions"><a class="btn btn--dark" href="' + attr(s.cta_href || 'shop.html') + '">' + esc(s.cta_label) + ' ' + ICONS.arrow + '</a></div>' : '') +
-    '</div></div>' +
-    '<div class="ash-hero__indicator" aria-label="Hero progress"><span>01 / 01</span><span class="ash-hero__dot" aria-hidden="true"></span><span class="ash-hero__progress" aria-hidden="true"><i></i></span></div>' +
-    '</section>';
+    '</div></div></section>';
 }
 
 function trustHtml() {
@@ -187,9 +211,18 @@ function renderGrid(el, products, emptyText, link) {
   Store.markWishlistButtons(el);
 }
 
+function applyHomepageBrand() {
+  const brand = $('.site-header .brand');
+  if (!brand || brand.dataset.homeBrandReady === 'true') return;
+  brand.dataset.homeBrandReady = 'true';
+  brand.classList.add('brand--home');
+  brand.innerHTML = '<span class="brand__wordmark">ASH</span><span class="brand__descriptor">COLLECTION &amp; JEANS</span>';
+}
+
 async function boot() {
   await Store.init();
   await initShell('home');
+  applyHomepageBrand();
   const main = $('#main');
   if (!Store.api) {
     main.innerHTML = '<div class="container section">' + errorBlock(Store.initError || 'The store is not connected to its backend yet.', 'data-retry') + '</div>';

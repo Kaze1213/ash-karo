@@ -17,13 +17,17 @@ function profileName() { return profile().name || 'Ashcollection'; }
 /* ------------------------------- header ---------------------------------- */
 function homeAnnouncements() {
   const raw = Store.setting('home.announcements', []);
-  return Array.isArray(raw) ? raw.filter((a) => a && a.text) : [];
+  const saved = Array.isArray(raw) ? raw.filter((a) => a && a.text) : [];
+  if (saved.length) return saved;
+  return document.body.dataset.page === 'home'
+    ? [{ text: 'FREE SHIPPING ON ORDERS OVER ₹1999 • SHOP NEW ARRIVALS' }]
+    : [];
 }
 
 function renderAnnouncement() {
   const anns = homeAnnouncements();
   if (document.body.dataset.page === 'home') {
-    // Keep the homepage announcement strip directly below the primary navigation.
+    // Keep the homepage announcement strip directly above the primary navigation.
     if (!anns.length) return '';
     return '<div class="offer-slider" data-offer-slider role="region" aria-roledescription="carousel" aria-label="Store announcements">' +
       '<div class="container offer-slider__inner">' +

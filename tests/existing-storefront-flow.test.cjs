@@ -105,6 +105,11 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   assert.match(homePage, /primary_cta: \{ label: 'SHOP COLLECTION'/);
   assert.match(homePage, /secondary_cta: \{ label: 'DISCOVER NOW'/);
   assert.match(homePage, /normalizeLegacyHeroCopy\(raw\)/);
+  const heroBlock = homePage.slice(homePage.indexOf('function heroHtml'), homePage.indexOf('function categoryInitials'));
+  assert.match(heroBlock, /01 \/ 04/);
+  assert.match(heroBlock, /ash-hero__dots/);
+  assert.doesNotMatch(homePage.slice(homePage.indexOf('function storyHtml'), homePage.indexOf('function trustHtml')), /ash-hero__indicator/);
+  assert.match(homePage, /brand__descriptor/);
   assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
   assert.match(homePage, /hidden === true/);
   assert.match(homePage, /removeAttribute\('data-home-hero-pending'\)/);
@@ -141,6 +146,10 @@ test('reference homepage layout remains connected to live Admin and Supabase con
   assert.match(homePage, /Store\.setting\('home\.trust', \[\]\)/);
   assert.match(homePage, /Store\.categories\.slice\(0, 6\)/);
   assert.match(homePage, /picture\(c\.image_url/);
+  assert.match(homePage, /const CATEGORY_SUBTITLES =/);
+  assert.match(homePage, /categorySubtitle\(c\)/);
+  assert.match(homePage, /ash-category-card__badge">Explore/);
+  assert.match(homePage, /Store\.api\.listProducts\(\{\}\)/);
   assert.match(homePage, /Store\.api\.listProducts\(\{\}\)/);
   assert.match(homePage, /data-grid=/);
   assert.match(homePage, /productCard/);
@@ -182,6 +191,7 @@ test('homepage announcements sit above navigation and slide smoothly without a v
   const announcementBlock = storefrontShell.slice(storefrontShell.indexOf('function renderAnnouncement'), storefrontShell.indexOf('function pageCategories'));
   assert.match(announcementBlock, /data-offer-prev/);
   assert.match(announcementBlock, /data-offer-next/);
+  assert.match(announcementBlock, /FREE SHIPPING ON ORDERS OVER ₹1999/);
   assert.doesNotMatch(announcementBlock, /data-offer-toggle|offer-toggle|offer-controls|offer-dots/);
 
   const sliderBehavior = storefrontShell.slice(storefrontShell.indexOf('function initOfferSlider'), storefrontShell.indexOf('/* --------------------------------- modals'));
@@ -209,7 +219,11 @@ test('homepage announcements sit above navigation and slide smoothly without a v
 
 test('homepage category and Our Story photos have explicit admin upload/save controls', () => {
   assert.match(homePage, /const cats = Store\.categories\.slice\(0, 6\)/);
-  assert.match(homePage, /Store\.categories\.slice\(0, 3\)/);
+  const quickBrowse = homePage.slice(homePage.indexOf('function quickBrowseHtml'), homePage.indexOf('const CATEGORY_SUBTITLES'));
+  assert.match(quickBrowse, /shop\.html\?sort=newest/);
+  assert.match(quickBrowse, /shop\.html\?featured=1/);
+  assert.match(quickBrowse, /ALL PIECES/);
+  assert.doesNotMatch(quickBrowse, /Store\.categories\.slice/);
   assert.match(homePage, /const media = c\.image_url[\s\S]*?picture\(c\.image_url/);
   assert.match(categoriesAdmin, /Homepage card image \(optional\)/);
   assert.match(categoriesAdmin, /uploadImageFile\(file, 'site'\)/);
