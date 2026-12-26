@@ -24,6 +24,7 @@ const productPurchaseBlock = productPage.slice(productPage.indexOf('function inf
 const commonPages = read('js/prod/pages/common.js');
 const shopLayoutCss = read('css/shop.css');
 const productLayoutCss = read('css/shop.css');
+const productActionCss = read('css/prod.css');
 const shopToolbarRule = shopLayoutCss.match(/\.shop-toolbar\s*\{([^}]*)\}/)?.[1] || '';
 const homePage = read('js/prod/pages/home.js');
 const aboutPage = read('js/prod/pages/about.js');
@@ -244,9 +245,9 @@ test('product purchase controls follow the reference order on desktop and mobile
   assert.match(productPurchaseBlock, /btn--light btn--block buy-now/);
   assert.match(productPurchaseBlock, /btn--dark btn--lg btn--block pdp-add/);
 
-  assert.match(productLayoutCss, /\.pdp-buy-row \.qty-control\s*\{[^}]*width:\s*168px/s);
-  assert.match(productLayoutCss, /\.pdp-add\s*\{[^}]*width:\s*100%/s);
-  const mobilePurchaseCss = productLayoutCss.slice(productLayoutCss.indexOf('@media (max-width: 699px)'), productLayoutCss.indexOf('/* ---------------------------------- cart'));
+  assert.match(productActionCss, /\.pdp-buy-row \.qty-control\s*\{[^}]*width:\s*168px/s);
+  assert.match(productActionCss, /\.pdp-add\s*\{[^}]*width:\s*100%/s);
+  const mobilePurchaseCss = productActionCss.slice(productActionCss.indexOf('@media (max-width: 699px)'), productActionCss.indexOf('/* ---------------------------------- cart'));
   assert.doesNotMatch(mobilePurchaseCss, /order:\s*-1|flex-basis:\s*100%/);
   assert.match(mobilePurchaseCss, /\.pdp-buy-row \.qty-control[^}]*width:\s*168px/s);
 });
