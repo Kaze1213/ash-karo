@@ -92,16 +92,15 @@ function categoryInitials(name) {
 }
 
 function quickBrowseHtml() {
-  const shortcuts = [
-    { initial: 'N', title: 'NEW ARRIVALS', subtitle: 'Freshly added pieces', badge: 'NEW', href: 'shop.html?sort=newest' },
-    { initial: 'F', title: 'FEATURED', subtitle: 'Curated essentials', badge: 'HOT', href: 'shop.html?featured=1' },
-    { initial: 'A', title: 'ALL PIECES', subtitle: 'Browse the collection', badge: 'ALL', href: 'shop.html' }
+  const audiences = [
+    { initial: 'M', title: 'MALE', subtitle: "Men's collection", href: 'shop.html' },
+    { initial: 'F', title: 'FEMALE', subtitle: "Women's collection", href: 'shop.html' },
+    { initial: 'K', title: 'KIDS', subtitle: "Kids' collection", href: 'shop.html' }
   ];
-  return '<section class="ash-audience" aria-label="Quick shopping filters"><div class="container ash-audience__track">' +
-    shortcuts.map((item) => '<a class="ash-audience-card" href="' + attr(item.href) + '">' +
+  return '<section class="ash-audience" aria-label="Shop by audience"><div class="container ash-audience__track">' +
+    audiences.map((item) => '<a class="ash-audience-card" href="' + attr(item.href) + '">' +
       '<span class="ash-audience-card__avatar"><span class="ash-audience-card__initials" aria-hidden="true">' + item.initial + '</span></span>' +
-      '<span class="ash-audience-card__copy"><strong>' + item.title + '</strong><small>' + item.subtitle + '</small></span>' +
-      '<span class="ash-audience-card__badge">' + item.badge + '</span></a>'
+      '<span class="ash-audience-card__copy"><strong>' + item.title + '</strong><small>' + item.subtitle + '</small></span></a>'
     ).join('') + '</div></section>';
 }
 

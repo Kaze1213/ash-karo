@@ -1444,3 +1444,65 @@ body[data-home-hero-pending] .hero__copy {
     flex-basis: 27px;
   }
 }
+
+
+/* Mobile adjustments requested for hero copy and the three audience shortcuts. */
+@media (max-width: 639px) {
+  .ash-home .hero__inner {
+    padding-bottom: 32px;
+  }
+
+  .ash-home .ash-audience {
+    padding: 11px 0 13px;
+  }
+
+  .ash-home .ash-audience__track {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    padding-bottom: 0;
+    scroll-snap-type: none;
+  }
+
+  .ash-home .ash-audience-card {
+    display: flex;
+    min-width: 0;
+    min-height: 58px;
+    height: 58px;
+    flex: 1 1 0;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 4px;
+    border-radius: 12px;
+    scroll-snap-align: unset;
+  }
+
+  .ash-home .ash-audience-card__avatar {
+    width: 29px;
+    height: 29px;
+    flex: 0 0 29px;
+  }
+
+  .ash-home .ash-audience-card__initials {
+    font-size: 12px;
+  }
+
+  .ash-home .ash-audience-card__copy {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 0;
+  }
+
+  .ash-home .ash-audience-card__copy strong {
+    font-size: clamp(7px, 2vw, 9px);
+    letter-spacing: -.02em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .ash-home .ash-audience-card__copy small,
+  .ash-home .ash-audience-card__badge {
+    display: none;
+  }
+}

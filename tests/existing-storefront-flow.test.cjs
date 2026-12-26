@@ -108,6 +108,11 @@ test('homepage hero copy does not flash before settings hydration and Dashboard 
   const heroBlock = homePage.slice(homePage.indexOf('function heroHtml'), homePage.indexOf('function categoryInitials'));
   assert.match(heroBlock, /01 \/ 04/);
   assert.match(heroBlock, /ash-hero__dots/);
+  const mobileHomepageCss = homeCss.slice(homeCss.lastIndexOf('/* Mobile adjustments requested for hero copy'));
+  assert.match(mobileHomepageCss, /padding-bottom:\s*32px/);
+  assert.match(mobileHomepageCss, /grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(mobileHomepageCss, /overflow:\s*visible/);
+  assert.match(mobileHomepageCss, /\.ash-audience-card__copy small,\s*\.ash-home \.ash-audience-card__badge\s*\{\s*display:\s*none/s);
   assert.doesNotMatch(homePage.slice(homePage.indexOf('function storyHtml'), homePage.indexOf('function trustHtml')), /ash-hero__indicator/);
   assert.match(homePage, /brand__descriptor/);
   assert.match(homePage, /Store\.setting\('home\.hero', null\)/);
@@ -221,9 +226,10 @@ test('homepage announcements sit above navigation and slide smoothly without a v
 test('homepage category and Our Story photos have explicit admin upload/save controls', () => {
   assert.match(homePage, /const cats = Store\.categories\.slice\(0, 6\)/);
   const quickBrowse = homePage.slice(homePage.indexOf('function quickBrowseHtml'), homePage.indexOf('const CATEGORY_SUBTITLES'));
-  assert.match(quickBrowse, /shop\.html\?sort=newest/);
-  assert.match(quickBrowse, /shop\.html\?featured=1/);
-  assert.match(quickBrowse, /ALL PIECES/);
+  assert.match(quickBrowse, /title: 'MALE'/);
+  assert.match(quickBrowse, /title: 'FEMALE'/);
+  assert.match(quickBrowse, /title: 'KIDS'/);
+  assert.doesNotMatch(quickBrowse, /NEW ARRIVALS|FEATURED|ALL PIECES/);
   assert.doesNotMatch(quickBrowse, /Store\.categories\.slice/);
   assert.match(homePage, /const media = c\.image_url[\s\S]*?picture\(c\.image_url/);
   assert.match(categoriesAdmin, /Homepage card image \(optional\)/);
