@@ -49,8 +49,8 @@
 .ash-home .ash-hero__scrim { position: absolute; inset: 0; }
 .ash-home .ash-hero__slide { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .85s ease; }
 .ash-home .ash-hero__slide.is-active { opacity: 1; }
-.ash-home .ash-hero__slide img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 68% 22%; }
-.ash-home .ash-hero__scrim { z-index: 1; pointer-events: none; background: linear-gradient(90deg,rgba(8,9,10,.72) 0%,rgba(8,9,10,.47) 38%,rgba(8,9,10,.08) 73%,rgba(8,9,10,.02) 100%); }
+.ash-home .ash-hero__slide img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
+.ash-home .ash-hero__scrim { z-index: 1; pointer-events: none; background: linear-gradient(90deg,#08090a 0%,#08090a 48%,rgba(8,9,10,.96) 59%,rgba(8,9,10,.28) 78%,rgba(8,9,10,0) 100%); }
 .ash-home .ash-hero__content { position: relative; z-index: 2; display: flex; align-items: center; min-height: inherit; padding-top: 56px; padding-bottom: 94px; }
 .ash-home .ash-hero__copy { width: min(590px,58%); min-width: 0; }
 .ash-home .ash-hero__eyebrow { margin: 0 0 13px; color: rgba(255,255,255,.87); font-family: var(--font-display); font-size: 10px; font-weight: 800; letter-spacing: .17em; line-height: 1.35; text-transform: uppercase; }
@@ -68,7 +68,8 @@
 .ash-home .ash-hero__dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 9999px; background: rgba(255,255,255,.48); cursor: pointer; transition: width .2s ease,background-color .2s ease; }
 .ash-home .ash-hero__dot.is-active { width: 19px; background: #fff; }
 .ash-home .ash-hero__progress { position: relative; flex: 1 1 130px; height: 2px; overflow: hidden; background: rgba(255,255,255,.42); }
-.ash-home .ash-hero__progress span { display: block; width: 0; height: 100%; background: #fff; transition: width 6.2s linear; }
+.ash-home .ash-hero__progress span { display: block; width: 100%; height: 100%; background: #fff; }
+.ash-home .ash-home-progress-static { width: 100%; }
 
 .ash-home .ash-audience { padding: 17px 0 19px; background: #fff; }
 .ash-home .ash-audience__track { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
@@ -175,7 +176,7 @@
   .ash-home .header-actions .ash-cart-link .cart-count,
   .ash-home .header-actions .ash-cart-link .cart-count[hidden] { font-size: 7.5px; }
   .ash-home .ash-hero { min-height: 374px; }
-  .ash-home .ash-hero__slide img { object-position: 66% 18%; }
+  .ash-home .ash-hero__slide img { object-position: 78% 50%; }
   .ash-home .ash-hero__scrim { background: linear-gradient(90deg,rgba(8,9,10,.72) 0%,rgba(8,9,10,.48) 48%,rgba(8,9,10,.12) 100%); }
   .ash-home .ash-hero__content { align-items: center; padding-top: 34px; padding-bottom: 86px; }
   .ash-home .ash-hero__copy { width: min(100%,330px); }
