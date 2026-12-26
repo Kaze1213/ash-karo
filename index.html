@@ -27,22 +27,24 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="homepage.css">
 </head>
-<body data-page="home">
+<body class="ash-home" data-page="home">
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <aside class="announcement" aria-label="Store announcement">
+  <aside class="announcement ash-announcement" aria-label="Store announcement">
     <div class="container announcement__inner">
-      <p class="announcement__meta">INDIA · INR ₹</p>
-      <p class="announcement__center">Menswear essentials <span class="accent">·</span> ASH Collection</p>
-      <a class="announcement__side" href="shop.html">Explore the collection</a>
+      <span class="announcement__meta ash-announcement__arrow" aria-hidden="true">‹</span>
+      <p class="announcement__center">FREE SHIPPING ON ORDERS OVER ₹999 <span aria-hidden="true">•</span> SHOP NEW ARRIVALS</p>
+      <a class="announcement__side ash-announcement__arrow" href="shop.html" aria-label="Explore the collection">›</a>
     </div>
   </aside>
 
   <header class="site-header">
     <div class="container header__inner">
-      <a class="brand" href="index.html" aria-label="Ashcollection home">
+      <a class="brand ash-home-brand" href="index.html" aria-label="Ashcollection home">
         <svg class="brand__svg" viewBox="0 0 106 42" aria-hidden="true" focusable="false"><text class="brand__ash" x="0" y="32" textLength="93" lengthAdjust="spacingAndGlyphs">ASH</text><rect class="brand__dot" x="97.5" y="22.5" width="6.5" height="6.5"></rect><text class="brand__collection" x="0" y="41" textLength="104" lengthAdjust="spacing">COLLECTION</text></svg>
+        <span class="ash-home-brand__descriptor">COLLECTION &amp; JEANS</span>
       </a>
       <nav class="main-nav" aria-label="Primary">
         <ul>
@@ -55,8 +57,9 @@
         </ul>
       </nav>
       <div class="header-actions">
-        <button class="icon-btn" type="button" data-open-search aria-label="Search Ashcollection" aria-haspopup="dialog">
+        <button class="icon-btn ash-search-trigger" type="button" data-open-search aria-label="Search Ashcollection" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+          <span class="ash-search-label">Search collection...</span>
         </button>
         <button class="icon-btn header-account" type="button" data-modal="account" aria-label="Customer account" aria-haspopup="dialog" title="Customer account">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"></path></svg>
@@ -66,8 +69,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"></path></svg>
           <span class="cart-count" data-wishlist-count hidden>0</span>
         </button>
-        <a class="icon-btn cart-link" href="cart.html" data-cart-link aria-label="Bag, 0 items">
+        <a class="icon-btn cart-link ash-cart-link" href="cart.html" data-cart-link aria-label="Bag, 0 items">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14l-1 13H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>
+          <span class="ash-cart-label">CART</span>
           <span class="cart-count" data-cart-count hidden>0</span>
         </a>
         <button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-label="Open menu">
@@ -78,65 +82,90 @@
   </header>
 
   <main id="main">
-    <section class="hero" aria-labelledby="heroTitle">
-      <div class="hero__inner">
-        <div class="hero__copy">
-          <p class="hero__kicker">Ashcollection / New Season</p>
-          <h1 class="hero__title" id="heroTitle">
-            <span class="hero__line">STYLE THAT</span>
-            <span class="hero__line">DEFINES YOU<span class="accent">.</span></span>
-          </h1>
-          <p class="hero__sub">Premium Look. Affordable Prices.</p>
-          <p class="hero__text">Modern menswear essentials — relaxed tees, easy shirts and everyday bottomwear, cut to look sharp and priced to stay honest.</p>
-          <div class="hero__actions">
-            <a class="btn btn--dark btn--lg" href="shop.html">SHOP NOW
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>
-            </a>
-            <a class="btn btn--light btn--lg" href="shop.html?sort=newest">NEW ARRIVALS</a>
+    <section class="hero ash-hero" aria-labelledby="heroTitle" data-ash-hero>
+      <div class="ash-hero__slides" aria-hidden="true">
+        <div class="ash-hero__slide is-active" data-ash-hero-slide><img src="hero-editorial.jpg" alt="" fetchpriority="high" decoding="async"></div>
+        <div class="ash-hero__slide" data-ash-hero-slide><img src="promo-editorial.jpg" alt="" loading="lazy" decoding="async"></div>
+      </div>
+      <div class="ash-hero__scrim" aria-hidden="true"></div>
+      <div class="container ash-hero__content">
+        <div class="ash-hero__copy">
+          <p class="ash-hero__eyebrow">NEW SEASON DROP / 24</p>
+          <h1 class="ash-hero__title" id="heroTitle">FIND YOUR STYLE.</h1>
+          <div class="ash-hero__actions">
+            <a class="ash-pill ash-pill--primary" href="shop.html">SHOP COLLECTION <span aria-hidden="true">→</span></a>
+            <a class="ash-pill ash-pill--secondary" href="shop.html?sort=newest">DISCOVER NOW</a>
           </div>
         </div>
-        <div class="hero__art">
-          <div class="editorial-art" aria-hidden="true"><span>ASH<i>.</i></span></div>
-          <span class="hero__tag"><span class="dot"></span>New season · Drop 01</span>
+      </div>
+      <div class="ash-hero__indicator" aria-label="Hero slides">
+        <span class="ash-hero__count" data-ash-hero-count>01 / 02</span>
+        <div class="ash-hero__dots">
+          <button type="button" class="ash-hero__dot is-active" data-ash-hero-go="0" aria-label="Show hero slide 1" aria-pressed="true"></button>
+          <button type="button" class="ash-hero__dot" data-ash-hero-go="1" aria-label="Show hero slide 2" aria-pressed="false"></button>
         </div>
+        <div class="ash-hero__progress" aria-hidden="true"><span data-ash-hero-progress></span></div>
+      </div>
+    </section>ion>
+
+    <section class="ash-audience" aria-label="Shop by audience">
+      <div class="container ash-audience__track">
+        <a class="ash-audience-card" href="shop.html">
+          <span class="ash-audience-card__avatar ash-audience-card__avatar--male"><img src="hero-editorial.jpg" alt=""></span>
+          <span class="ash-audience-card__copy"><strong>MALE</strong><small>Explore the collection</small></span>
+          <span class="ash-audience-card__badge">NEW</span>
+        </a>
+        <!-- TODO: set the female collection URL and add a real female thumbnail when that catalogue exists. -->
+        <a class="ash-audience-card is-coming-soon" href="#" data-home-coming-soon aria-disabled="true">
+          <span class="ash-audience-card__avatar ash-audience-card__avatar--placeholder" aria-hidden="true">F</span>
+          <span class="ash-audience-card__copy"><strong>FEMALE</strong><small>Collection coming soon</small></span>
+          <span class="ash-audience-card__badge">TRENDING</span>
+        </a>
+        <!-- TODO: set the kids collection URL and add a real kids thumbnail when that catalogue exists. -->
+        <a class="ash-audience-card is-coming-soon" href="#" data-home-coming-soon aria-disabled="true">
+          <span class="ash-audience-card__avatar ash-audience-card__avatar--placeholder" aria-hidden="true">K</span>
+          <span class="ash-audience-card__copy"><strong>KIDS</strong><small>Collection coming soon</small></span>
+          <span class="ash-audience-card__badge">20% OFF</span>
+        </a>
       </div>
     </section>
 
-    <section class="section categories" id="categories" aria-labelledby="categoriesHeading">
+    <section class="section categories ash-categories" id="categories" aria-labelledby="categoriesHeading">
       <div class="container">
-        <div class="section-head">
-          <div class="section-head__copy">
-            <p class="eyebrow">01 / Shop by category</p>
-            <h2 class="section-title" id="categoriesHeading">FIND YOUR LANE<span class="accent">.</span></h2>
-          </div>
-          <a class="section-link" href="shop.html">SHOP ALL PIECES
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>
-          </a>
+        <div class="ash-section-head">
+          <div><p class="ash-section-kicker">01 / CATEGORY SELECT</p><h2 class="ash-section-title" id="categoriesHeading">EXPLORE OUR COLLECTION</h2></div>
+          <a class="ash-text-link" href="shop.html">SHOP ALL PIECES <span aria-hidden="true">→</span></a>
         </div>
-        <div class="category-grid">
-          <a class="category-card" href="shop.html?category=tshirts">
-            <span class="category-art" aria-hidden="true">T-SHIRTS</span>
-            <span class="category-card__top"><span>Collection</span><span>Explore</span></span>
-            <div class="category-card__bottom">
-              <div><h3>T-Shirts</h3><p>Weighty basics with a point of view.</p></div>
-              <span class="category-card__arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M14 6l6 6-6 6"></path></svg></span>
-            </div>
+        <div class="ash-category-grid">
+          <a class="ash-category-card" href="shop.html?category=shirts" data-home-category="shirts">
+            <span class="ash-category-card__media" data-home-category-media><span class="ash-category-placeholder">SH</span></span>
+            <span class="ash-category-card__badge">EXPLORE</span>
+            <span class="ash-category-card__footer"><span><strong>SHIRTS</strong><small>Casual shirts</small></span><span class="ash-category-card__arrow" aria-hidden="true">›</span></span>
           </a>
-          <a class="category-card" href="shop.html?category=shirts">
-            <span class="category-art" aria-hidden="true">SHIRTS</span>
-            <span class="category-card__top"><span>Collection</span><span>Explore</span></span>
-            <div class="category-card__bottom">
-              <div><h3>Shirts</h3><p>Open, layered, uncomplicated.</p></div>
-              <span class="category-card__arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M14 6l6 6-6 6"></path></svg></span>
-            </div>
+          <a class="ash-category-card" href="shop.html?category=jeans" data-home-category="jeans">
+            <span class="ash-category-card__media" data-home-category-media><span class="ash-category-placeholder">JN</span></span>
+            <span class="ash-category-card__badge">EXPLORE</span>
+            <span class="ash-category-card__footer"><span><strong>JEANS</strong><small>Everyday denim</small></span><span class="ash-category-card__arrow" aria-hidden="true">›</span></span>
           </a>
-          <a class="category-card" href="shop.html?category=bottomwear">
-            <span class="category-art" aria-hidden="true">BOTTOMWEAR</span>
-            <span class="category-card__top"><span>Collection</span><span>Explore</span></span>
-            <div class="category-card__bottom">
-              <div><h3>Bottomwear</h3><p>Room to move. Built to stay.</p></div>
-              <span class="category-card__arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16M14 6l6 6-6 6"></path></svg></span>
-            </div>
+          <a class="ash-category-card" href="shop.html?category=tshirts" data-home-category="tshirts">
+            <span class="ash-category-card__media" data-home-category-media><span class="ash-category-placeholder">TS</span></span>
+            <span class="ash-category-card__badge">EXPLORE</span>
+            <span class="ash-category-card__footer"><span><strong>T-SHIRTS</strong><small>Everyday tees</small></span><span class="ash-category-card__arrow" aria-hidden="true">›</span></span>
+          </a>
+          <a class="ash-category-card" href="shop.html?category=oversized" data-home-category="oversized">
+            <span class="ash-category-card__media" data-home-category-media><span class="ash-category-placeholder">OS</span></span>
+            <span class="ash-category-card__badge">EXPLORE</span>
+            <span class="ash-category-card__footer"><span><strong>OVERSIZED</strong><small>Relaxed-fit tees</small></span><span class="ash-category-card__arrow" aria-hidden="true">›</span></span>
+          </a>
+          <a class="ash-category-card" href="shop.html?category=cargo" data-home-category="cargo">
+            <span class="ash-category-card__media" data-home-category-media><span class="ash-category-placeholder">CG</span></span>
+            <span class="ash-category-card__badge">EXPLORE</span>
+            <span class="ash-category-card__footer"><span><strong>CARGO</strong><small>Utility bottoms</small></span><span class="ash-category-card__arrow" aria-hidden="true">›</span></span>
+          </a>
+          <a class="ash-category-card" href="shop.html?category=bottomwear" data-home-category="bottomwear">
+            <span class="ash-category-card__media" data-home-category-media><span class="ash-category-placeholder">BW</span></span>
+            <span class="ash-category-card__badge">EXPLORE</span>
+            <span class="ash-category-card__footer"><span><strong>BOTTOMWEAR</strong><small>Daily essentials</small></span><span class="ash-category-card__arrow" aria-hidden="true">›</span></span>
           </a>
         </div>
       </div>
@@ -198,6 +227,22 @@
       </div>
     </section>
   </main>
+
+  <section class="ash-trending" aria-label="Trending searches">
+    <div class="container ash-trending__inner">
+      <div class="ash-trending__label"><strong>TRENDING NOW</strong><small>POPULAR SEARCHES</small></div>
+      <div class="ash-trending__chips">
+        <a href="shop.html?q=oversized">#OversizedTees</a>
+        <a href="shop.html?q=jeans">#DenimFit</a>
+        <a href="shop.html?q=winter">#WinterDrops</a>
+        <a href="shop.html?q=accessories">#Accessories</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="ash-trust" aria-label="Store promises">
+    <div class="container">100% GENUINE DENIM <span aria-hidden="true">•</span> EASY 7-DAY RETURNS <span aria-hidden="true">•</span> FAST DELIVERY</div>
+  </section>
 
   <footer class="site-footer" data-boot-hide>
     <div class="container">
@@ -269,5 +314,6 @@
 <script src="js/app.js"></script>
 <script src="js/ui.js"></script>
   <script src="js/boot.js"></script>
+  <script src="homepage.js" defer></script>
 </body>
 </html>
