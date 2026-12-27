@@ -153,7 +153,8 @@ test('reference homepage layout remains connected to live Admin and Supabase con
   assert.match(homePage, /picture\(c\.image_url/);
   assert.match(homePage, /const CATEGORY_SUBTITLES =/);
   assert.match(homePage, /categorySubtitle\(c\)/);
-  assert.match(homePage, /ash-category-card__badge">Explore/);
+  assert.match(homePage, /display\.card_badge/);
+  assert.match(homePage, /card_badge: 'Explore'/);
   assert.match(homePage, /Store\.api\.listProducts\(\{\}\)/);
   assert.match(homePage, /Store\.api\.listProducts\(\{\}\)/);
   assert.match(homePage, /data-grid=/);
