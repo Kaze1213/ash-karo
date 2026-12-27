@@ -1506,3 +1506,192 @@ body[data-home-hero-pending] .hero__copy {
     display: none;
   }
 }
+
+
+/* Homepage reference finish: compact cards with no sideways scrolling on phones. */
+.ash-home .hero__copy {
+  transform: translateY(9px);
+}
+
+@media (max-width: 639px) {
+  .ash-home .hero__copy {
+    transform: translateY(10px);
+  }
+
+  .ash-home .ash-audience {
+    padding: 10px 0 12px;
+  }
+
+  .ash-home .ash-audience__track {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    padding-bottom: 0;
+    scroll-snap-type: none;
+  }
+
+  .ash-home .ash-audience-card {
+    position: relative;
+    display: flex;
+    width: auto;
+    min-width: 0;
+    min-height: 60px;
+    height: 60px;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    padding: 6px 5px;
+    border-radius: 12px;
+    scroll-snap-align: unset;
+  }
+
+  .ash-home .ash-audience-card__avatar {
+    width: 27px;
+    height: 27px;
+    flex: 0 0 27px;
+  }
+
+  .ash-home .ash-audience-card__copy {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .ash-home .ash-audience-card__copy strong {
+    overflow: hidden;
+    font-size: clamp(7px, 2vw, 8.5px);
+    letter-spacing: -.025em;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ash-home .ash-audience-card__copy small {
+    display: block;
+    overflow: hidden;
+    max-width: 100%;
+    font-size: clamp(5px, 1.55vw, 6.2px);
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ash-home .ash-audience-card__badge {
+    display: inline-flex;
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    max-width: calc(100% - 8px);
+    padding: 2px 4px;
+    overflow: hidden;
+    font-size: 5px;
+    letter-spacing: .025em;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ash-home .ash-category-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .ash-home .ash-category-card {
+    min-width: 0;
+    border-radius: 9px;
+  }
+
+  .ash-home .ash-category-card__media {
+    aspect-ratio: 1 / 1;
+  }
+
+  .ash-home .ash-category-card__media img {
+    padding: 6px;
+  }
+
+  .ash-home .ash-category-card__footer {
+    min-height: 45px;
+    align-items: center;
+    gap: 2px;
+    padding: 5px 6px;
+  }
+
+  .ash-home .ash-category-card__footer > span:first-child {
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .ash-home .ash-category-card__footer strong {
+    overflow: hidden;
+    font-size: clamp(6.5px, 1.9vw, 8px);
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ash-home .ash-category-card__footer small {
+    font-size: clamp(5.5px, 1.55vw, 6.5px);
+    line-height: 1.15;
+  }
+
+  .ash-home .ash-category-card__arrow {
+    flex: 0 0 auto;
+    font-size: 16px;
+  }
+
+  .ash-home .ash-category-card__badge {
+    top: 5px;
+    right: 5px;
+    padding: 3px 5px;
+    font-size: 5.5px;
+  }
+
+  .ash-home .ash-categories {
+    padding: 11px 0 22px;
+  }
+
+  .ash-home .ash-section-head {
+    margin-bottom: 9px;
+  }
+
+  .ash-home .ash-section-kicker {
+    margin-bottom: 4px;
+    font-size: 6.5px;
+  }
+
+  .ash-home .ash-section-title {
+    font-size: clamp(15px, 4.6vw, 19px);
+  }
+}
+
+@media (max-width: 360px) {
+  .ash-home .ash-audience__track {
+    gap: 4px;
+  }
+
+  .ash-home .ash-audience-card {
+    gap: 3px;
+    padding-inline: 3px;
+  }
+
+  .ash-home .ash-audience-card__avatar {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+  }
+
+  .ash-home .ash-category-grid {
+    gap: 5px;
+  }
+
+  .ash-home .ash-category-card__footer {
+    padding-inline: 4px;
+  }
+}
+
