@@ -97,7 +97,7 @@ function filtered() {
 }
 
 function hasActiveFilters() {
-  return Boolean(state.q || state.category !== 'all' || state.newOnly || state.featuredOnly || state.min || state.max || state.size || state.color || state.inStock || state.sort !== 'featured');
+  return Boolean(state.q || state.department || state.category !== 'all' || state.newOnly || state.featuredOnly || state.min || state.max || state.size || state.color || state.inStock || state.sort !== 'featured');
 }
 
 function renderShellState() {
@@ -253,7 +253,7 @@ function syncControls() {
 }
 
 function clearFilters() {
-  state.q = ''; state.category = 'all'; state.sort = 'featured'; state.newOnly = false; state.featuredOnly = false;
+  state.q = ''; state.department = ''; state.category = 'all'; state.sort = 'featured'; state.newOnly = false; state.featuredOnly = false;
   state.min = ''; state.max = ''; state.size = ''; state.color = ''; state.inStock = false; state.page = 1;
   writeParams();
   // Re-render filters + heading to reflect reset (category heading may have changed)
