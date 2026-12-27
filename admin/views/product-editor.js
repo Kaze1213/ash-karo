@@ -13,10 +13,10 @@ function fieldErr(name, msg) {
   return '<p class="adm-field__error" data-err="' + attr(name) + '"' + (msg ? '' : ' hidden') + '>' + esc(msg || '') + '</p>';
 }
 
-export async function renderProductEditor(productId) {
+export async function renderProductEditor(productId, initialDepartment = null) {
   const rid = c.nextRenderId();
   const isNew = !productId || productId === 'new';
-  c.setActiveNav('products');
+  c.setActiveNav(isNew && ['male', 'female', 'kids'].includes(String(initialDepartment || '').toLowerCase()) ? 'departments' : 'products');
   c.setTitle(isNew ? 'New product' : 'Edit product', isNew ? 'Add a product to the catalogue' : 'Edit product details, variants and photos');
   c.state.leaveGuard = null;
   c.loadingView('Loading product editor…');
@@ -30,7 +30,7 @@ export async function renderProductEditor(productId) {
     ]);
     categories = cats || [];
     if (!isNew) product = (list || []).find((p) => p.id === productId) || null;
-  } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, () => renderProductEditor(productId)); return; }
+  } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, () => renderProductEditor(productId, initialDepartment)); return; }
   if (!c.isCurrent(rid)) return;
   if (!isNew && !product) {
     c.setView(c.sectionHead('Product not found', '', '<a class="adm-btn" href="#/products">BACK TO PRODUCTS</a>') +
@@ -59,6 +59,7 @@ export async function renderProductEditor(productId) {
   let saving = false;
 
   const p = product || {};
+  const selectedDepartment = ['male', 'female', 'kids'].includes(String(p.department || initialDepartment || 'male').toLowerCase()) ? String(p.department || initialDepartment || 'male').toLowerCase() : 'male';
   const heading = isNew ? 'New product' : p.name;
   const val = (v, d) => esc(v == null ? (d == null ? '' : d) : v);
 
@@ -84,7 +85,12 @@ export async function renderProductEditor(productId) {
         '<div class="adm-field"><label for="peName">Product name</label><input class="adm-input" id="peName" name="name" maxlength="140" value="' + attr(p.name || '') + '" required aria-describedby="peNameErr">' + fieldErr('name') + '</div>' +
         '<div class="adm-field"><label for="peSlug">URL slug</label><input class="adm-input" id="peSlug" name="slug" maxlength="120" value="' + attr(p.slug || '') + '" placeholder="e.g. black-oversized-tee" spellcheck="false" aria-describedby="peSlugErr"><p class="adm-field__hint">/product.html?slug=<span id="peSlugPreview">' + esc(p.slug || '') + '</span></p>' + fieldErr('slug') + '</div>' +
         '<div class="adm-field"><label for="peSku">Product SKU</label><input class="adm-input" id="peSku" name="sku" maxlength="50" value="' + attr(p.sku || '') + '" placeholder="e.g. ASH-TS-001" spellcheck="false" style="text-transform:uppercase">' + fieldErr('sku') + '</div>' +
-        '<div class="adm-field"><label for="peCategory">Category</label><select class="adm-select" id="peCategory" name="category_id" required>' +
+        '<div class="adm-field"><label for="peDepartment">Department</label><select class="adm-select" id="peDepartment" name="department" required>' +
+          '<option value="male"' + (selectedDepartment === 'male' ? ' selected' : '') + '>Male</option>' +
+          '<option value="female"' + (selectedDepartment === 'female' ? ' selected' : '') + '>Female</option>' +
+          '<option value="kids"' + (selectedDepartment === 'kids' ? ' selected' : '') + '>Kids</option>' +
+        '</select><p class="adm-field__hint">This product appears only in the selected department on the live storefront.</p>' + fieldErr('department') + '</div>' +
+      '<div class="adm-field"><label for="peCategory">Category</label><select class="adm-select" id="peCategory" name="category_id" required>' +
           '<option value="">Choose a category…</option>' +
           categories.map((cat) => '<option value="' + attr(cat.id) + '"' + (p.category_id === cat.id ? ' selected' : '') + '>' + esc(cat.name) + (cat.is_active === false ? ' (inactive)' : '') + '</option>').join('') +
         '</select>' + fieldErr('category_id') + '</div>' +
@@ -354,6 +360,8 @@ export async function renderProductEditor(productId) {
     else if (!SLUG_RE.test(slug) || slug.length > 120) errors.slug = 'Use lowercase letters, numbers and single hyphens (max 120 characters).';
     const sku = form.elements.sku.value.trim().toUpperCase();
     if (!SKU_PRODUCT_RE.test(sku)) errors.sku = 'Product SKU must be 2–50 characters: A–Z, 0–9, hyphen or underscore.';
+    const department = String(form.elements.department.value || '').trim().toLowerCase();
+    if (!['male', 'female', 'kids'].includes(department)) errors.department = 'Choose Male, Female or Kids.';
     const category_id = form.elements.category_id.value;
     if (!category_id || !categories.some((cat) => cat.id === category_id)) errors.category_id = 'Choose a category.';
     const price = c.parseRupees(form.elements.price.value);
@@ -416,12 +424,12 @@ export async function renderProductEditor(productId) {
       if (!variants.length) varErr.push('Add at least one active size/colour variant before publishing.');
     }
 
-    const fieldOrder = ['name', 'slug', 'sku', 'category_id', 'price', 'mrp', 'weight_grams', 'tags'];
+    const fieldOrder = ['name', 'slug', 'sku', 'department', 'category_id', 'price', 'mrp', 'weight_grams', 'tags'];
     const firstField = fieldOrder.find((f) => errors[f]) || '';
     const messages = fieldOrder.map((f) => errors[f]).filter(Boolean).concat(varErr, imgErr);
     const payload = {
       product: {
-        id: model.id || undefined, category_id, name, slug, sku,
+        id: model.id || undefined, department, category_id, name, slug, sku,
         short_description: form.elements.short_description.value.trim(),
         description: form.elements.description.value.trim(),
         price_paise: price, mrp_paise: mrp, fabric: form.elements.fabric.value.trim(), fit: form.elements.fit.value.trim(),
@@ -434,7 +442,7 @@ export async function renderProductEditor(productId) {
   }
 
   function paintErrors(result) {
-    ['name', 'slug', 'sku', 'category_id', 'price', 'mrp', 'weight_grams', 'tags'].forEach((f) => c.markError(form, f, (result.errors && result.errors[f]) || ''));
+    ['name', 'slug', 'sku', 'department', 'category_id', 'price', 'mrp', 'weight_grams', 'tags'].forEach((f) => c.markError(form, f, (result.errors && result.errors[f]) || ''));
     const vNode = form.querySelector('[data-err="variants"]');
     if (vNode) { vNode.textContent = result.varErr.join(' '); vNode.hidden = !result.varErr.length; }
     const iNode = form.querySelector('[data-err="images"]');
@@ -468,8 +476,9 @@ export async function renderProductEditor(productId) {
       if (res && res.ok === false) throw new c.ApiError(res.error || 'Could not save the product.', res.code || 'ERROR');
       dirty = false; c.state.leaveGuard = null;
       toast(res && res.created ? 'Product created' + (result.payload.product.status === 'published' ? ' and published.' : ' as a draft.') : 'Product saved.');
-      if (res && res.product_id && res.product_id !== model.id) {
-        location.hash = '#/products/' + res.product_id;
+      const savedProductId = typeof res === 'string' ? res : (res && (res.product_id || res.id));
+      if (savedProductId && savedProductId !== model.id) {
+        location.hash = '#/products/' + savedProductId;
       } else if (model.id) {
         renderProductEditor(model.id);
       }

@@ -14,7 +14,7 @@ export function productToPayload(p, status, variantsOverride) {
   const variants = variantsOverride || sortedVariants(p).filter((v) => v.is_active !== false);
   return {
     product: {
-      id: p.id, category_id: p.category_id, name: p.name, slug: p.slug, sku: p.sku,
+      id: p.id, department: p.department || 'male', category_id: p.category_id, name: p.name, slug: p.slug, sku: p.sku,
       short_description: p.short_description || '', description: p.description || '',
       price_paise: p.price_paise, mrp_paise: p.mrp_paise, fabric: p.fabric || '', fit: p.fit || '', care: p.care || '',
       tags: Array.isArray(p.tags) ? p.tags : [], weight_grams: p.weight_grams == null ? null : p.weight_grams,
@@ -52,7 +52,7 @@ export async function renderProducts() {
   const catName = (id) => { const cat = categories.find((x) => x.id === id); return cat ? cat.name : '—'; };
 
   const html = c.sectionHead('Products', 'Manage the full catalogue. Products stay hidden from the storefront until published with at least one image and one active variant.',
-      '<a class="adm-btn" href="#/categories">CATEGORIES</a><a class="adm-btn adm-btn--primary" href="#/products/new">ADD PRODUCT</a>') +
+      '<a class="adm-btn" href="#/departments">DEPARTMENTS</a><a class="adm-btn" href="#/categories">CATEGORIES</a><a class="adm-btn adm-btn--primary" href="#/products/new">ADD PRODUCT</a>') +
     c.mockNotice() +
     '<div class="adm-card">' +
       '<div class="adm-toolbar">' +
@@ -149,7 +149,7 @@ export async function renderProducts() {
     }
     if (!rows.length) { tableHost.innerHTML = c.emptyBlock('No matching products', 'Try clearing or changing the filters above.'); return; }
     tableHost.innerHTML = '<div class="adm-table-wrap" style="border:0"><table class="adm-table"><thead><tr>' +
-      '<th scope="col">Product</th><th scope="col">Category</th><th scope="col" class="num">Price</th><th scope="col">Variants</th><th scope="col" class="num">Stock</th><th scope="col">Status</th><th scope="col" class="actions">Actions</th>' +
+      '<th scope="col">Product</th><th scope="col">Department</th><th scope="col">Category</th><th scope="col" class="num">Price</th><th scope="col">Variants</th><th scope="col" class="num">Stock</th><th scope="col">Status</th><th scope="col" class="actions">Actions</th>' +
       '</tr></thead><tbody>' + rows.map((p) => {
         const imgs = sortedImages(p);
         const primary = imgs.find((im) => im.is_primary) || imgs[0];
@@ -159,6 +159,7 @@ export async function renderProducts() {
           '<td><div style="display:flex;gap:10px;align-items:center">' +
             (primary ? '<img class="adm-thumb" src="' + attr(primary.url) + '" alt="">' : '<span class="adm-thumb" aria-hidden="true"></span>') +
             '<div><a class="adm-link" href="#/products/' + attr(p.id) + '">' + esc(p.name) + '</a><span class="sub"><code>' + esc(p.sku) + '</code> · /' + esc(p.slug) + '</span></div></div></td>' +
+          '<td>' + esc(({ male: 'Male', female: 'Female', kids: 'Kids' })[p.department || 'male'] || 'Male') + '</td>' +
           '<td>' + esc(catName(p.category_id)) + '</td>' +
           '<td class="num"><strong>' + money(p.price_paise) + '</strong>' + (p.mrp_paise > p.price_paise ? '<span class="sub">MRP ' + money(p.mrp_paise) + '</span>' : '') + '</td>' +
           '<td>' + st.count + ' active<span class="sub">' + imgs.length + ' image' + (imgs.length === 1 ? '' : 's') + '</span></td>' +

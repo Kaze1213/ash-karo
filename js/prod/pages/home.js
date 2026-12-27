@@ -93,9 +93,9 @@ function categoryInitials(name) {
 
 function quickBrowseHtml() {
   const audiences = [
-    { initial: 'M', title: 'MALE', subtitle: "Men's collection", href: 'shop.html' },
-    { initial: 'F', title: 'FEMALE', subtitle: "Women's collection", href: 'shop.html' },
-    { initial: 'K', title: 'KIDS', subtitle: "Kids' collection", href: 'shop.html' }
+    { initial: 'M', title: 'MALE', subtitle: "Men's collection", href: 'shop.html?department=male' },
+    { initial: 'F', title: 'FEMALE', subtitle: "Women's collection", href: 'shop.html?department=female' },
+    { initial: 'K', title: 'KIDS', subtitle: "Kids' collection", href: 'shop.html?department=kids' }
   ];
   return '<section class="ash-audience" aria-label="Shop by audience"><div class="container ash-audience__track">' +
     audiences.map((item) => '<a class="ash-audience-card" href="' + attr(item.href) + '">' +

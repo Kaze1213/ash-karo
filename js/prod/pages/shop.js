@@ -11,13 +11,15 @@ import { bootPage, pageHead, safeRedirect } from './common.js';
 const PER_PAGE = 12;
 const state = {
   all: [], bestIds: [], loading: true, error: null,
-  q: '', category: 'all', sort: 'featured', newOnly: false, featuredOnly: false,
+  q: '', department: '', category: 'all', sort: 'featured', newOnly: false, featuredOnly: false,
   min: '', max: '', size: '', color: '', inStock: false, page: 1
 };
 
 function readParams() {
   const p = new URLSearchParams(location.search);
   state.q = (p.get('q') || '').slice(0, 80);
+  const department = String(p.get('department') || '').toLowerCase();
+  state.department = ['male', 'female', 'kids'].includes(department) ? department : '';
   state.category = p.get('category') || 'all';
   state.sort = p.get('sort') || 'featured';
   state.newOnly = p.get('new') === '1';
@@ -33,6 +35,7 @@ function readParams() {
 function writeParams(replace) {
   const p = new URLSearchParams();
   if (state.q) p.set('q', state.q);
+  if (state.department) p.set('department', state.department);
   if (state.category !== 'all') p.set('category', state.category);
   if (state.sort !== 'featured') p.set('sort', state.sort);
   if (state.newOnly) p.set('new', '1');
@@ -66,6 +69,7 @@ function filtered() {
   const min = parsePrice(state.min); const max = parsePrice(state.max);
   const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
   let rows = state.all.filter((p) => {
+    if (state.department && (p.department || 'male') !== state.department) return false;
     if (state.category !== 'all' && p.category?.slug !== state.category) return false;
     if (state.newOnly && !p.is_new) return false;
     if (state.featuredOnly && !p.is_featured) return false;
@@ -98,13 +102,16 @@ function hasActiveFilters() {
 
 function renderShellState() {
   const f = facets();
-  const title = state.q ? 'Search results' : state.newOnly ? 'New arrivals' : state.featuredOnly ? 'Featured pieces' : state.category !== 'all' ? (Store.categories.find((c) => c.slug === state.category)?.name || 'Shop') : 'Shop the collection';
+  const departmentTitles = { male: 'Male', female: 'Female', kids: 'Kids' };
+  const departmentTitle = departmentTitles[state.department] || '';
+  const title = state.q ? (departmentTitle ? 'Search results · ' + departmentTitle : 'Search results') : departmentTitle ? departmentTitle + ' collection' : state.newOnly ? 'New arrivals' : state.featuredOnly ? 'Featured pieces' : state.category !== 'all' ? (Store.categories.find((c) => c.slug === state.category)?.name || 'Shop') : 'Shop the collection';
   const crumbs = [{ label: 'Home', href: 'index.html' }, { label: 'Shop', href: state.category !== 'all' || state.q ? 'shop.html' : null }, ...(title !== 'Shop' && title !== 'Shop the collection' ? [{ label: title }] : title === 'Shop' ? [{ label: 'Shop' }] : [])];
   // Make breadcrumb simpler and accurate
   const crumbList = [{ label: 'Home', href: 'index.html' }, { label: 'Shop', href: 'shop.html' }];
+  if (state.department) crumbList.push({ label: departmentTitles[state.department] + ' department' });
   if (state.category !== 'all' && state.category) crumbList.push({ label: Store.categories.find((c) => c.slug === state.category)?.name || 'Category' });
   if (state.q) crumbList.push({ label: 'Search' });
-  const showContextHeading = Boolean(state.q || state.newOnly || state.featuredOnly || (state.category !== 'all' && state.category));
+  const showContextHeading = Boolean(state.department || state.q || state.newOnly || state.featuredOnly || (state.category !== 'all' && state.category));
   $('#main').innerHTML = pageHead({
     crumbs: crumbList,
     eyebrow: showContextHeading ? (state.q ? 'Search / Ashcollection' : '') : '',
@@ -112,7 +119,12 @@ function renderShellState() {
     aside: ''
   }) +
     '<div class="shop-toolbar"><div class="container shop-toolbar__inner">' +
-    '<div class="shop-filters" role="group" aria-label="Filter by category">' +
+    '<div class="shop-filters" role="group" aria-label="Shop by department">' +
+    '<a class="filter-chip' + (!state.department ? ' is-active' : '') + '" href="shop.html"' + (!state.department ? ' aria-current="page"' : '') + '>ALL</a>' +
+    '<a class="filter-chip' + (state.department === 'male' ? ' is-active' : '') + '" href="shop.html?department=male"' + (state.department === 'male' ? ' aria-current="page"' : '') + '>MALE</a>' +
+    '<a class="filter-chip' + (state.department === 'female' ? ' is-active' : '') + '" href="shop.html?department=female"' + (state.department === 'female' ? ' aria-current="page"' : '') + '>FEMALE</a>' +
+    '<a class="filter-chip' + (state.department === 'kids' ? ' is-active' : '') + '" href="shop.html?department=kids"' + (state.department === 'kids' ? ' aria-current="page"' : '') + '>KIDS</a>' +
+    '</div><div class="shop-filters" role="group" aria-label="Filter by category">' +
     '<button class="filter-chip' + (state.category === 'all' ? ' is-active' : '') + '" type="button" data-category-filter="all" aria-pressed="' + (state.category === 'all') + '">All pieces</button>' +
     Store.categories.filter((c) => c.is_active !== false).map((c) => '<button class="filter-chip' + (state.category === c.slug ? ' is-active' : '') + '" type="button" data-category-filter="' + attr(c.slug) + '" aria-pressed="' + (state.category === c.slug) + '">' + esc(c.name) + '</button>').join('') +
     '</div><div class="shop-sorters">' +
@@ -256,7 +268,7 @@ function renderAll() {
 async function load() {
   state.loading = true; state.error = null; renderResults();
   try {
-    const [res, best] = await Promise.all([Store.api.listProducts({}), Store.api.getBestSellerIds().catch(() => [])]);
+    const [res, best] = await Promise.all([Store.api.listProducts({ department: state.department || undefined }), Store.api.getBestSellerIds().catch(() => [])]);
     state.all = (res.items || []).map((r) => normalizeProduct(r));
     state.bestIds = Array.isArray(best) ? best : [];
     if (state.sort === 'best' && !state.bestIds.length) state.sort = 'featured';

@@ -6,7 +6,9 @@ import { ApiError } from './util.js';
 // Keep the storefront readable against the pre-migration Supabase schema. The
 // weight_grams and price_override_paise aliases are added by migration 001; the
 // normalizer below falls back to legacy product/variant fields until it is applied.
-const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,stock,is_active,sort_order)';
+const PRODUCT_SELECT_LEGACY = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,stock,is_active,sort_order)';
+const PRODUCT_SELECT = 'id,name,slug,short_description,description,sku,price_paise,mrp_paise,fabric,fit,care,tags,status,is_featured,is_new,created_at,published_at,category_id,department,category:categories(id,slug,name),product_images(id,url,storage_path,alt_text,color,sort_order,is_primary),product_variants(id,sku,size,color,color_hex,price_paise,stock,is_active,sort_order)';
+const DEPARTMENTS = ['male', 'female', 'kids'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const LEGACY_ORDER_STATUS = {
@@ -23,10 +25,16 @@ function normalizeCategory(row) {
   return row ? { ...row, show_in_nav: row.show_in_nav !== false } : row;
 }
 
+function missingDepartmentColumn(error) {
+  const message = [error?.message, error?.details, error?.hint].filter(Boolean).join(' ');
+  return ['42703', 'PGRST204'].includes(String(error?.code || '')) && /department/i.test(message);
+}
+
 function normalizeProduct(row) {
   if (!row) return row;
   return {
     ...row,
+    department: DEPARTMENTS.includes(String(row.department || '').toLowerCase()) ? String(row.department).toLowerCase() : 'male',
     weight_grams: row.weight_grams ?? null,
     product_variants: (row.product_variants || []).map((variant) => ({
       ...variant,
@@ -141,18 +149,27 @@ export async function createBackend(config) {
       return (must(await sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true })) || []).map(normalizeCategory);
     },
     async listProducts(params = {}) {
-      let q = sb.from('products').select(PRODUCT_SELECT).eq('status', 'published');
-      if (params.category) {
-        const cats = must(await sb.from('categories').select('id').eq('slug', params.category).eq('is_active', true));
-        if (!cats || !cats.length) return { items: [], total: 0 };
-        q = q.eq('category_id', cats[0].id);
-      }
-      const search = cleanSearch(params.q);
-      if (search) q = q.or('name.ilike.%' + search + '%,short_description.ilike.%' + search + '%,sku.ilike.%' + search + '%,description.ilike.%' + search + '%');
-      if (params.featured) q = q.eq('is_featured', true);
-      if (params.isNew) q = q.eq('is_new', true);
-      const rows = must(await q.order('created_at', { ascending: false })) || [];
-      return { items: rows.map(normalizeProduct), total: rows.length };
+      const requestedDepartment = DEPARTMENTS.includes(String(params.department || '').toLowerCase()) ? String(params.department).toLowerCase() : '';
+      const queryRows = async (includeDepartment) => {
+        let q = sb.from('products').select(includeDepartment ? PRODUCT_SELECT : PRODUCT_SELECT_LEGACY).eq('status', 'published');
+        if (params.category) {
+          const cats = must(await sb.from('categories').select('id').eq('slug', params.category).eq('is_active', true));
+          if (!cats || !cats.length) return { data: [], error: null };
+          q = q.eq('category_id', cats[0].id);
+        }
+        const search = cleanSearch(params.q);
+        if (search) q = q.or('name.ilike.%' + search + '%,short_description.ilike.%' + search + '%,sku.ilike.%' + search + '%,description.ilike.%' + search + '%');
+        if (params.featured) q = q.eq('is_featured', true);
+        if (params.isNew) q = q.eq('is_new', true);
+        if (includeDepartment && requestedDepartment) q = q.eq('department', requestedDepartment);
+        return q.order('created_at', { ascending: false });
+      };
+      let result = await queryRows(true);
+      if (result.error && missingDepartmentColumn(result.error)) result = await queryRows(false);
+      const rows = must(result) || [];
+      const items = rows.map(normalizeProduct);
+      const filteredItems = requestedDepartment ? items.filter((p) => p.department === requestedDepartment) : items;
+      return { items: filteredItems, total: filteredItems.length };
     },
     async getBestSellerIds() {
       const res = await sb.rpc('best_seller_ids', { p_limit: 200 });
@@ -162,9 +179,11 @@ export async function createBackend(config) {
     async getProduct(slugOrId) {
       const key = String(slugOrId || '').trim();
       if (!key) return null;
-      const res = UUID_RE.test(key)
-        ? await sb.from('products').select(PRODUCT_SELECT).eq('id', key).maybeSingle()
-        : await sb.from('products').select(PRODUCT_SELECT).eq('slug', key).maybeSingle();
+      const query = (select) => UUID_RE.test(key)
+        ? sb.from('products').select(select).eq('id', key).maybeSingle()
+        : sb.from('products').select(select).eq('slug', key).maybeSingle();
+      let res = await query(PRODUCT_SELECT);
+      if (res.error && missingDepartmentColumn(res.error)) res = await query(PRODUCT_SELECT_LEGACY);
       if (res.error) { if (res.error.code === 'PGRST116') return null; throw new ApiError(friendly(res.error), res.error.code); }
       return normalizeProduct(res.data) || null;
     },
@@ -397,6 +416,15 @@ export async function createBackend(config) {
         return (must(await sb.from('products').select('*, category:categories(id,slug,name), product_images(*), product_variants(*)').order('updated_at', { ascending: false })) || []).map(normalizeProduct);
       },
       async saveProduct(payload) {
+        const department = String(payload?.product?.department || 'male').trim().toLowerCase();
+        if (!DEPARTMENTS.includes(department)) throw new ApiError('Choose Male, Female or Kids for this product.', 'INVALID_DEPARTMENT');
+        if (department !== 'male') {
+          const preflight = await sb.from('products').select('department').limit(1);
+          if (preflight.error && missingDepartmentColumn(preflight.error)) {
+            throw new ApiError('Apply Supabase migration 202612270001_product_departments.sql before saving Female or Kids products. No product data was changed.', 'DEPARTMENT_MIGRATION_REQUIRED');
+          }
+          must(preflight);
+        }
         const variantRows = Array.isArray(payload.variants) ? payload.variants : [];
         const existingIds = variantRows.map((v) => v.id).filter((id) => UUID_RE.test(String(id || '')));
         const stockByVariant = new Map();
