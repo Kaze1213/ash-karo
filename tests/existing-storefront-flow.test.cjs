@@ -189,9 +189,9 @@ test('About page reuses the Dashboard Our Story image and eagerly loads its main
   assert.match(homeAdmin, /reused on the About page when no About-specific image is set/);
 });
 
-test('homepage announcements sit above navigation and slide smoothly without a visible pause control', () => {
+test('homepage announcements sit below the main header and above the hero, sliding smoothly without a visible pause control', () => {
   const headerBlock = storefrontShell.slice(storefrontShell.indexOf('function renderHeader'), storefrontShell.indexOf('/* ------------------------------- footer'));
-  assert.match(headerBlock, /return announcementHtml \+ headerHtml/);
+  assert.match(headerBlock, /return isHome \? headerHtml \+ announcementHtml : announcementHtml \+ headerHtml/);
 
   const announcementBlock = storefrontShell.slice(storefrontShell.indexOf('function renderAnnouncement'), storefrontShell.indexOf('function pageCategories'));
   const announcementSettings = storefrontShell.slice(storefrontShell.indexOf('function homeAnnouncements'), storefrontShell.indexOf('function renderAnnouncement'));
@@ -219,16 +219,16 @@ test('homepage announcements sit above navigation and slide smoothly without a v
   assert.match(mobileOfferCss, /-webkit-line-clamp:\s*2/);
   assert.match(baseCss, /@media \(prefers-reduced-motion: reduce\)/);
   const announcementAdmin = homeAdmin.slice(homeAdmin.indexOf('function annTab'), homeAdmin.indexOf('/* --------------------------------- sections'));
-  assert.match(announcementAdmin, /above the navigation and hero/);
+  assert.match(announcementAdmin, /below the main header and above the hero/);
   assert.match(announcementAdmin, /remains in the top bar/);
 });
 
 test('homepage category and Our Story photos have explicit admin upload/save controls', () => {
   assert.match(homePage, /const cats = Store\.categories\.slice\(0, 6\)/);
   const quickBrowse = homePage.slice(homePage.indexOf('function quickBrowseHtml'), homePage.indexOf('const CATEGORY_SUBTITLES'));
-  assert.match(quickBrowse, /title: 'MALE'/);
-  assert.match(quickBrowse, /title: 'FEMALE'/);
-  assert.match(quickBrowse, /title: 'KIDS'/);
+  assert.match(homePage, /DEFAULT_AUDIENCES = \{[\s\S]*title: 'MALE'[\s\S]*title: 'FEMALE'[\s\S]*title: 'KIDS'/);
+  assert.match(quickBrowse, /Store\.setting\('home\.audiences'/);
+  assert.match(quickBrowse, /picture\(item\.image_url/);
   assert.doesNotMatch(quickBrowse, /NEW ARRIVALS|FEATURED|ALL PIECES/);
   assert.doesNotMatch(quickBrowse, /Store\.categories\.slice/);
   assert.match(homePage, /const media = c\.image_url[\s\S]*?picture\(c\.image_url/);
