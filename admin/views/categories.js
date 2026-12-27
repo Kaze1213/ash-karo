@@ -4,7 +4,7 @@ const { esc, attr, toast, SLUG_RE, slugify } = c;
 
 export async function renderCategories() {
   const rid = c.nextRenderId();
-  c.setTitle('Categories', 'Homepage photo tiles and shop navigation. The first 3 active categories by sort order appear on the homepage.');
+  c.setTitle('Categories', 'Homepage category tiles and shop navigation. The first 6 active categories by sort order appear on the homepage. Edit each tile name, image, description and order here.');
   c.setActiveNav('categories');
   c.loadingView('Loading categories…');
   let categories = [];
