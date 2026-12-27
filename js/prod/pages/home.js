@@ -273,14 +273,14 @@ async function boot() {
   for (const key of order) {
     if (enabled[key] === false) continue;
     if (key === 'audiences') parts.push(quickBrowseHtml());
-    else if (key === 'categories') parts.push(categoriesHtml());
+    else if (key === 'categories') parts.push(categoriesHtml(), trendingHtml());
     else if (key === 'featured') parts.push(productSectionHtml({ id: 'featured', eyebrow: '02 / The collection', title: 'FEATURED PIECES', linkHref: 'shop.html?featured=1', linkLabel: 'SHOP FEATURED PIECES' }));
     else if (key === 'new') parts.push(productSectionHtml({ id: 'new-arrivals', eyebrow: '03 / Just landed', title: 'NEW ARRIVALS', linkHref: 'shop.html?sort=newest&new=1', linkLabel: 'SHOP ALL NEW' }));
     else if (key === 'story') parts.push(storyHtml(Store.setting('home.story', {})));
     else if (key === 'trust') parts.push(trustHtml());
     else if (key === 'newsletter') parts.push(newsletterHtml());
   }
-  main.innerHTML = heroHtml(hero) + parts.join('') + trendingHtml();
+  main.innerHTML = heroHtml(hero) + parts.join('');
   document.body.removeAttribute('data-home-hero-pending');
 
   // Load explicitly featured/new items first. If published Dashboard products have
