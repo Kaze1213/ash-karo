@@ -120,3 +120,9 @@ test('audience badges sit farther inside pill edges and are clipped to the round
   const narrow = finalCss.slice(finalCss.indexOf('@media (max-width: 370px)'));
   assert.match(narrow, /\.ash-audience-card__badge\s*\{\s*top:\s*9px;\s*right:\s*10px;\s*max-width:\s*calc\(100% - 20px\)/);
 });
+
+
+test('homepage category media wrappers, image surfaces and placeholders use pure white backgrounds', () => {
+  const finalCss = homeCss.slice(homeCss.lastIndexOf('/* Category product imagery sits'));
+  assert.match(finalCss, /\.ash-category-card__media,\s*\.ash-home \.ash-category-card__media picture,\s*\.ash-home \.ash-category-card__media img,\s*\.ash-home \.ash-category-placeholder\s*\{\s*background:\s*#fff;/);
+});
