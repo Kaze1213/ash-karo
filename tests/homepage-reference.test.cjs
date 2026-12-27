@@ -124,5 +124,5 @@ test('audience badges sit farther inside pill edges and are clipped to the round
 
 test('homepage category media wrappers, image surfaces and placeholders use pure white backgrounds', () => {
   const finalCss = homeCss.slice(homeCss.lastIndexOf('/* Category product imagery sits'));
-  assert.match(finalCss, /\.ash-category-card__media,\s*\.ash-home \.ash-category-card__media picture,\s*\.ash-home \.ash-category-card__media img,\s*\.ash-home \.ash-category-placeholder\s*\{\s*background:\s*#fff;/);
+  assert.match(finalCss, /\.ash-home \.ash-category-card__media,\s*\.ash-home \.ash-category-card__media picture,\s*\.ash-home \.ash-category-card__media img,\s*\.ash-home \.ash-category-placeholder\s*\{\s*background:\s*#fff;/);
 });
