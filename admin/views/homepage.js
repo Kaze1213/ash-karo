@@ -4,7 +4,8 @@ import { loadSettings, getSetting, saveSetting, validLink, imageFieldHtml, wireI
 const { esc, attr, toast } = c;
 
 const TABS = [
-  ['hero', 'Hero'], ['announcements', 'Announcements'], ['sections', 'Sections'],
+  ['hero', 'Hero'], ['announcements', 'Announcements'], ['audiences', 'Audience cards'],
+  ['category-cards', 'Category cards'], ['sections', 'Sections'],
   ['story', 'Our Story'], ['trust', 'Trust strip'], ['newsletter', 'Newsletter']
 ];
 
@@ -17,10 +18,10 @@ export async function renderHomepage(tab) {
   try { await loadSettings(true); } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, () => renderHomepage(tab)); return; }
   if (!c.isCurrent(rid)) return;
   const tabsHtml = '<nav class="adm-tabs" aria-label="Homepage content">' + TABS.map(([key, label]) => '<a href="#/homepage/' + key + '"' + (key === active ? ' class="is-active" aria-current="page"' : '') + '>' + esc(label) + '</a>').join('') + '</nav>';
-  const v = c.setView(c.sectionHead('Homepage', 'Manage the homepage content. Category-card photos are edited under Categories; the Our Story photo is managed in the Our Story tab. Uploads appear on the storefront after you save the matching form.',
+  const v = c.setView(c.sectionHead('Homepage', 'Manage the homepage content. Male, Female and Kids cards are managed in Audience cards. Category names, photos, descriptions and order are managed in Categories; this page controls their homepage headings and labels. The Our Story photo is managed in the Our Story tab.',
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="adm-btn" href="#/categories">MANAGE CATEGORY IMAGES</a><a class="adm-btn" href="/index.html" target="_blank" rel="noopener">VIEW HOMEPAGE</a></div>') + c.mockNotice() + tabsHtml + '<div id="hpTab"></div>');
   const host = v.querySelector('#hpTab');
-  const painter = { hero: heroTab, announcements: annTab, sections: sectionsTab, story: storyTab, trust: trustTab, newsletter: newsletterTab }[active];
+  const painter = { hero: heroTab, announcements: annTab, audiences: audiencesTab, 'category-cards': categoryCardsTab, sections: sectionsTab, story: storyTab, trust: trustTab, newsletter: newsletterTab }[active];
   painter(host);
 }
 
@@ -116,6 +117,169 @@ function heroTab(host) {
   });
 }
 
+
+
+/* ----------------------------- audience cards ---------------------------- */
+const DEFAULT_AUDIENCE_CARDS = {
+  male: { title: 'MALE', subtitle: 'Explore collection', badge: 'NEW', image_url: null, image_alt: '' },
+  female: { title: 'FEMALE', subtitle: 'Explore collection', badge: 'TRENDING', image_url: null, image_alt: '' },
+  kids: { title: 'KIDS', subtitle: 'Explore collection', badge: '', image_url: null, image_alt: '' }
+};
+
+function audiencesTab(host) {
+  const saved = getSetting('home.audiences', {}) || {};
+  const cards = {};
+  const fields = {};
+  Object.keys(DEFAULT_AUDIENCE_CARDS).forEach((key) => {
+    cards[key] = { ...DEFAULT_AUDIENCE_CARDS[key], ...((saved && saved[key]) || {}) };
+  });
+  const labels = { male: 'Male', female: 'Female', kids: 'Kids' };
+  const prefixes = { male: 'audienceMale', female: 'audienceFemale', kids: 'audienceKids' };
+
+  function cardHtml(key) {
+    const item = cards[key];
+    const prefix = prefixes[key];
+    return '<section class="adm-card" style="margin-bottom:14px"><div class="adm-card__head"><div><h2>' + labels[key] + ' card</h2><p>Controls the image and text shown in the three audience cards on the homepage.</p></div></div>' +
+      '<div class="adm-form-grid">' +
+      '<div class="adm-field"><label for="' + prefix + 'Title">Black heading / title</label><input class="adm-input" id="' + prefix + 'Title" name="' + key + '_title" maxlength="24" value="' + attr(item.title || '') + '" required><p class="adm-field__error" data-err="' + key + '_title" hidden></p></div>' +
+      '<div class="adm-field"><label for="' + prefix + 'Subtitle">Subtitle</label><input class="adm-input" id="' + prefix + 'Subtitle" name="' + key + '_subtitle" maxlength="60" value="' + attr(item.subtitle || '') + '"><p class="adm-field__error" data-err="' + key + '_subtitle" hidden></p></div>' +
+      '<div class="adm-field"><label for="' + prefix + 'Badge">Small badge <span class="adm-muted">(optional)</span></label><input class="adm-input" id="' + prefix + 'Badge" name="' + key + '_badge" maxlength="18" value="' + attr(item.badge || '') + '" placeholder="e.g. NEW"><p class="adm-field__error" data-err="' + key + '_badge" hidden></p></div>' +
+      imageFieldHtml(prefix, item.image_url || null, item.image_alt || '', { label: labels[key] + ' card image', hint: 'Square portrait or cropped fashion image. JPG, PNG or WebP, max 5 MB. Add descriptive alt text, then save all audience cards.' }) +
+      '</div></section>';
+  }
+
+  host.innerHTML = '<form id="audienceCardsForm" novalidate autocomplete="off">' +
+    '<div class="adm-card" style="margin-bottom:14px"><div class="adm-card__head"><div><h2>Male / Female / Kids cards</h2><p>All three cards stay side by side on mobile. Their links remain connected to the matching Male, Female and Kids catalogues. Add only genuine offers or labels to the badge field.</p></div></div></div>' +
+    cardHtml('male') + cardHtml('female') + cardHtml('kids') +
+    '<p class="adm-field__error" data-err="form" hidden></p>' +
+    '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="audienceCardsSave">SAVE AUDIENCE CARDS</button></div></form>';
+
+  const form = host.querySelector('#audienceCardsForm');
+  Object.keys(cards).forEach((key) => {
+    const item = cards[key];
+    fields[key] = wireImageField(form, prefixes[key], item.image_url || null);
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    ['form'].forEach((name) => c.markError(form, name, ''));
+    const output = {};
+    const errors = [];
+    Object.keys(cards).forEach((key) => {
+      const title = form.elements[key + '_title'].value.trim();
+      const subtitle = form.elements[key + '_subtitle'].value.trim();
+      const badge = form.elements[key + '_badge'].value.trim();
+      const image = fields[key];
+      c.markError(form, key + '_title', '');
+      c.markError(form, key + '_subtitle', '');
+      c.markError(form, key + '_badge', '');
+      if (!title || title.length > 24) {
+        const message = 'Enter a title between 1 and 24 characters.';
+        c.markError(form, key + '_title', message); errors.push(labels[key] + ': ' + message);
+      }
+      if (subtitle.length > 60) {
+        const message = 'Keep the subtitle to 60 characters or fewer.';
+        c.markError(form, key + '_subtitle', message); errors.push(labels[key] + ': ' + message);
+      }
+      if (badge.length > 18) {
+        const message = 'Keep the badge to 18 characters or fewer.';
+        c.markError(form, key + '_badge', message); errors.push(labels[key] + ': ' + message);
+      }
+      if (image.isUploading()) errors.push(labels[key] + ': wait for the image upload to finish.');
+      const imageUrl = image.getUrl();
+      const imageAlt = image.getAlt();
+      image.showAltError('');
+      if (imageUrl && !imageAlt) {
+        image.showAltError('Add alt text for this image.');
+        errors.push(labels[key] + ': add image alt text.');
+      }
+      if (imageAlt.length > 160) {
+        image.showAltError('Alt text must be 160 characters or fewer.');
+        errors.push(labels[key] + ': image alt text is too long.');
+      }
+      output[key] = {
+        title, subtitle, badge,
+        image_url: imageUrl || null,
+        image_alt: imageUrl ? imageAlt : ''
+      };
+    });
+    if (errors.length) {
+      c.markError(form, 'form', errors[0]);
+      return;
+    }
+    const button = host.querySelector('#audienceCardsSave');
+    c.setBusy(button, true, 'SAVING…');
+    try {
+      await saveSetting('home.audiences', output, { is_public: true });
+      toast('Audience cards saved.');
+    } catch (err) {
+      c.markError(form, 'form', c.errMsg(err));
+      toast(c.errMsg(err), { error: true });
+    } finally {
+      c.setBusy(button, false);
+    }
+  });
+}
+
+/* -------------------------- category card labels -------------------------- */
+function categoryCardsTab(host) {
+  const value = getSetting('home.category_display', {}) || {};
+  const defaults = {
+    eyebrow: '01 / CATEGORY SELECT',
+    title: 'EXPLORE OUR COLLECTION',
+    action_label: 'SHOP ALL PIECES',
+    card_badge: 'Explore',
+    trending_title: 'TRENDING NOW',
+    trending_subtitle: 'POPULAR SEARCHES',
+    show_trending: true
+  };
+  const settings = { ...defaults, ...value };
+  host.innerHTML = '<form id="categoryDisplayForm" class="adm-card" novalidate autocomplete="off">' +
+    '<div class="adm-card__head"><div><h2>Category section display</h2><p>Change the heading, link label and the small Explore badge shared by the category tiles.</p></div></div>' +
+    '<div class="adm-form-grid">' +
+    '<div class="adm-field"><label for="categoryEyebrow">Small heading above title</label><input class="adm-input" id="categoryEyebrow" name="eyebrow" maxlength="50" value="' + attr(settings.eyebrow) + '"></div>' +
+    '<div class="adm-field"><label for="categoryTitle">Main black heading</label><input class="adm-input" id="categoryTitle" name="title" maxlength="60" value="' + attr(settings.title) + '" required></div>' +
+    '<div class="adm-field"><label for="categoryAction">Top link label</label><input class="adm-input" id="categoryAction" name="action_label" maxlength="30" value="' + attr(settings.action_label) + '"></div>' +
+    '<div class="adm-field"><label for="categoryBadge">Card badge</label><input class="adm-input" id="categoryBadge" name="card_badge" maxlength="18" value="' + attr(settings.card_badge) + '"></div>' +
+    '<div class="adm-field"><label for="trendingTitle">Trending strip heading</label><input class="adm-input" id="trendingTitle" name="trending_title" maxlength="40" value="' + attr(settings.trending_title) + '"></div>' +
+    '<div class="adm-field"><label for="trendingSubtitle">Trending strip subtitle</label><input class="adm-input" id="trendingSubtitle" name="trending_subtitle" maxlength="50" value="' + attr(settings.trending_subtitle) + '"></div>' +
+    '<div class="adm-field adm-field--full"><label class="adm-check" for="showTrending"><input type="checkbox" id="showTrending" name="show_trending"' + (settings.show_trending !== false ? ' checked' : '') + '><span>Show trending category shortcuts below the category cards</span></label></div>' +
+    '</div><p class="adm-field__error" data-err="form" hidden></p>' +
+    '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="categoryDisplaySave">SAVE CATEGORY DISPLAY</button></div></form>' +
+    '<div class="adm-card" style="margin-top:14px"><div class="adm-card__head"><div><h2>Category content and images</h2><p>Open Categories in the dashboard to edit each card’s name, URL slug, subtitle/description, image upload, active status, navigation visibility and sort order. The first six active categories in sort order appear on the homepage.</p></div><a class="adm-btn" href="#/categories">OPEN CATEGORIES</a></div></div>';
+
+  const form = host.querySelector('#categoryDisplayForm');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    c.markError(form, 'form', '');
+    const output = {
+      eyebrow: form.elements.eyebrow.value.trim(),
+      title: form.elements.title.value.trim(),
+      action_label: form.elements.action_label.value.trim(),
+      card_badge: form.elements.card_badge.value.trim(),
+      trending_title: form.elements.trending_title.value.trim(),
+      trending_subtitle: form.elements.trending_subtitle.value.trim(),
+      show_trending: form.elements.show_trending.checked
+    };
+    if (!output.title || output.title.length > 60 || output.eyebrow.length > 50 || output.action_label.length > 30 ||
+        output.card_badge.length > 18 || output.trending_title.length > 40 || output.trending_subtitle.length > 50) {
+      c.markError(form, 'form', 'Check the field lengths. The main heading is required; other labels are optional.');
+      return;
+    }
+    const button = host.querySelector('#categoryDisplaySave');
+    c.setBusy(button, true, 'SAVING…');
+    try {
+      await saveSetting('home.category_display', output, { is_public: true });
+      toast('Category section display saved.');
+    } catch (err) {
+      c.markError(form, 'form', c.errMsg(err));
+      toast(c.errMsg(err), { error: true });
+    } finally {
+      c.setBusy(button, false);
+    }
+  });
+}
+
 /* ------------------------------ announcements ----------------------------- */
 function annTab(host) {
   let items = (Array.isArray(getSetting('home.announcements', [])) ? getSetting('home.announcements', []) : []).map((a) => ({ text: a && a.text ? a.text : '', link_label: a && a.link_label ? a.link_label : '', link_href: a && a.link_href ? a.link_href : '' }));
@@ -130,7 +294,7 @@ function annTab(host) {
   }
   function paint(focusSel) {
     host.innerHTML = '<form id="annForm" class="adm-card" novalidate autocomplete="off">' +
-      '<div class="adm-card__head"><div><h2>Announcements</h2><p>On the homepage, announcements rotate in a slim bar above the navigation and hero. Visitors can use the arrows to browse; the bar rotates automatically. On other pages, the first announcement remains in the top bar. Keep them factual — no unconfirmed offers, discounts or shipping promises.</p></div>' +
+      '<div class="adm-card__head"><div><h2>Announcements</h2><p>On the homepage, announcements rotate in a slim bar directly below the main header and above the hero. Visitors can use the arrows to browse; the bar rotates automatically. On other pages, the first announcement remains in the top bar. Keep them factual — no unconfirmed offers, discounts or shipping promises.</p></div>' +
       '<button type="button" class="adm-btn adm-btn--sm" id="annAdd"' + (items.length >= MAX ? ' disabled' : '') + '>+ ADD ANNOUNCEMENT</button></div>' +
       (items.length
         ? '<div class="adm-list-editor">' + items.map((a, i) => '<div class="adm-list-row" data-idx="' + i + '"><div class="adm-list-row__fields">' +
@@ -183,10 +347,11 @@ function annTab(host) {
 
 /* --------------------------------- sections -------------------------------- */
 function sectionsTab(host) {
-  const ALL = ['categories', 'featured', 'new', 'story', 'trust', 'newsletter'];
-  const LABELS = { categories: 'Shop by category', featured: 'Featured pieces', new: 'New arrivals', story: 'Our story', trust: 'Trust strip', newsletter: 'Newsletter' };
+  const ALL = ['audiences', 'categories', 'featured', 'new', 'story', 'trust', 'newsletter'];
+  const LABELS = { audiences: 'Male / Female / Kids cards', categories: 'Shop by category', featured: 'Featured pieces', new: 'New arrivals', story: 'Our story', trust: 'Trust strip', newsletter: 'Newsletter' };
   const NOTES = {
-    categories: 'Cards for active categories (up to 6). Category names, images and descriptions come from Categories.',
+    audiences: 'Three compact audience cards. Images and copy are managed in the Audience cards tab.',
+    categories: 'Up to 6 category tiles. Names, photos, descriptions and order come from Categories; heading and badge labels are in Category cards.',
     featured: 'Products marked “Feature on homepage”. Nothing is shown until at least one is published with that flag.',
     new: 'Products marked “Mark as new arrival”.',
     story: 'Brand story block with image, copy and values — edit its text in the Story tab.',
@@ -195,6 +360,7 @@ function sectionsTab(host) {
   };
   const cfg = getSetting('home.sections', {}) || {};
   let order = Array.isArray(cfg.order) ? cfg.order.filter((k, i, a) => ALL.includes(k) && a.indexOf(k) === i) : ALL.slice();
+  if (!order.includes('audiences')) { const categoryIndex = order.indexOf('categories'); order.splice(categoryIndex >= 0 ? categoryIndex : 0, 0, 'audiences'); }
   ALL.forEach((k) => { if (!order.includes(k)) order.push(k); });
   const enabled = {};
   ALL.forEach((k) => { enabled[k] = !(cfg.enabled && cfg.enabled[k] === false); });
