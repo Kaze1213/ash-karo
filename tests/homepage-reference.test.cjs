@@ -75,3 +75,24 @@ test('mobile audience and category grids do not require horizontal swiping and u
   assert.match(homeCss, /\.ash-home \.ash-audience__track\s*\{[^}]*overflow:\s*visible/s);
   assert.match(homeCss, /\.ash-home \.hero__copy\s*\{\s*transform:\s*translateY\(/);
 });
+
+
+test('mobile audience cards match the reference pill shape with larger circular imagery and readable labels', () => {
+  assert.match(homeCss, /\.ash-home \.ash-audience-card\s*\{[^}]*border-radius:\s*9999px/s);
+  assert.match(homeCss, /\.ash-home \.ash-audience-card__avatar\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px;[^}]*border-radius:\s*50%/s);
+  assert.match(homeCss, /\.ash-home \.ash-audience-card__copy strong\s*\{[^}]*font-size:\s*clamp\(8\.5px,\s*2\.5vw,\s*10px\)/s);
+  assert.match(homeCss, /\.ash-home \.ash-audience-card__copy small\s*\{[^}]*font-size:\s*clamp\(6\.2px,\s*1\.85vw,\s*7\.2px\)/s);
+  assert.match(homeCss, /\.ash-home \.ash-audience-card__badge\s*\{[^}]*font-size:\s*clamp\(5\.8px,\s*1\.7vw,\s*6\.7px\)/s);
+  assert.match(homeCss, /@media \(max-width: 370px\)[\s\S]*?width:\s*34px;[\s\S]*?height:\s*34px/);
+});
+
+test('mobile category names, descriptions and Explore badges are larger while retaining three columns', () => {
+  assert.match(homeCss, /\.ash-home \.ash-category-card__footer strong\s*\{[^}]*font-size:\s*clamp\(8px,\s*2\.25vw,\s*9px\)/s);
+  assert.match(homeCss, /\.ash-home \.ash-category-card__footer small\s*\{[^}]*font-size:\s*clamp\(6\.4px,\s*1\.8vw,\s*7\.2px\)/s);
+  assert.match(homeCss, /\.ash-home \.ash-category-card__badge\s*\{[^}]*font-size:\s*clamp\(6px,\s*1\.7vw,\s*6\.6px\)/s);
+  assert.match(homeCss, /\.ash-home \.ash-category-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s);
+});
+
+test('mobile announcement copy is slightly smaller than the previous reference pass', () => {
+  assert.match(homeCss, /\.ash-home \.offer-slide__text\s*\{\s*font-size:\s*6\.8px;/s);
+});
