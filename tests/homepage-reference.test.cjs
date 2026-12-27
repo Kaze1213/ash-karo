@@ -106,6 +106,6 @@ test('latest audience pills use larger portraits, a soft outer shadow and rounde
   const mobile = finalCss.slice(finalCss.indexOf('@media (max-width: 639px)'), finalCss.indexOf('@media (max-width: 370px)'));
   assert.match(mobile, /\.ash-audience-card\s*\{[^}]*height:\s*68px;[^}]*border-radius:\s*9999px;[^}]*box-shadow:/s);
   assert.match(mobile, /\.ash-audience-card__avatar\s*\{[^}]*width:\s*clamp\(40px,\s*12vw,\s*46px\)/s);
-  assert.match(mobile, /\.ash-audience-card__badge\s*\{[^}]*top:\s*5px;[^}]*right:\s*7px;[^}]*border-radius:\s*9999px;[^}]*max-width:\s*calc\(100% - 14px\)/s);
+  assert.match(mobile, /\.ash-audience-card__badge\s*\{[^}]*top:\s*5px;[^}]*right:\s*7px;[^}]*max-width:\s*calc\(100% - 14px\);[^}]*border-radius:\s*9999px/s);
   assert.match(finalCss, /@media \(max-width: 370px\)[\s\S]*?width:\s*clamp\(38px,\s*11\.5vw,\s*42px\)/);
 });
