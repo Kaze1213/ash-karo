@@ -52,6 +52,7 @@ test('category heading, tile badge and trending labels are dashboard controlled'
   assert.match(home, /display\.card_badge/);
   assert.match(home, /display\.trending_title/);
   assert.match(home, /display\.trending_subtitle/);
+  assert.match(home, /parts\.push\(categoriesHtml\(\), trendingHtml\(\)\)/);
   assert.match(homepageAdmin, /\['category-cards', 'Category cards'\]/);
   assert.match(homepageAdmin, /saveSetting\('home\.category_display'/);
 });
