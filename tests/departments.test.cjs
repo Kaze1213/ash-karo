@@ -54,7 +54,12 @@ test('homepage and Shop use independent department URLs and Supabase filtering',
   assert.match(shop, /listProducts\(\{ department: state\.department/);
   assert.match(shop, /state\.q \|\| state\.department \|\| state\.category/);
   assert.match(shop, /state\.q = ''; state\.department = ''; state\.category = 'all'/);
-  assert.match(shop, /Department is a server-side catalogue query[\\s\\S]*load\\(\\);/);
+  const clearStart = shop.indexOf('function clearFilters()');
+  const clearEnd = shop.indexOf('\nfunction renderAll()', clearStart);
+  const clearBlock = shop.slice(clearStart, clearEnd);
+  assert.match(clearBlock, /state\\.department = ''/);
+  assert.match(clearBlock, /load\\(\\);/);
+  assert.doesNotMatch(clearBlock, /renderAll\\(\\);/);
   assert.match(live, /q = q\.eq\('department', requestedDepartment\)/);
 });
 test('legacy schema fallback keeps current shop readable and blocks silent Female/Kids saves', () => {
