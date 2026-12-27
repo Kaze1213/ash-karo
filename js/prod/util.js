@@ -121,6 +121,7 @@ export function normalizeProduct(row, options = {}) {
   const prices = active.map((v) => v.price_override_paise || row.price_paise).filter(Boolean);
   return {
     ...row,
+    department: ['male', 'female', 'kids'].includes(String(row.department || '').toLowerCase()) ? String(row.department).toLowerCase() : 'male',
     category: row.category || row.categories || null,
     images,
     variants,

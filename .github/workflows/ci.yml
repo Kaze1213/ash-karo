@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - fix/supabase-compat-20261221
+      - feature/male-female-kids-departments
   pull_request:
     branches:
       - ash-production-build
+      - fix/supabase-compat-20261221
   workflow_dispatch:
 
 permissions:

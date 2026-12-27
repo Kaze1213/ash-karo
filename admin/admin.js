@@ -2,6 +2,7 @@
 import * as c from './core.js';
 import { renderOverview, renderReports, renderActivity } from './views/dashboard.js';
 import { renderProducts } from './views/products.js';
+import { renderDepartments } from './views/departments.js';
 import { renderProductEditor } from './views/product-editor.js';
 import { renderCategories } from './views/categories.js';
 import { renderOrders } from './views/orders.js';
@@ -101,6 +102,7 @@ function showLogin(noticeText) {
 const NAV_MAIN = [
   ['overview', 'Overview'],
   ['products', 'Products'],
+  ['departments', 'Departments'],
   ['categories', 'Categories'],
   ['orders', 'Orders', 'orders'],
   ['inventory', 'Inventory', 'inventory'],
@@ -194,9 +196,10 @@ async function navigate(hash) {
       case 'overview': await renderOverview(); break;
       case 'products':
         if (!id) await renderProducts();
-        else if (id === 'new') await renderProductEditor(null);
+        else if (id === 'new') await renderProductEditor(null, seg[2] || null);
         else await renderProductEditor(id);
         break;
+      case 'departments': await renderDepartments(id || null); break;
       case 'categories': await renderCategories(); break;
       case 'orders':
         if (id) await renderOrderDetail(id); else await renderOrders();

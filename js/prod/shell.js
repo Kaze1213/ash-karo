@@ -27,7 +27,7 @@ function homeAnnouncements() {
 function renderAnnouncement() {
   const anns = homeAnnouncements();
   if (document.body.dataset.page === 'home') {
-    // Keep the homepage announcement strip directly above the primary navigation.
+    // The homepage announcement is rendered after the main header, between the header and hero.
     if (!anns.length) return '';
     return '<div class="offer-slider" data-offer-slider role="region" aria-roledescription="carousel" aria-label="Store announcements">' +
       '<div class="container offer-slider__inner">' +
@@ -107,7 +107,7 @@ function renderHeader(active) {
     '<a class="mobile-menu__action" href="cart.html">' + ICONS.bag + '<span>Cart</span><span class="mobile-menu__count" data-menu-cart-count>0</span></a>' +
     '<p class="mobile-menu__note">Secure payments by Razorpay when online checkout is enabled.</p>' +
     '</div></div></div>';
-  return announcementHtml + headerHtml;
+  return isHome ? headerHtml + announcementHtml : announcementHtml + headerHtml;
 }
 
 /* ------------------------------- footer ---------------------------------- */

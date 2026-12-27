@@ -201,7 +201,7 @@ export async function createBackend() {
         activity: clone(db.activity).slice(0, 8).map((a) => ({ ...a, admin_name: (db.users.find((u) => u.id === a.admin_id) || {}).full_name || 'Admin' }))
       };
     },
-    async listProducts() { requireAdmin(); return clone(db.products).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))).map((p) => ({ ...p, category: categoryById(p.category_id) })); },
+    async listProducts() { requireAdmin(); return clone(db.products).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))).map((p) => ({ ...p, department: p.department || 'male', category: categoryById(p.category_id) })); },
     async saveProduct({ product, variants, images }) {
       requireAdmin();
       const p = product || {};
@@ -214,6 +214,7 @@ export async function createBackend() {
       if (!Number.isInteger(mrp) || mrp < price) fail('INVALID_INPUT', 'Regular price (MRP) must be greater than or equal to the selling price.');
       if (p.weight_grams != null && p.weight_grams !== '' && (Number(p.weight_grams) <= 0 || Number(p.weight_grams) > 100000)) fail('INVALID_INPUT', 'Weight must be between 1 and 100000 grams.');
       if (!p.category_id || !categoryById(p.category_id)) fail('INVALID_CATEGORY', 'Choose a valid category.');
+      if (!['male', 'female', 'kids'].includes(String(p.department || 'male').toLowerCase())) fail('INVALID_DEPARTMENT', 'Choose Male, Female or Kids for this product.');
       if (db.products.some((x) => x.slug === slug && x.id !== p.id)) fail('SLUG_TAKEN', 'That URL slug is already used by another product.');
       if (db.products.some((x) => x.sku === sku && x.id !== p.id)) fail('SKU_TAKEN', 'That SKU is already used by another product.');
       const status = ['draft', 'published', 'archived'].includes(p.status) ? p.status : 'draft';
@@ -269,7 +270,7 @@ export async function createBackend() {
       // Carry stock forward for deactivated (removed) variants so order history keeps variant ids valid
       const removed = prevVariants.filter((pv) => !newVariants.some((nv) => nv.id === pv.id)).map((pv) => ({ ...pv, is_active: false, updated_at: t }));
       const record = {
-        id: productId, category_id: p.category_id, name, slug, short_description: (p.short_description || '').trim().slice(0, 300) || null,
+        id: productId, department: String(p.department || 'male').toLowerCase(), category_id: p.category_id, name, slug, short_description: (p.short_description || '').trim().slice(0, 300) || null,
         description: (p.description || '').trim().slice(0, 5000) || null, sku, price_paise: price, mrp_paise: mrp,
         fabric: (p.fabric || '').trim().slice(0, 200) || null, fit: (p.fit || '').trim().slice(0, 200) || null, care: (p.care || '').trim().slice(0, 400) || null,
         tags: Array.isArray(p.tags) ? p.tags.map((x) => String(x).trim()).filter(Boolean).slice(0, 20) : [],
@@ -469,7 +470,8 @@ export async function createBackend() {
     async listCategories() { reload(); return clone(db.categories.filter((c) => c.is_active).sort((a, b) => a.sort_order - b.sort_order)); },
     async listProducts(params = {}) {
       reload();
-      let rows = db.products.filter((p) => p.status === 'published').map(enrichProduct);
+      let rows = db.products.filter((p) => p.status === 'published').map((p) => enrichProduct({ ...p, department: p.department || 'male' }));
+      if (params.department && ['male', 'female', 'kids'].includes(String(params.department).toLowerCase())) rows = rows.filter((p) => p.department === String(params.department).toLowerCase());
       if (params.category) { const c = db.categories.find((x) => x.slug === params.category && x.is_active); rows = c ? rows.filter((p) => p.category_id === c.id) : []; }
       const q = String(params.q || '').trim().toLowerCase();
       if (q) { const terms = q.split(/\s+/).filter(Boolean); rows = rows.filter((p) => { const hay = [p.name, p.short_description, p.description, p.sku, (p.tags || []).join(' '), p.category?.name].join(' ').toLowerCase(); return terms.every((t) => hay.includes(t)); }); }
