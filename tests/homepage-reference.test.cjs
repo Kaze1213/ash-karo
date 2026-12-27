@@ -96,3 +96,16 @@ test('mobile category names, descriptions and Explore badges are larger while re
 test('mobile announcement copy is slightly smaller than the previous reference pass', () => {
   assert.match(homeCss, /\.ash-home \.offer-slide__text\s*\{\s*font-size:\s*6\.8px;/s);
 });
+
+
+test('latest audience pills use larger portraits, a soft outer shadow and rounded in-card badges', () => {
+  const finalCss = homeCss.slice(homeCss.lastIndexOf('/* Final audience-pill geometry'));
+  assert.match(finalCss, /\.ash-home \.ash-audience-card\s*\{[^}]*min-height:\s*72px;[^}]*box-shadow:\s*0 2px 6px/s);
+  assert.match(finalCss, /\.ash-home \.ash-audience-card__avatar\s*\{[^}]*width:\s*50px;[^}]*height:\s*50px;[^}]*border-radius:\s*50%/s);
+  assert.match(finalCss, /\.ash-home \.ash-audience-card__badge\s*\{[^}]*border-radius:\s*9999px;[^}]*box-shadow:/s);
+  const mobile = finalCss.slice(finalCss.indexOf('@media (max-width: 639px)'), finalCss.indexOf('@media (max-width: 370px)'));
+  assert.match(mobile, /\.ash-audience-card\s*\{[^}]*height:\s*68px;[^}]*border-radius:\s*9999px;[^}]*box-shadow:/s);
+  assert.match(mobile, /\.ash-audience-card__avatar\s*\{[^}]*width:\s*clamp\(40px,\s*12vw,\s*46px\)/s);
+  assert.match(mobile, /\.ash-audience-card__badge\s*\{[^}]*top:\s*5px;[^}]*right:\s*7px;[^}]*border-radius:\s*9999px;[^}]*max-width:\s*calc\(100% - 14px\)/s);
+  assert.match(finalCss, /@media \(max-width: 370px\)[\s\S]*?width:\s*clamp\(38px,\s*11\.5vw,\s*42px\)/);
+});
