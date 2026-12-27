@@ -26,9 +26,10 @@ test('homepage dashboard exposes upload and copy controls for all three audience
   assert.match(homepageAdmin, /\['audiences', 'Audience cards'\]/);
   assert.match(homepageAdmin, /saveSetting\('home\.audiences'/);
   assert.match(homepageAdmin, /wireImageField\(form, prefixes\[key\]/);
-  assert.match(homepageAdmin, /male_title/);
-  assert.match(homepageAdmin, /female_title/);
-  assert.match(homepageAdmin, /kids_title/);
+  assert.match(homepageAdmin, /const labels = \{ male: 'Male', female: 'Female', kids: 'Kids' \}/);
+  assert.match(homepageAdmin, /key \+ '_title'/);
+  assert.match(homepageAdmin, /key \+ '_subtitle'/);
+  assert.match(homepageAdmin, /key \+ '_badge'/);
   assert.match(homepageAdmin, /image_alt/);
 });
 
