@@ -109,3 +109,14 @@ test('latest audience pills use larger portraits, a soft outer shadow and rounde
   assert.match(mobile, /\.ash-audience-card__badge\s*\{[^}]*top:\s*5px;[^}]*right:\s*7px;[^}]*max-width:\s*calc\(100% - 14px\);[^}]*border-radius:\s*9999px/s);
   assert.match(finalCss, /@media \(max-width: 370px\)[\s\S]*?width:\s*clamp\(38px,\s*11\.5vw,\s*42px\)/);
 });
+
+
+test('audience badges sit farther inside pill edges and are clipped to the rounded card', () => {
+  const finalCss = homeCss.slice(homeCss.lastIndexOf('/* Keep audience badges comfortably inset'));
+  assert.match(finalCss, /\.ash-home \.ash-audience-card\s*\{\s*overflow:\s*hidden;/);
+  assert.match(finalCss, /\.ash-home \.ash-audience-card__badge\s*\{\s*top:\s*9px;\s*right:\s*13px;\s*max-width:\s*calc\(100% - 26px\);/);
+  const mobile = finalCss.slice(finalCss.indexOf('@media (max-width: 639px)'), finalCss.indexOf('@media (max-width: 370px)'));
+  assert.match(mobile, /\.ash-audience-card__badge\s*\{\s*top:\s*10px;\s*right:\s*12px;\s*max-width:\s*calc\(100% - 24px\)/);
+  const narrow = finalCss.slice(finalCss.indexOf('@media (max-width: 370px)'));
+  assert.match(narrow, /\.ash-audience-card__badge\s*\{\s*top:\s*9px;\s*right:\s*10px;\s*max-width:\s*calc\(100% - 20px\)/);
+});
