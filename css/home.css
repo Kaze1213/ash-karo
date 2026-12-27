@@ -1968,3 +1968,33 @@ body[data-home-hero-pending] .hero__copy {
     font-size: 5.6px;
   }
 }
+
+
+/* Keep audience badges comfortably inset from the pill edge on every viewport. */
+.ash-home .ash-audience-card {
+  overflow: hidden;
+}
+
+.ash-home .ash-audience-card__badge {
+  top: 9px;
+  right: 13px;
+  max-width: calc(100% - 26px);
+}
+
+@media (max-width: 639px) {
+  .ash-home .ash-audience-card__badge {
+    top: 10px;
+    right: 12px;
+    max-width: calc(100% - 24px);
+    padding: 3px 7px;
+  }
+}
+
+@media (max-width: 370px) {
+  .ash-home .ash-audience-card__badge {
+    top: 9px;
+    right: 10px;
+    max-width: calc(100% - 20px);
+    padding: 2px 6px;
+  }
+}
