@@ -256,8 +256,9 @@ function clearFilters() {
   state.q = ''; state.department = ''; state.category = 'all'; state.sort = 'featured'; state.newOnly = false; state.featuredOnly = false;
   state.min = ''; state.max = ''; state.size = ''; state.color = ''; state.inStock = false; state.page = 1;
   writeParams();
-  // Re-render filters + heading to reflect reset (category heading may have changed)
-  renderAll();
+  // Department is a server-side catalogue query, so clearing it must reload
+  // the unfiltered catalogue rather than render only the old department rows.
+  load();
 }
 
 function renderAll() {
