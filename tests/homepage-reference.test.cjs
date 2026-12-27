@@ -1,0 +1,75 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+
+const home = read('js/prod/pages/home.js');
+const shell = read('js/prod/shell.js');
+const homepageAdmin = read('admin/views/homepage.js');
+const categoryAdmin = read('admin/views/categories.js');
+const homeCss = read('css/home.css');
+
+test('audience cards are loaded from public dashboard settings and keep department destinations fixed', () => {
+  assert.match(home, /Store\.setting\('home\.audiences'/);
+  assert.match(home, /picture\(item\.image_url/);
+  assert.match(home, /item\.image_alt/);
+  assert.match(home, /shop\.html\?department=male/);
+  assert.match(home, /shop\.html\?department=female/);
+  assert.match(home, /shop\.html\?department=kids/);
+  assert.match(home, /item\.badge/);
+});
+
+test('homepage dashboard exposes upload and copy controls for all three audience cards', () => {
+  assert.match(homepageAdmin, /\['audiences', 'Audience cards'\]/);
+  assert.match(homepageAdmin, /saveSetting\('home\.audiences'/);
+  assert.match(homepageAdmin, /wireImageField\(form, prefixes\[key\]/);
+  assert.match(homepageAdmin, /male_title/);
+  assert.match(homepageAdmin, /female_title/);
+  assert.match(homepageAdmin, /kids_title/);
+  assert.match(homepageAdmin, /image_alt/);
+});
+
+test('category tiles keep per-category image, name, description, active state and order in Categories dashboard', () => {
+  assert.match(home, /Store\.categories\.slice\(0, 6\)/);
+  assert.match(home, /picture\(c\.image_url/);
+  assert.match(home, /esc\(c\.name\)/);
+  assert.match(home, /categorySubtitle\(c\)/);
+  assert.match(categoryAdmin, /name/);
+  assert.match(categoryAdmin, /description/);
+  assert.match(categoryAdmin, /image_url/);
+  assert.match(categoryAdmin, /sort_order/);
+  assert.match(categoryAdmin, /is_active/);
+  assert.match(categoryAdmin, /first 6 active categories/i);
+});
+
+test('category heading, tile badge and trending labels are dashboard controlled', () => {
+  assert.match(home, /Store\.setting\('home\.category_display'/);
+  assert.match(home, /display\.eyebrow/);
+  assert.match(home, /display\.title/);
+  assert.match(home, /display\.card_badge/);
+  assert.match(home, /display\.trending_title/);
+  assert.match(home, /display\.trending_subtitle/);
+  assert.match(homepageAdmin, /\['category-cards', 'Category cards'\]/);
+  assert.match(homepageAdmin, /saveSetting\('home\.category_display'/);
+});
+
+test('homepage section order includes independently hideable audience cards before categories', () => {
+  assert.match(homepageAdmin, /const ALL = \['audiences', 'categories'/);
+  assert.match(homepageAdmin, /categoryIndex >= 0 \? categoryIndex : 0/);
+  assert.match(home, /defaultOrder = \['audiences', 'categories'/);
+  assert.match(home, /if \(key === 'audiences'\) parts\.push\(quickBrowseHtml\(\)\)/);
+});
+
+test('homepage announcement renders between the main header and hero', () => {
+  assert.match(shell, /return isHome \? headerHtml \+ announcementHtml : announcementHtml \+ headerHtml/);
+});
+
+test('mobile audience and category grids do not require horizontal swiping and use three columns', () => {
+  assert.match(homeCss, /\.ash-home \.ash-audience__track\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(homeCss, /\.ash-home \.ash-category-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(homeCss, /\.ash-home \.ash-audience__track\s*\{[^}]*overflow:\s*visible/s);
+  assert.match(homeCss, /\.ash-home \.hero__copy\s*\{\s*transform:\s*translateY\(/);
+});
