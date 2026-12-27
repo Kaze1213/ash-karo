@@ -168,7 +168,7 @@ test('reference homepage layout remains connected to live Admin and Supabase con
   assert.match(storefrontShell, /data-open-wishlist/);
   assert.match(storefrontShell, /header-search__label/);
   assert.match(storefrontShell, /header-wishlist/);
-  assert.match(storefrontShell, /return announcementHtml \+ headerHtml;/);
+  assert.match(storefrontShell, /return isHome \? headerHtml \+ announcementHtml : announcementHtml \+ headerHtml;/);
   assert.match(pageTemplate, /class="ash-home"/);
 
   const referenceCss = homeCss.slice(homeCss.indexOf('/* ASH reference homepage visual system.'));
