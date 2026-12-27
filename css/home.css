@@ -1998,3 +1998,12 @@ body[data-home-hero-pending] .hero__copy {
     padding: 2px 6px;
   }
 }
+
+
+/* Category product imagery sits on the same clean white surface as its card. */
+.ash-home .ash-category-card__media,
+.ash-home .ash-category-card__media picture,
+.ash-home .ash-category-card__media img,
+.ash-home .ash-category-placeholder {
+  background: #fff;
+}
