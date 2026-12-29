@@ -181,7 +181,9 @@ test('webhook reconciles late authorization and idempotently refunds captures af
   assert.match(src, /X-Refund-Idempotency/);
   assert.match(src, /late_authorization_not_captured/);
   assert.match(src, /provider_auto_refund_expected: true/);
-  assert.doesNotMatch(src.slice(src.indexOf('if (orderExpired)'), src.indexOf('} else {', src.indexOf('if (orderExpired)'))), /\/refund/);
+  const expired = src.slice(src.indexOf('if (orderExpired)'), src.indexOf('} else {', src.indexOf('if (orderExpired)')));
+  const authorized = expired.slice(expired.indexOf('if (payment.status === "authorized")'), expired.indexOf('} else if (payment.status === "captured")'));
+  assert.doesNotMatch(authorized, /\/refund|\/capture/);
   assert.match(src, /record_late_payment_refund/);
   assert.match(src, /\/capture/);
   assert.match(migration, /record_late_payment_refund/);
