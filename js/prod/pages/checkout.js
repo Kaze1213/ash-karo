@@ -185,9 +185,10 @@ async function placeOrder() {
   const contact = { full_name: f.full_name.trim(), phone: f.phone.replace(/\D/g, '') };
   if (!Store.user) contact.email = f.email.trim().toLowerCase();
   const address = { line1: f.line1.trim(), line2: f.line2.trim() || null, city: f.city.trim(), state: f.state.trim(), pincode: f.pincode.trim() };
+  const cartSnapshot = Store.cart.map((it) => ({ variant_id: it.variant_id, qty: it.qty }));
   try {
     const res = await Store.api.createOrder({
-      items: Store.cart.map((it) => ({ variant_id: it.variant_id, qty: it.qty })),
+      items: cartSnapshot,
       contact, address, coupon: state.quote.coupon?.code || null, note: f.note.trim() || null
     });
     if (!res || !res.ok) {
@@ -201,10 +202,9 @@ async function placeOrder() {
     }
     // Order created: stock reserved, coupon redemption logged, totals fixed server-side.
     state.order = { id: res.order_id, token: res.guest_token, order_number: res.order_number, total_paise: res.total_paise };
-    try { sessionStorage.removeItem(COUPON_KEY); } catch { /* ignore */ }
-    Store.cart = []; // order owns these items now
-    Store._saveCart(false);
-    Store.updateHeaderCounts();
+    // Keep the cart in local storage while payment is unresolved. A failed payment
+    // must not force the customer to rebuild the same cart.
+    Store.rememberOrderCart(res.order_id, cartSnapshot);
     // Optionally save the address for signed-in customers (non-blocking).
     if (Store.user && state.saveAddress) {
       try { await Store.api.saveAddress({ label: 'Home', full_name: f.full_name.trim(), phone: f.phone.replace(/\D/g, ''), ...address, is_default: state.addresses.length === 0 }); } catch { /* never block the order on this */ }
@@ -228,18 +228,17 @@ async function runLivePayment() {
   root.innerHTML = '<div class="checkout-success-panel">' + loadingBlock('Opening secure payment…') + '</div>';
   const result = await payWithRazorpay({ orderId: state.order.id, token: state.order.token });
   if (result.status === 'paid') {
+    Store.completeOrderCart(state.order.id);
+    try { sessionStorage.removeItem(COUPON_KEY); } catch { /* ignore */ }
     root.innerHTML = '<div class="checkout-success-panel"><div class="success-mark">' + ICONS.check + '</div><p class="success-kicker">Payment received</p><h2 class="success-title">Order confirmed<span class="accent">.</span></h2><p class="success-lead">Taking you to your order details…</p></div>';
     location.replace('order-confirmation.html?id=' + encodeURIComponent(state.order.id) + '&token=' + encodeURIComponent(state.order.token));
     return;
   }
-  if (result.status === 'failed') {
-    state.payError = result.message || 'The payment did not go through.';
-    root.innerHTML = '<div class="checkout-success-panel"><div class="success-mark success-mark--warn">!</div><p class="success-kicker">Payment not completed</p><h2 class="success-title">Your order is still reserved<span class="accent">.</span></h2><p class="success-lead">' + esc(state.payError) + '</p><div class="checkout-mock-pay__actions"><button class="btn btn--dark" type="button" data-retry-payment>Try payment again</button><a class="btn btn--light" href="order-confirmation.html?id=' + encodeURIComponent(state.order.id) + '&token=' + encodeURIComponent(state.order.token) + '">View order</a></div></div>';
-    $('[data-retry-payment]')?.addEventListener('click', runLivePayment);
-    return;
-  }
-  state.payMessage = result.message || '';
-  root.innerHTML = '<div class="checkout-success-panel"><p class="success-kicker">Order created</p><h2 class="success-title">Order ' + esc(state.order.order_number) + ' is awaiting payment<span class="accent">.</span></h2><p class="success-lead">' + esc(state.payMessage || 'Payment was not completed.') + ' Your items stay reserved for a short time. You can complete payment from your order page.</p><div class="checkout-mock-pay__actions"><a class="btn btn--dark" href="order-confirmation.html?id=' + encodeURIComponent(state.order.id) + '&token=' + encodeURIComponent(state.order.token) + '">View order &amp; pay</a></div></div>';
+  // A browser callback or modal close is not proof that UPI failed. The order
+  // page checks the server while Razorpay's webhook settles the final state.
+  const message = result.message || 'We are checking the final payment status. Please do not pay again yet.';
+  root.innerHTML = '<div class="checkout-success-panel"><p class="success-kicker">Checking payment status</p><h2 class="success-title">Your cart is saved<span class="accent">.</span></h2><p class="success-lead">' + esc(message) + '</p><p class="success-lead">Do not start another payment while this order is being verified.</p></div>';
+  location.replace('order-confirmation.html?id=' + encodeURIComponent(state.order.id) + '&token=' + encodeURIComponent(state.order.token) + '&verify=1');
 }
 
 async function refreshQuote() {
