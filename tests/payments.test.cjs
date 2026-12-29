@@ -171,6 +171,9 @@ test('checkout keeps cart until payment is confirmed and removes only purchased 
   assert.doesNotMatch(checkout, /Store\.cart = \[\]/);
   assert.match(pay, /retry: \{ enabled: false \}/);
   assert.match(pay, /status: 'pending', message: desc/);
+  const orderPage = read('js/prod/pages/order-confirmation.js');
+  assert.doesNotMatch(orderPage, /data-pay-live|payWithRazorpay/);
+  assert.match(orderPage, /This order cannot be paid again from this page/);
 });
 
 
