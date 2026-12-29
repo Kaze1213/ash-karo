@@ -142,3 +142,29 @@ test('reference HMAC math: webhook signature covers the raw request body, not re
   // A signature produced for a different event body must fail
   assert.notEqual(headerSig, hmacHex(secret, raw.replace('99900', '1')));
 });
+
+
+test('failed Razorpay sessions have a UPI safety grace period before order cancellation', () => {
+  const migration = read('supabase/migrations/202612290002_razorpay_failed_session_expiry.sql');
+  assert.match(migration, /failure_observed_at/);
+  assert.match(migration, /make_interval\(secs => p_grace_seconds\)/);
+  assert.match(migration, /private\.apply_order_status/);
+  assert.match(migration, /'Cancelled'/);
+  assert.match(migration, /stock_reserved = false/);
+  assert.match(migration, /cron\.schedule/);
+  assert.match(migration, /payment_failure_pending/);
+});
+
+test('checkout keeps cart until payment is confirmed and removes only purchased quantities', () => {
+  const store = read('js/prod/store.js');
+  const checkout = read('js/prod/pages/checkout.js');
+  const pay = read('js/prod/pay.js');
+  assert.match(store, /rememberOrderCart/);
+  assert.match(store, /completeOrderCart/);
+  assert.match(store, /forgetOrderCart/);
+  assert.match(checkout, /Store\.rememberOrderCart\(res\.order_id, cartSnapshot\)/);
+  assert.match(checkout, /Store\.completeOrderCart\(state\.order\.id\)/);
+  assert.doesNotMatch(checkout, /Store\.cart = \[\]/);
+  assert.match(pay, /retry: \{ enabled: false \}/);
+  assert.match(pay, /status: 'pending', message: desc/);
+});
