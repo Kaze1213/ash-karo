@@ -161,7 +161,7 @@ test('failed-session expiry uses the inventory schema supported cancellation rea
   assert.match(original, /'order_cancelled',\s*true/);
   assert.match(repair, /'order_cancelled',\s*true/);
   assert.doesNotMatch(repair, /'payment_failed'/);
-  assert.match(repair, /GRANT EXECUTE ON FUNCTION public\\.finalize_failed_payment_sessions\\(integer\\)/);
+  assert.match(repair, /GRANT EXECUTE ON FUNCTION public\.finalize_failed_payment_sessions\(integer\)/);
 });
 
 test('checkout keeps cart until payment is confirmed and removes only purchased quantities', () => {
