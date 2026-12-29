@@ -168,3 +168,16 @@ test('checkout keeps cart until payment is confirmed and removes only purchased 
   assert.match(pay, /retry: \{ enabled: false \}/);
   assert.match(pay, /status: 'pending', message: desc/);
 });
+
+
+test('webhook reconciles late authorization and idempotently refunds captures after expiry', () => {
+  const src = fn('razorpay-webhook');
+  const migration = read('supabase/migrations/202612290002_razorpay_failed_session_expiry.sql');
+  assert.match(src, /eventType === "payment\.authorized"/);
+  assert.match(src, /X-Refund-Idempotency/);
+  assert.match(src, /record_late_payment_refund/);
+  assert.match(src, /\/capture/);
+  assert.match(migration, /record_late_payment_refund/);
+  assert.match(migration, /p_provider_order_id text/);
+  assert.match(migration, /provider_order_id = p_provider_order_id/);
+});
