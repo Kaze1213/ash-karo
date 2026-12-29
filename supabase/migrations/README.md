@@ -27,12 +27,15 @@ Apply the active migrations in timestamp order after reviewing
 7. `202612290002_razorpay_failed_session_expiry.sql`: records server-reported
    failures, expires failed payment sessions after a UPI safety grace period,
    restores reserved inventory/coupons, and handles late captured-payment refunds.
+8. `202612290003_fix_failed_session_inventory_release.sql`: corrects failed-session
+   expiry to use the supported `order_cancelled` inventory reason, recording the
+   restored stock as a release movement.
 
 The first three compatibility migrations were applied to the existing Supabase
 project. The fourth migration is the homepage settings compatibility repair;
 the fifth migration adds product departments; the sixth migration adds atomic
-Razorpay webhook processing; and the seventh migration adds failed-session
-expiry and late-payment handling. Apply any not-yet-applied migration to the
+Razorpay webhook processing; the seventh migration adds failed-session expiry and
+late-payment handling; and the eighth migration fixes its inventory-release reason. Apply any not-yet-applied migration to the
 existing Supabase project in timestamp order. A successful Vercel build does not
 apply SQL migrations or validate live PostgreSQL/RLS/RPC/payment behaviour.
 Keep these changes isolated until the relevant live tests pass.
