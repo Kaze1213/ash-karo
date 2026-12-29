@@ -7,7 +7,7 @@ import {
   statusLabel, ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, formatDateTime
 } from '../util.js';
 import { bootPage, timelineHtml } from './common.js';
-import { isMockBackend, payWithRazorpay } from '../pay.js';
+import { isMockBackend } from '../pay.js';
 
 const state = { loading: true, error: '', data: null, paying: false, payError: '', payMessage: '' };
 let orderId = ''; let token = '';
@@ -32,9 +32,8 @@ function payActionHtml(o) {
     return '<div class="order-pay-panel"><span class="badge badge--warn">TEST BUILD</span><h2>Complete your test payment</h2><p>No real payment is taken in this mock build. This button marks the test order as paid in your browser only.</p>' +
       err + msg + '<div class="order-pay-panel__actions"><button class="btn btn--dark" type="button" data-pay-mock>Pay ' + money(o.total_paise) + ' (mock)</button></div></div>';
   }
-  if (!Store.paymentsEnabled()) return '<div class="order-pay-panel"><span class="badge badge--warn">PAYMENT PENDING</span><h2>Online payment is not available right now</h2><p>Your order is recorded with payment pending. Please contact customer care with your order number.</p>' + err + msg + '</div>';
-  return '<div class="order-pay-panel"><span class="badge badge--warn">PAYMENT PENDING</span><h2>Your order is awaiting payment</h2><p>Your items stay reserved for a limited time. Complete payment to confirm the order.</p>' +
-    err + msg + '<div class="order-pay-panel__actions"><button class="btn btn--dark" type="button" data-pay-live>Pay ' + money(o.total_paise) + ' securely ' + ICONS.arrow + '</button></div></div>';
+  if (!Store.paymentsEnabled()) return '<div class="order-pay-panel"><span class="badge badge--warn">PAYMENT PENDING</span><h2>Payment is not available right now</h2><p>Your order is still being processed. Your cart remains saved on this device.</p>' + err + msg + '</div>';
+  return '<div class="order-pay-panel"><span class="badge badge--warn">PAYMENT SESSION OPEN</span><h2>Complete checkout from your saved cart</h2><p>This order cannot be paid again from this page. Your cart remains saved. If payment is not completed, this session will expire automatically; then return to your cart to start a fresh checkout.</p><div class="order-pay-panel__actions"><a class="btn btn--dark" href="cart.html">View saved cart</a></div></div>';
 }
 
 function render() {
@@ -117,17 +116,6 @@ function wire() {
         toast('Test payment completed.');
         await load(true);
       } catch (err) { state.paying = false; state.payError = err?.message || 'Test payment could not be completed.'; render(); }
-      return;
-    }
-    const livePay = t.closest('[data-pay-live]');
-    if (livePay && !state.paying) {
-      state.paying = true; state.payError = ''; state.payMessage = ''; render();
-      const res = await payWithRazorpay({ orderId, token: token || null });
-      state.paying = false;
-      if (res.status === 'paid') { toast('Payment received.'); await load(true); return; }
-      state.payError = res.status === 'failed' ? (res.message || 'Payment failed.') : '';
-      state.payMessage = res.status === 'pending' ? (res.message || 'Payment was not completed.') : '';
-      render();
       return;
     }
   });
