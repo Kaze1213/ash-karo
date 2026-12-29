@@ -112,18 +112,18 @@ Deno.serve(async (req) => {
 
           const orderExpired = order.status === "Cancelled" || order.payment_status === "failed";
           if (orderExpired) {
-            if (payment.status === "authorized" || payment.status === "captured") {
-              if (!apiAuth) throw new Error("RAZORPAY_API_NOT_CONFIGURED");
-              // A late-authorised payment must not resurrect an expired order after
-              // its stock was released. Void an authorised payment; refund a capture.
-              const refundBody: Record<string, unknown> = {
-                receipt: `ASH-LATE-${paymentId}`,
-                notes: {
-                  reason: "late_payment_after_session_expiry",
-                  order_number: orderId,
-                },
+            if (payment.status === "authorized") {
+              // Razorpay only permits refunds for captured payments. Do not capture
+              // a payment after ASH cancelled the order and released its stock.
+              // Razorpay auto-refunds an authorization that is not captured within 3 days.
+              result = {
+                late_authorization_not_captured: true,
+                provider_status: payment.status,
+                provider_auto_refund_expected: true,
               };
-              if (payment.status === "captured") refundBody.amount = order.total_paise;
+            } else if (payment.status === "captured") {
+              // A late capture must never resurrect a cancelled order. Refund it
+              // using Razorpay's idempotency key, then record the refund in ASH.
               const refundResponse = await fetch(
                 `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`,
                 {
@@ -133,7 +133,14 @@ Deno.serve(async (req) => {
                     "Content-Type": "application/json",
                     "X-Refund-Idempotency": `ashlate_${paymentId}`,
                   },
-                  body: JSON.stringify(refundBody),
+                  body: JSON.stringify({
+                    amount: order.total_paise,
+                    receipt: `ASH-LATE-${paymentId}`,
+                    notes: {
+                      reason: "late_payment_after_session_expiry",
+                      order_number: orderId,
+                    },
+                  }),
                 },
               );
               const refund = await refundResponse.json().catch(() => ({}));
@@ -153,6 +160,9 @@ Deno.serve(async (req) => {
               if (recordError) throw new Error(recordError.message);
               result = { late_payment_refunded: true, refund_id: refund.id, record: recorded };
             } else {
+              result = { expired_order_payment_not_captured: true, provider_status: payment.status };
+            }
+          } else {
               result = { expired_order_payment_not_captured: true, provider_status: payment.status };
             }
           } else {
