@@ -179,6 +179,9 @@ test('webhook reconciles late authorization and idempotently refunds captures af
   const migration = read('supabase/migrations/202612290002_razorpay_failed_session_expiry.sql');
   assert.match(src, /eventType === "payment\.authorized"/);
   assert.match(src, /X-Refund-Idempotency/);
+  assert.match(src, /late_authorization_not_captured/);
+  assert.match(src, /provider_auto_refund_expected: true/);
+  assert.doesNotMatch(src.slice(src.indexOf('if (orderExpired)'), src.indexOf('} else {', src.indexOf('if (orderExpired)'))), /\/refund/);
   assert.match(src, /record_late_payment_refund/);
   assert.match(src, /\/capture/);
   assert.match(migration, /record_late_payment_refund/);
