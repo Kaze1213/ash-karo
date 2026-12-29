@@ -70,6 +70,8 @@ test('razorpay-webhook verifies HMAC against the RAW body before parsing and de-
   assert.match(src, /admin\.rpc\("complete_razorpay_webhook_event"/);
   assert.match(src, /admin\.rpc\("fail_razorpay_webhook_event"/);
   assert.match(src, /duplicate: true/);
+  assert.match(src, /EVENT_PROCESSING/);
+  assert.match(src, /return json\(\{ ok: false, error: "EVENT_PROCESSING", retry: true \}, 503\)/);
   assert.ok(!/from\("webhook_events"\)\.select\("id"\)/.test(src), 'do not use a racy read-before-write duplicate check');
   assert.ok(!/from\("webhook_events"\)\.insert\(/.test(src), 'event insertion must happen only through the atomic claim RPC');
   assert.match(src, /confirm_payment/);
