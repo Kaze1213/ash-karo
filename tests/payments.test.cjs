@@ -67,8 +67,8 @@ test('razorpay-webhook verifies HMAC against the RAW body before parsing and de-
   const claimIdx = src.indexOf('admin.rpc("claim_razorpay_webhook_event"');
   const paymentIdx = src.indexOf('admin.rpc("confirm_payment"');
   assert.ok(claimIdx > 0 && paymentIdx > claimIdx, 'event must be claimed atomically before payment side effects');
-  assert.match(src, /admin\\.rpc\\(\\s*"complete_razorpay_webhook_event"/);
-  assert.match(src, /admin\\.rpc\\(\\s*"fail_razorpay_webhook_event"/);
+  assert.match(src, /admin\.rpc\(\s*"complete_razorpay_webhook_event"/);
+  assert.match(src, /admin\.rpc\(\s*"fail_razorpay_webhook_event"/);
   assert.match(src, /duplicate: true/);
   assert.match(src, /EVENT_PROCESSING/);
   assert.match(src, /return json\(\{ ok: false, error: "EVENT_PROCESSING", retry: true \}, 503\)/);
