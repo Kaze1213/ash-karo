@@ -60,10 +60,22 @@ Deno.serve(async (req) => {
   let result: unknown = { ignored: true };
 
   try {
-    if (eventType === "payment.captured" || eventType === "order.paid") {
+    const keyId = env("RAZORPAY_KEY_ID");
+    const keySecret = env("RAZORPAY_KEY_SECRET");
+    const apiAuth = keyId && keySecret ? "Basic " + btoa(`${keyId}:${keySecret}`) : "";
+    const apiGetPayment = async (paymentId: string) => {
+      if (!apiAuth) throw new Error("RAZORPAY_API_NOT_CONFIGURED");
+      const response = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+        headers: { Authorization: apiAuth },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body?.id) throw new Error("RAZORPAY_PAYMENT_LOOKUP_FAILED");
+      return body;
+    };
+
+    if (eventType === "payment.captured" || eventType === "order.paid" || eventType === "payment.authorized") {
       const rzpOrderId = entity.order_id;
       const paymentId = entity.id;
-
       if (rzpOrderId && paymentId) {
         const { data: attempt, error: attemptError } = await admin.from("payments")
           .select("order_id, amount_paise")
@@ -78,31 +90,119 @@ Deno.serve(async (req) => {
 
         const { data: order, error: orderError } = orderId
           ? await admin.from("orders")
-              .select("id, total_paise, payment_status")
+              .select("id, total_paise, payment_status, status, reservation_expires_at")
               .eq("id", orderId)
               .maybeSingle()
           : { data: null, error: null };
         if (orderError) throw new Error(orderError.message);
 
-        if (order) {
-          const { data, error } = await admin.rpc("confirm_payment", {
-            p_order_id: order.id,
-            p_provider_order_id: rzpOrderId,
-            p_payment_id: paymentId,
-            p_amount_paise: Number(entity.amount ?? order.total_paise),
-            p_signature_verified: false,
-            p_summary: {
-              method: entity.method || null,
-              status: entity.status || "captured",
-              source: "webhook",
-              event: eventType,
-            },
-            p_source: "webhook",
-          });
-          if (error) throw new Error(error.message);
-          result = data;
-        } else {
+        if (!order) {
           result = { unmatched_order: true };
+        } else {
+          // Re-fetch current provider status: webhook payloads are event snapshots
+          // and can be older than the payment's current state.
+          let payment = await apiGetPayment(paymentId);
+          if (
+            payment.order_id !== rzpOrderId ||
+            payment.amount !== order.total_paise ||
+            payment.currency !== "INR"
+          ) {
+            throw new Error("PAYMENT_MISMATCH");
+          }
+
+          const orderExpired = order.status === "Cancelled" || order.payment_status === "failed";
+          if (orderExpired) {
+            if (payment.status === "authorized" || payment.status === "captured") {
+              if (!apiAuth) throw new Error("RAZORPAY_API_NOT_CONFIGURED");
+              // A late-authorised payment must not resurrect an expired order after
+              // its stock was released. Void an authorised payment; refund a capture.
+              const refundBody: Record<string, unknown> = {
+                receipt: `ASH-LATE-${paymentId}`,
+                notes: {
+                  reason: "late_payment_after_session_expiry",
+                  order_number: orderId,
+                },
+              };
+              if (payment.status === "captured") refundBody.amount = order.total_paise;
+              const refundResponse = await fetch(
+                `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`,
+                {
+                  method: "POST",
+                  headers: {
+                    Authorization: apiAuth,
+                    "Content-Type": "application/json",
+                    "X-Refund-Idempotency": `ashlate_${paymentId}`,
+                  },
+                  body: JSON.stringify(refundBody),
+                },
+              );
+              const refund = await refundResponse.json().catch(() => ({}));
+              if (!refundResponse.ok || !refund?.id) {
+                throw new Error(refund?.error?.description || "LATE_PAYMENT_REFUND_FAILED");
+              }
+              const { data: recorded, error: recordError } = await admin.rpc(
+                "record_late_payment_refund",
+                {
+                  p_order_id: order.id,
+                  p_payment_id: paymentId,
+                  p_refund_id: refund.id,
+                  p_amount_paise: order.total_paise,
+                },
+              );
+              if (recordError) throw new Error(recordError.message);
+              result = { late_payment_refunded: true, refund_id: refund.id, record: recorded };
+            } else {
+              result = { expired_order_payment_not_captured: true, provider_status: payment.status };
+            }
+          } else {
+            // If the bank authorises a payment but the browser callback was lost,
+            // capture it only while the original ASH order is still valid.
+            if (payment.status === "authorized") {
+              const captureResponse = await fetch(
+                `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/capture`,
+                {
+                  method: "POST",
+                  headers: { Authorization: apiAuth, "Content-Type": "application/json" },
+                  body: JSON.stringify({ amount: order.total_paise, currency: "INR" }),
+                },
+              );
+              payment = await captureResponse.json().catch(() => payment);
+              if (!captureResponse.ok && payment.status !== "captured") {
+                // A duplicate capture request may race with automatic capture; read current state.
+                payment = await apiGetPayment(paymentId);
+              }
+            }
+
+            if (payment.status === "captured") {
+              const { data, error } = await admin.rpc("confirm_payment", {
+                p_order_id: order.id,
+                p_provider_order_id: rzpOrderId,
+                p_payment_id: paymentId,
+                p_amount_paise: Number(payment.amount),
+                p_signature_verified: false,
+                p_summary: {
+                  method: payment.method || entity.method || null,
+                  status: "captured",
+                  source: "webhook",
+                  event: eventType,
+                },
+                p_source: "webhook",
+              });
+              if (error) throw new Error(error.message);
+              result = data;
+            } else if (payment.status === "failed") {
+              const { data, error } = await admin.rpc("fail_payment", {
+                p_order_id: order.id,
+                p_provider_order_id: rzpOrderId,
+                p_payment_id: paymentId,
+                p_reason: payment.error_description || "Payment failed",
+              });
+              if (error) throw new Error(error.message);
+              result = data;
+            } else {
+              result = { payment_pending: true, provider_status: payment.status };
+            }
+          }
         }
       }
     } else if (eventType === "payment.failed") {
@@ -128,15 +228,6 @@ Deno.serve(async (req) => {
       }
     }
     // Unknown/unmatched events are intentionally acknowledged after being recorded.
-
-    const { data: completed, error: completeError } = await admin.rpc(
-      "complete_razorpay_webhook_event",
-      { p_event_id: eventId, p_claim_token: claimToken },
-    );
-    if (completeError) throw new Error(completeError.message);
-    if (completed !== true) throw new Error("WEBHOOK_PROCESSING_LEASE_LOST");
-
-    return json({ ok: true, event: eventType, result });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("Webhook processing error", eventType, message);
