@@ -38,7 +38,9 @@ const baseCss = read('css/base.css');
 test('cart and checkout use server-side quote and order creation, not client totals', () => {
   assert.match(cart, /Store\.quote\(/);
   assert.match(checkout, /Store\.api\.createOrder\(/);
-  assert.match(checkout, /items: Store\.cart\.map/);
+  assert.match(checkout, /const cartSnapshot = Store\.cart\.map/);
+  assert.match(checkout, /items: cartSnapshot/);
+  assert.match(checkout, /Store\.rememberOrderCart\(res\.order_id, cartSnapshot, res\.guest_token\)/);
   assert.match(checkout, /runLivePayment\(\)/);
   assert.match(liveBackend, /rpcSoft\('create_order'/);
   assert.match(liveBackend, /sb\.rpc\('quote_cart'/);
