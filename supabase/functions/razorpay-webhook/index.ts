@@ -144,6 +144,7 @@ Deno.serve(async (req) => {
                 "record_late_payment_refund",
                 {
                   p_order_id: order.id,
+                  p_provider_order_id: rzpOrderId,
                   p_payment_id: paymentId,
                   p_refund_id: refund.id,
                   p_amount_paise: order.total_paise,
