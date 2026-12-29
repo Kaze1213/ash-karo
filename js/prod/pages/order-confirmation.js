@@ -11,10 +11,19 @@ import { isMockBackend, payWithRazorpay } from '../pay.js';
 
 const state = { loading: true, error: '', data: null, paying: false, payError: '', payMessage: '' };
 let orderId = ''; let token = '';
+let verifyRequested = false;
+let verifyUntil = 0;
+let verifyTimer = null;
 
 function statusClass(status) { return 'status-pill status-pill--' + String(status || '').replace(/[^a-z_]/g, ''); }
 
 function payActionHtml(o) {
+  if (o.status === 'cancelled' || o.payment_status === 'failed') {
+    return '<div class="order-pay-panel"><span class="badge badge--warn">SESSION EXPIRED</span><h2>Payment session expired</h2><p>Your payment was not completed. Your cart has been saved, so you do not need to add these items again.</p><div class="order-pay-panel__actions"><a class="btn btn--dark" href="cart.html">Return to cart and checkout again</a></div></div>';
+  }
+  if (o.payment_failure_pending || (verifyRequested && o.payment_status === 'pending')) {
+    return '<div class="order-pay-panel"><span class="badge badge--warn">VERIFYING PAYMENT</span><h2>Please do not pay again yet</h2><p>Razorpay is confirming the final UPI status. Your cart is saved. This order will either be confirmed or expire automatically.</p></div>';
+  }
   if (o.payment_status !== 'pending' || o.status !== 'pending') return '';
   if (state.paying) return '<div class="order-pay-panel">' + loadingBlock('Opening secure payment…') + '</div>';
   const err = state.payError ? '<p class="field-error" role="alert">' + esc(state.payError) + '</p>' : '';
@@ -39,7 +48,7 @@ function render() {
   }
   const { order: o, items, history } = state.data;
   const paid = o.payment_status === 'paid';
-  const failed = o.payment_status === 'failed';
+  const failed = o.payment_status === 'failed' || o.status === 'cancelled';
   document.title = 'Order ' + o.order_number + ' | Ashcollection';
   const addr = o.shipping_address || {};
   const canCancel = Store.user && ['pending', 'confirmed'].includes(o.status);
@@ -52,9 +61,9 @@ function render() {
   main.innerHTML = '<div class="container section order-page">' +
     '<div class="order-head order-head--' + (paid ? 'paid' : failed ? 'failed' : 'pending') + '">' +
     '<div class="success-mark' + (paid ? '' : ' success-mark--warn') + '">' + (paid ? ICONS.check : failed ? ICONS.close : ICONS.refresh) + '</div>' +
-    '<p class="success-kicker">' + (paid ? 'Payment received' : failed ? 'Payment failed' : o.status === 'cancelled' ? 'Order cancelled' : 'Order placed') + '</p>' +
+    '<p class="success-kicker">' + (paid ? 'Payment received' : failed ? 'Session expired' : 'Order placed') + '</p>' +
     '<h1 class="success-title">' + (paid ? 'Thank you for your order' : 'Order') + ' <span class="accent">' + esc(o.order_number) + '</span></h1>' +
-    '<p class="success-lead">' + (paid ? 'Your payment is confirmed and your order is being prepared. Keep your order number handy for tracking.' : failed ? 'The last payment attempt did not go through. No money was captured for that attempt.' : 'We have recorded this order. It is confirmed once payment is received.') + '</p>' +
+    '<p class="success-lead">' + (paid ? 'Your payment is confirmed and your order is being prepared. Keep your order number handy for tracking.' : failed ? 'This payment session has expired. Your cart is still saved. Return to your cart and start a fresh checkout.' : 'We have recorded this order. It is confirmed once payment is received.') + '</p>' +
     '<div class="order-head__meta"><span class="' + statusClass(o.status) + '">' + esc(statusLabel(o.status)) + '</span><span class="status-pill status-pill--pay-' + attr(o.payment_status) + '">Payment: ' + esc(PAYMENT_STATUS_LABELS[o.payment_status] || o.payment_status) + '</span><span class="order-date">Placed ' + esc(formatDateTime(o.created_at)) + '</span></div>' +
     '</div>' +
     payActionHtml(o) +
@@ -124,14 +133,43 @@ function wire() {
   });
 }
 
+function scheduleVerificationPoll() {
+  if (verifyTimer) clearTimeout(verifyTimer);
+  const order = state.data?.order;
+  if (!order || order.payment_status !== 'pending') return;
+  if (!verifyRequested && !order.payment_failure_pending) return;
+  if (!verifyUntil) verifyUntil = Date.now() + 4 * 60 * 1000;
+  if (Date.now() >= verifyUntil) {
+    verifyRequested = false;
+    render();
+    return;
+  }
+  verifyTimer = setTimeout(() => load(true), 2500);
+}
+
 async function load(silent) {
   if (!silent) { state.loading = true; render(); }
   try {
     const res = await Store.api.getOrder(orderId, token || undefined);
     if (!res || !res.ok) { state.error = res?.error || 'Order not found.'; state.data = null; }
-    else { state.error = ''; state.data = res; }
+    else {
+      state.error = '';
+      state.data = res;
+      const order = res.order || {};
+      if (order.payment_status === 'paid') {
+        Store.completeOrderCart(orderId);
+        verifyRequested = false;
+        if (verifyTimer) clearTimeout(verifyTimer);
+      } else if (order.payment_status === 'failed' || order.status === 'cancelled') {
+        Store.forgetOrderCart(orderId);
+        verifyRequested = false;
+        if (verifyTimer) clearTimeout(verifyTimer);
+      }
+    }
   } catch (err) { state.error = err?.message || 'Could not load this order.'; state.data = null; }
-  state.loading = false; render();
+  state.loading = false;
+  render();
+  scheduleVerificationPoll();
 }
 
 async function boot() {
@@ -140,6 +178,8 @@ async function boot() {
   const p = new URLSearchParams(location.search);
   orderId = p.get('id') || ''; token = p.get('token') || '';
   if (p.get('paid') === '1') setTimeout(() => toast('Payment received.'), 100);
+  verifyRequested = p.get('verify') === '1';
+  if (verifyRequested) verifyUntil = Date.now() + 4 * 60 * 1000;
   if (!orderId) { state.loading = false; state.error = ''; render(); return; }
   await load();
 }
