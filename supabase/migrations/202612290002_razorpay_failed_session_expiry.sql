@@ -34,7 +34,10 @@ begin
            provider_payment_id = coalesce(nullif(p_payment_id, ''), provider_payment_id),
            provider_order_id = coalesce(p_provider_order_id, provider_order_id),
            failure_reason = left(coalesce(p_reason, 'Payment failed'), 300),
-           failure_observed_at = coalesce(failure_observed_at, now()),
+           failure_observed_at = CASE
+             WHEN nullif(p_payment_id, '') IS DISTINCT FROM p.provider_payment_id THEN now()
+             ELSE coalesce(failure_observed_at, now())
+           END,
            updated_at = now()
      where id = p.id;
   else
@@ -97,10 +100,16 @@ begin
       'full_name', o.customer_name, 'email', o.customer_email, 'phone', o.customer_phone,
       'shipping_address', v_address, 'status', lower(o.status::text), 'payment_status', lower(o.payment_status),
       'payment_method', o.payment_method,
-      'payment_failure_pending', exists (
-        select 1 from public.payments fp
-        where fp.order_id = o.id and fp.provider = 'razorpay'
-          and fp.status = 'failed' and fp.failure_observed_at > now() - interval '2 minutes'
+      'payment_failure_pending', (
+        exists (
+          select 1 from public.payments fp
+          where fp.order_id = o.id and fp.provider = 'razorpay'
+            and fp.status = 'failed' and fp.failure_observed_at is not null
+        )
+        and not exists (
+          select 1 from public.payments ap
+          where ap.order_id = o.id and ap.status in ('created', 'authorized', 'captured')
+        )
       ),
       'subtotal_paise', o.subtotal_paise,
       'discount_paise', o.discount_paise, 'shipping_paise', o.shipping_paise, 'total_paise', o.total_paise,
