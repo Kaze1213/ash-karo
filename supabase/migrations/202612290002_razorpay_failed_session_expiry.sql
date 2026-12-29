@@ -197,6 +197,7 @@ $function$;
 
 CREATE OR REPLACE FUNCTION public.record_late_payment_refund(
   p_order_id uuid,
+  p_provider_order_id text,
   p_payment_id text,
   p_refund_id text,
   p_amount_paise integer
@@ -243,15 +244,15 @@ BEGIN
       ),
       updated_at = now()
   WHERE order_id = o.id
-    AND (provider_payment_id = p_payment_id OR provider_order_id IS NOT NULL);
+    AND provider_order_id = p_provider_order_id;
 
   RETURN jsonb_build_object('ok', true, 'payment_status', 'refunded', 'refund_reference', p_refund_id);
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.record_late_payment_refund(uuid, text, text, integer)
+REVOKE ALL ON FUNCTION public.record_late_payment_refund(uuid, text, text, text, integer)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.record_late_payment_refund(uuid, text, text, integer)
+GRANT EXECUTE ON FUNCTION public.record_late_payment_refund(uuid, text, text, text, integer)
   TO service_role;
 
 REVOKE ALL ON FUNCTION public.finalize_failed_payment_sessions(integer)
