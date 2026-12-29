@@ -24,11 +24,15 @@ Apply the active migrations in timestamp order after reviewing
 6. `202612290001_razorpay_webhook_atomic_claim.sql`: adds atomic webhook event
    claiming, processing leases, fenced completion/failure transitions, and
    retryable failure state for Razorpay webhook deliveries.
+7. `202612290002_razorpay_failed_session_expiry.sql`: records server-reported
+   failures, expires failed payment sessions after a UPI safety grace period,
+   restores reserved inventory/coupons, and handles late captured-payment refunds.
 
 The first three compatibility migrations were applied to the existing Supabase
 project. The fourth migration is the homepage settings compatibility repair;
 the fifth migration adds product departments; the sixth migration adds atomic
-Razorpay webhook processing. Apply any not-yet-applied migration to the existing
-Supabase project in timestamp order. A successful Vercel build does not apply SQL
-migrations or validate live PostgreSQL/RLS/RPC/payment behaviour. Keep these
-changes isolated until the relevant live tests pass.
+Razorpay webhook processing; and the seventh migration adds failed-session
+expiry and late-payment handling. Apply any not-yet-applied migration to the
+existing Supabase project in timestamp order. A successful Vercel build does not
+apply SQL migrations or validate live PostgreSQL/RLS/RPC/payment behaviour.
+Keep these changes isolated until the relevant live tests pass.
