@@ -19,9 +19,15 @@ Apply the active migrations in timestamp order after reviewing
 4. `202612220001_site_settings_key_compat.sql`: restores the canonical dotted
    settings-key format used by Admin (for example, `home.hero`) while preserving
    any legacy keys already stored in the live settings table.
+5. `202612290001_razorpay_webhook_atomic_claim.sql`: adds atomic webhook event
+   claiming, processing leases, fenced completion/failure transitions, and
+   retryable failure state for Razorpay webhook deliveries.
 
 The first three compatibility migrations were applied to the existing Supabase
-project. The fourth migration is new and must be applied to that same project
-before the homepage Hero settings can be saved. A successful Vercel build does
-not apply SQL migrations or validate live PostgreSQL/RLS/RPC/payment behaviour.
-Keep the PR draft until this new migration and the relevant live save test pass.
+project. The fourth migration was prepared for the homepage settings repair.
+The fifth migration is new and must be applied to the same project before the
+updated `razorpay-webhook` Edge Function is deployed. Deploying the function
+before its RPCs exist will cause webhook deliveries to return HTTP 500. A
+successful Vercel build does not apply SQL migrations or validate live
+PostgreSQL/RLS/RPC/payment behaviour. Keep this change isolated on its feature
+branch until migration, function tests, and the live duplicate-delivery tests pass.
