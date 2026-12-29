@@ -188,3 +188,12 @@ test('webhook reconciles late authorization and idempotently refunds captures af
   assert.match(migration, /p_provider_order_id text/);
   assert.match(migration, /provider_order_id = p_provider_order_id/);
 });
+
+
+test('pending checkout verification never falls back to retry pay after the fast polling window', () => {
+  const page = read('js/prod/pages/order-confirmation.js');
+  const poll = page.slice(page.indexOf('function scheduleVerificationPoll'), page.indexOf('async function load'));
+  assert.match(poll, /const interval = Date\.now\(\) < verifyUntil \? 2500 : 15000/);
+  assert.doesNotMatch(poll, /verifyRequested = false/);
+  assert.match(page, /Do not start another payment for this order/);
+});
