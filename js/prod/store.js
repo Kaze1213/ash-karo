@@ -5,6 +5,7 @@ import { ApiError, toast, normalizeProduct } from './util.js';
 const CONFIG = window.ASH_CONFIG || {};
 const CART_KEY = 'ash.cart.v2';
 const WISHLIST_KEY = 'ash.wishlist.v2';
+const ORDER_CART_KEY = 'ash.order-cart-snapshots.v1';
 
 function readJson(key, fallback) {
   try {
@@ -206,9 +207,37 @@ export const Store = {
     if (this.cart.length !== before) this._saveCart(true);
   },
   clearCart() {
-    // For signed-in customers the server cart is cleared after order creation; keep both in step.
+    // Explicit cart clearing is reserved for user-initiated empty-cart actions.
     this.cart = [];
     this._saveCart(true);
+  },
+  rememberOrderCart(orderId, items) {
+    if (!orderId || !Array.isArray(items) || !items.length) return;
+    const snapshots = readJson(ORDER_CART_KEY, {});
+    snapshots[orderId] = { items: cleanCart(items), created_at: Date.now() };
+    // Bound local storage growth if a customer abandons multiple orders.
+    const entries = Object.entries(snapshots).sort((a, b) => (b[1]?.created_at || 0) - (a[1]?.created_at || 0));
+    for (const [id] of entries.slice(20)) delete snapshots[id];
+    writeJson(ORDER_CART_KEY, snapshots);
+  },
+  completeOrderCart(orderId) {
+    const snapshots = readJson(ORDER_CART_KEY, {});
+    const snapshot = snapshots[orderId];
+    if (!snapshot || !Array.isArray(snapshot.items)) return false;
+    const purchased = new Map(snapshot.items.map((item) => [item.variant_id, item.qty]));
+    this.cart = this.cart
+      .map((item) => ({ ...item, qty: Math.max(0, item.qty - (purchased.get(item.variant_id) || 0)) }))
+      .filter((item) => item.qty > 0);
+    delete snapshots[orderId];
+    writeJson(ORDER_CART_KEY, snapshots);
+    this._saveCart(true);
+    return true;
+  },
+  forgetOrderCart(orderId) {
+    const snapshots = readJson(ORDER_CART_KEY, {});
+    if (!Object.prototype.hasOwnProperty.call(snapshots, orderId)) return;
+    delete snapshots[orderId];
+    writeJson(ORDER_CART_KEY, snapshots);
   },
 
   /* ---------------- wishlist ---------------- */
