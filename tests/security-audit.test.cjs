@@ -200,7 +200,8 @@ test('migrations are ordered, additive and contain no destructive statements', (
     '202612220001_site_settings_key_compat.sql',
     '202612270001_product_departments.sql',
     '202612290001_razorpay_webhook_atomic_claim.sql',
-    '202612290002_razorpay_failed_session_expiry.sql'
+    '202612290002_razorpay_failed_session_expiry.sql',
+    '202612290003_fix_failed_session_inventory_release.sql'
   ], 'only the ordered existing-project additive migrations may be active; bootstrap SQL must remain archived');
   for (const f of files) {
     const txt = read('supabase/migrations/' + f);
