@@ -6,6 +6,7 @@ on:
       - fix/supabase-compat-20261221
       - feature/male-female-kids-departments
       - fix/razorpay-webhook-atomic-dedupe-20261229-ash-source
+      - fix/checkout-session-expiry-preserve-cart-20261229
   pull_request:
     branches:
       - ash-production-build
