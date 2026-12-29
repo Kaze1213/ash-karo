@@ -19,6 +19,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const fn = (name) => read(`supabase/functions/${name}/index.ts`);
 const util = read('supabase/functions/_shared/util.ts');
 const storefrontSql = read('supabase/migrations/202612210002_existing_storefront_rpcs.sql');
+const webhookSql = read('supabase/migrations/202612290001_razorpay_webhook_atomic_claim.sql');
 
 test('razorpay-create never trusts a client amount and guards live keys', () => {
   const src = fn('razorpay-create');
@@ -63,13 +64,33 @@ test('razorpay-webhook verifies HMAC against the RAW body before parsing and de-
   assert.match(src, /x-razorpay-signature/);
   assert.match(src, /safeEqual\(expected, signature\)/);
   assert.match(src, /x-razorpay-event-id/);
-  assert.match(src, /from\("webhook_events"\)\.select\("id"\)\.eq\("id", eventId\)/);
-  assert.match(src, /insert\(\{ id: eventId, provider: "razorpay", event_type: eventType \}\)/);
+  const claimIdx = src.indexOf('admin.rpc("claim_razorpay_webhook_event"');
+  const paymentIdx = src.indexOf('admin.rpc("confirm_payment"');
+  assert.ok(claimIdx > 0 && paymentIdx > claimIdx, 'event must be claimed atomically before payment side effects');
+  assert.match(src, /admin\.rpc\(\s*"complete_razorpay_webhook_event"/);
+  assert.match(src, /admin\.rpc\(\s*"fail_razorpay_webhook_event"/);
   assert.match(src, /duplicate: true/);
+  assert.match(src, /EVENT_PROCESSING/);
+  assert.match(src, /return json\(\{ ok: false, error: "EVENT_PROCESSING", retry: true \}, 503\)/);
+  assert.ok(!/from\("webhook_events"\)\.select\("id"\)/.test(src), 'do not use a racy read-before-write duplicate check');
+  assert.ok(!/from\("webhook_events"\)\.insert\(/.test(src), 'event insertion must happen only through the atomic claim RPC');
   assert.match(src, /confirm_payment/);
   assert.match(src, /fail_payment/);
   assert.match(src, /p_source:\s*"webhook"/);
   assert.ok(!/req\.json\(\)/.test(src), 'webhook must not parse JSON via req.json() before signature verification');
+});
+
+test('Razorpay webhook event claims are atomic, leased, fenced and service-role-only', () => {
+  assert.match(webhookSql, /ON CONFLICT \(id\) DO UPDATE/i);
+  assert.match(webhookSql, /processing_status = 'processing'/);
+  assert.match(webhookSql, /processing_status = 'failed'/);
+  assert.match(webhookSql, /processing_started_at/i);
+  assert.match(webhookSql, /claim_token = EXCLUDED\.claim_token/i);
+  assert.match(webhookSql, /claim_token = p_claim_token/i);
+  assert.match(webhookSql, /next_retry_at = clock_timestamp\(\)/i);
+  assert.match(webhookSql, /GRANT EXECUTE ON FUNCTION public\.claim_razorpay_webhook_event/i);
+  assert.match(webhookSql, /GRANT EXECUTE ON FUNCTION public\.complete_razorpay_webhook_event/i);
+  assert.match(webhookSql, /GRANT EXECUTE ON FUNCTION public\.fail_razorpay_webhook_event/i);
 });
 
 test('active existing-project confirm_payment RPC is locked, amount-checked and service-role-only', () => {
