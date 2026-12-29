@@ -168,6 +168,15 @@ async function placeOrder() {
     render();
     return;
   }
+  // Never create a second ASH order while a previous payment is unresolved.
+  // Route the customer back to that order until it is confirmed or expired.
+  const activeOrder = Store.getActiveOrderCart?.();
+  if (activeOrder) {
+    const query = new URLSearchParams({ id: activeOrder.orderId, verify: '1' });
+    if (activeOrder.token) query.set('token', activeOrder.token);
+    location.replace('order-confirmation.html?' + query.toString());
+    return;
+  }
   if (state.placing) return;
   const form = $('#checkoutForm'); if (!form) return;
   collectForm(); clearErrors(form); state.notice = '';
@@ -204,7 +213,7 @@ async function placeOrder() {
     state.order = { id: res.order_id, token: res.guest_token, order_number: res.order_number, total_paise: res.total_paise };
     // Keep the cart in local storage while payment is unresolved. A failed payment
     // must not force the customer to rebuild the same cart.
-    Store.rememberOrderCart(res.order_id, cartSnapshot);
+    Store.rememberOrderCart(res.order_id, cartSnapshot, res.guest_token);
     // Optionally save the address for signed-in customers (non-blocking).
     if (Store.user && state.saveAddress) {
       try { await Store.api.saveAddress({ label: 'Home', full_name: f.full_name.trim(), phone: f.phone.replace(/\D/g, ''), ...address, is_default: state.addresses.length === 0 }); } catch { /* never block the order on this */ }
