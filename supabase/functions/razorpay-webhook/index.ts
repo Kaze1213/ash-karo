@@ -43,10 +43,15 @@ Deno.serve(async (req) => {
   }
 
   if (claim.claimed !== true) {
+    // Do not acknowledge an event that another request is still processing.
+    // A 503 keeps the provider retry path open if that request later fails.
+    if (claim.status === "processing" || claim.status === "failed") {
+      return json({ ok: false, error: "EVENT_PROCESSING", retry: true }, 503);
+    }
+
     return json({
       ok: true,
       duplicate: true,
-      processing: claim.status === "processing",
       status: claim.status,
     });
   }
