@@ -22,7 +22,7 @@ function payActionHtml(o) {
     return '<div class="order-pay-panel"><span class="badge badge--warn">SESSION EXPIRED</span><h2>Payment session expired</h2><p>Your payment was not completed. Your cart has been saved, so you do not need to add these items again.</p><div class="order-pay-panel__actions"><a class="btn btn--dark" href="cart.html">Return to cart and checkout again</a></div></div>';
   }
   if (o.payment_failure_pending || (verifyRequested && o.payment_status === 'pending')) {
-    return '<div class="order-pay-panel"><span class="badge badge--warn">VERIFYING PAYMENT</span><h2>Please do not pay again yet</h2><p>Razorpay is confirming the final UPI status. Your cart is saved. This order will either be confirmed or expire automatically.</p></div>';
+    return '<div class="order-pay-panel"><span class="badge badge--warn">VERIFYING PAYMENT</span><h2>Please do not pay again yet</h2><p>Razorpay is confirming the final UPI status. Your cart is saved. This order will either be confirmed or expire automatically. Do not start another payment for this order.</p></div>';
   }
   if (o.payment_status !== 'pending' || o.status !== 'pending') return '';
   if (state.paying) return '<div class="order-pay-panel">' + loadingBlock('Opening secure payment…') + '</div>';
@@ -136,15 +136,14 @@ function wire() {
 function scheduleVerificationPoll() {
   if (verifyTimer) clearTimeout(verifyTimer);
   const order = state.data?.order;
-  if (!order || order.payment_status !== 'pending') return;
+  if (!order || order.payment_status !== 'pending' || order.status !== 'pending') return;
   if (!verifyRequested && !order.payment_failure_pending) return;
   if (!verifyUntil) verifyUntil = Date.now() + 4 * 60 * 1000;
-  if (Date.now() >= verifyUntil) {
-    verifyRequested = false;
-    render();
-    return;
-  }
-  verifyTimer = setTimeout(() => load(true), 2500);
+  // Poll quickly for the first four minutes, then more gently until the server
+  // confirms payment or its reservation-expiry job closes the order. Never
+  // re-enable Retry Pay just because the fast polling window elapsed.
+  const interval = Date.now() < verifyUntil ? 2500 : 15000;
+  verifyTimer = setTimeout(() => load(true), interval);
 }
 
 async function load(silent) {
