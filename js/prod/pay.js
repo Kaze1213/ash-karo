@@ -64,7 +64,7 @@ export async function payWithRazorpay({ orderId, token, onBusy }) {
         prefill: started.prefill || {},
         notes: started.notes || {},
         theme: { color: '#1457ff' },
-        retry: { enabled: true, max_count: 2 },
+        retry: { enabled: false },
         handler: async (response) => {
           try {
             const verified = await Store.api.verifyPayment({
@@ -80,14 +80,16 @@ export async function payWithRazorpay({ orderId, token, onBusy }) {
           }
         },
         modal: {
-          ondismiss: () => finish({ status: 'pending', message: 'Payment was not completed. You can try again from this page while the order is still reserved.' }),
+          ondismiss: () => finish({ status: 'pending', message: 'Payment window closed. We are checking whether the payment completed. Your cart is saved.' }),
           escape: true,
           confirm_close: true
         }
       });
       rzp.on('payment.failed', (resp) => {
-        const desc = resp?.error?.description || 'The payment attempt did not go through.';
-        finish({ status: 'failed', message: desc + ' You can try again — no money was captured for this attempt.' });
+        const desc = resp?.error?.description || 'Razorpay reported a failed payment attempt.';
+        // UPI can report a failed attempt and later capture the same transaction.
+        // The server webhook/reconciliation grace period decides whether to expire.
+        finish({ status: 'pending', message: desc + ' We are verifying the final status. Your cart is saved; please do not pay again yet.' });
       });
       rzp.open();
     } catch (err) {
