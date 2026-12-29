@@ -162,7 +162,11 @@ test('checkout keeps cart until payment is confirmed and removes only purchased 
   assert.match(store, /rememberOrderCart/);
   assert.match(store, /completeOrderCart/);
   assert.match(store, /forgetOrderCart/);
-  assert.match(checkout, /Store\.rememberOrderCart\(res\.order_id, cartSnapshot\)/);
+  assert.match(store, /getActiveOrderCart/);
+  assert.match(store, /_reconcileOrderCartSnapshots/);
+  assert.match(store, /Do not sync while an order is unresolved/);
+  assert.match(checkout, /Store\.rememberOrderCart\(res\.order_id, cartSnapshot, res\.guest_token\)/);
+  assert.match(checkout, /Never create a second ASH order while a previous payment is unresolved/);
   assert.match(checkout, /Store\.completeOrderCart\(state\.order\.id\)/);
   assert.doesNotMatch(checkout, /Store\.cart = \[\]/);
   assert.match(pay, /retry: \{ enabled: false \}/);
