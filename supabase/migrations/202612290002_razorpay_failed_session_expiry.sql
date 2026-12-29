@@ -100,6 +100,7 @@ begin
       'full_name', o.customer_name, 'email', o.customer_email, 'phone', o.customer_phone,
       'shipping_address', v_address, 'status', lower(o.status::text), 'payment_status', lower(o.payment_status),
       'payment_method', o.payment_method,
+      'reservation_expires_at', o.reservation_expires_at,
       'payment_failure_pending', (
         exists (
           select 1 from public.payments fp
