@@ -195,6 +195,65 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.record_late_payment_refund(
+  p_order_id uuid,
+  p_payment_id text,
+  p_refund_id text,
+  p_amount_paise integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  o public.orders%rowtype;
+BEGIN
+  SELECT * INTO o FROM public.orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
+
+  IF o.refund_reference IS NOT NULL AND o.payment_status = 'refunded' THEN
+    RETURN jsonb_build_object('ok', true, 'already_recorded', true);
+  END IF;
+
+  IF o.status <> 'Cancelled' OR o.payment_status NOT IN ('failed', 'pending') THEN
+    RAISE EXCEPTION 'ORDER_NOT_EXPIRED';
+  END IF;
+  IF p_payment_id IS NULL OR btrim(p_payment_id) = ''
+     OR p_refund_id IS NULL OR btrim(p_refund_id) = ''
+     OR p_amount_paise IS DISTINCT FROM o.total_paise THEN
+    RAISE EXCEPTION 'INVALID_REFUND_DETAILS';
+  END IF;
+
+  UPDATE public.orders
+  SET payment_status = 'refunded',
+      refund_amount_paise = p_amount_paise,
+      refund_reference = p_refund_id,
+      refunded_at = now(),
+      stock_reserved = false,
+      reservation_expires_at = NULL
+  WHERE id = o.id;
+
+  UPDATE public.payments
+  SET status = 'refunded',
+      provider_payment_id = p_payment_id,
+      raw = coalesce(raw, '{}'::jsonb) || jsonb_build_object(
+        'late_refund_id', p_refund_id,
+        'late_refund_reason', 'payment captured after session expiry'
+      ),
+      updated_at = now()
+  WHERE order_id = o.id
+    AND (provider_payment_id = p_payment_id OR provider_order_id IS NOT NULL);
+
+  RETURN jsonb_build_object('ok', true, 'payment_status', 'refunded', 'refund_reference', p_refund_id);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.record_late_payment_refund(uuid, text, text, integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_late_payment_refund(uuid, text, text, integer)
+  TO service_role;
+
 REVOKE ALL ON FUNCTION public.finalize_failed_payment_sessions(integer)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_failed_payment_sessions(integer)
