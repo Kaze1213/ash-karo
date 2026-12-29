@@ -158,8 +158,8 @@ test('failed Razorpay sessions have a UPI safety grace period before order cance
 test('failed-session expiry uses the inventory schema supported cancellation reason', () => {
   const original = read('supabase/migrations/202612290002_razorpay_failed_session_expiry.sql');
   const repair = read('supabase/migrations/202612290003_fix_failed_session_inventory_release.sql');
-  assert.match(original, /'order_cancelled',\\s*true/);
-  assert.match(repair, /'order_cancelled',\\s*true/);
+  assert.match(original, /'order_cancelled',\s*true/);
+  assert.match(repair, /'order_cancelled',\s*true/);
   assert.doesNotMatch(repair, /'payment_failed'/);
   assert.match(repair, /GRANT EXECUTE ON FUNCTION public\\.finalize_failed_payment_sessions\\(integer\\)/);
 });
