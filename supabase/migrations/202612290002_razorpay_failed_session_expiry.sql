@@ -178,7 +178,7 @@ BEGIN
       'Cancelled',
       NULL,
       'Payment session expired after the failed payment was verified',
-      'payment_failed',
+      'order_cancelled',
       true
     );
 
