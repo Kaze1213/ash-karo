@@ -229,6 +229,15 @@ Deno.serve(async (req) => {
       }
     }
     // Unknown/unmatched events are intentionally acknowledged after being recorded.
+
+    const { data: completed, error: completeError } = await admin.rpc(
+      "complete_razorpay_webhook_event",
+      { p_event_id: eventId, p_claim_token: claimToken },
+    );
+    if (completeError) throw new Error(completeError.message);
+    if (completed !== true) throw new Error("WEBHOOK_PROCESSING_LEASE_LOST");
+
+    return json({ ok: true, event: eventType, result });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("Webhook processing error", eventType, message);
