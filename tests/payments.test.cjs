@@ -48,6 +48,15 @@ test('Razorpay Checkout timeout cannot outlive the server-side stock reservation
   assert.match(pay, /Math\.ceil\(timeoutSeconds \/ 60\)/);
 });
 
+test('checkout reservation is five minutes and cleanup runs every minute', () => {
+  const migration = read('supabase/migrations/202612300001_razorpay_checkout_timeout_alignment.sql');
+  assert.match(migration, /shipping\.reservation_minutes/);
+  assert.match(migration, /'5'::jsonb/);
+  assert.match(migration, /ON CONFLICT \(key\) DO UPDATE/);
+  assert.match(migration, /cron\.schedule\([\s\S]*?'\* \* \* \* \*'/);
+  assert.match(migration, /public\.release_expired_reservations\(\)/);
+});
+
 test('razorpay-verify checks the HMAC over order_id|payment_id and re-checks payment with Razorpay', () => {
   const src = fn('razorpay-verify');
   assert.match(src, /await hmacHex\(keySecret, `\$\{rzpOrderId\}\|\$\{rzpPaymentId\}`\)/);
