@@ -30,12 +30,16 @@ Apply the active migrations in timestamp order after reviewing
 8. `202612290003_fix_failed_session_inventory_release.sql`: corrects failed-session
    expiry to use the supported `order_cancelled` inventory reason, recording the
    restored stock as a release movement.
+9. `202612300001_razorpay_checkout_timeout_alignment.sql`: runs abandoned
+   reservation cleanup every minute so unpaid sessions are marked failed promptly
+   after the server-side checkout deadline.
 
 The first three compatibility migrations were applied to the existing Supabase
 project. The fourth migration is the homepage settings compatibility repair;
 the fifth migration adds product departments; the sixth migration adds atomic
 Razorpay webhook processing; the seventh migration adds failed-session expiry and
-late-payment handling; and the eighth migration fixes its inventory-release reason. Apply any not-yet-applied migration to the
+late-payment handling; the eighth migration fixes its inventory-release reason, and the ninth migration
+aligns reservation cleanup frequency with the shortened checkout timeout. Apply any not-yet-applied migration to the
 existing Supabase project in timestamp order. A successful Vercel build does not
 apply SQL migrations or validate live PostgreSQL/RLS/RPC/payment behaviour.
 Keep these changes isolated until the relevant live tests pass.
