@@ -37,6 +37,16 @@ test('razorpay-create never trusts a client amount and guards live keys', () => 
   assert.ok(!returned.includes('keySecret'), 'response payload must not include the key secret');
 });
 
+test('Razorpay Checkout timeout cannot outlive the server-side stock reservation', () => {
+  const create = fn('razorpay-create');
+  const pay = read('js/prod/pay.js');
+  assert.match(create, /reservation_expires_at: order\.reservation_expires_at/);
+  assert.match(pay, /Date\.parse\(started\.reservation_expires_at/);
+  assert.match(pay, /timeout: timeoutSeconds/);
+  assert.match(pay, /Math\.floor\(\(expiresAtMs - Date\.now\(\)\) \/ 1000\)/);
+  assert.match(pay, /Complete within .* min/);
+});
+
 test('razorpay-verify checks the HMAC over order_id|payment_id and re-checks payment with Razorpay', () => {
   const src = fn('razorpay-verify');
   assert.match(src, /await hmacHex\(keySecret, `\$\{rzpOrderId\}\|\$\{rzpPaymentId\}`\)/);
