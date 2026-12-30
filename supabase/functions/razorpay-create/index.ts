@@ -100,6 +100,7 @@ Deno.serve(async (req) => {
     currency: "INR",
     name: "Ashcollection",
     description: "Order " + order.order_number,
+    reservation_expires_at: order.reservation_expires_at,
     prefill: {
       name: order.shipping_name || order.customer_name || "",
       email: order.customer_email || "",
