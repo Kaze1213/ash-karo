@@ -49,6 +49,15 @@ export async function payWithRazorpay({ orderId, token, onBusy }) {
   try { Razorpay = await loadRazorpay(); }
   catch (err) { if (onBusy) onBusy(false); return { status: 'pending', message: err.message }; }
 
+  // Use the server-created stock reservation deadline as the single source of
+  // truth. Razorpay Checkout's client timeout must never outlive the ASH order.
+  const expiresAtMs = Date.parse(started.reservation_expires_at || '');
+  const timeoutSeconds = Math.floor((expiresAtMs - Date.now()) / 1000);
+  if (!Number.isFinite(expiresAtMs) || timeoutSeconds <= 0) {
+    if (onBusy) onBusy(false);
+    return { status: 'failed', message: 'The payment window for this order has expired. Please return to your cart and start a new checkout.' };
+  }
+
   return new Promise((resolve) => {
     let settled = false;
     const finish = (result) => { if (settled) return; settled = true; if (onBusy) onBusy(false); resolve(result); };
@@ -59,8 +68,9 @@ export async function payWithRazorpay({ orderId, token, onBusy }) {
         amount: started.amount,
         currency: started.currency || 'INR',
         name: started.name || 'Ashcollection',
-        description: started.description || 'Order payment',
+        description: (started.description || 'Order payment') + ' · Complete within ' + Math.ceil(timeoutSeconds / 60) + ' min',
         order_id: started.razorpay_order_id,
+        timeout: timeoutSeconds,
         prefill: started.prefill || {},
         notes: started.notes || {},
         theme: { color: '#1457ff' },
@@ -80,7 +90,12 @@ export async function payWithRazorpay({ orderId, token, onBusy }) {
           }
         },
         modal: {
-          ondismiss: () => finish({ status: 'pending', message: 'Payment window closed. We are checking whether the payment completed. Your cart is saved.' }),
+          ondismiss: () => finish({
+            status: 'pending',
+            message: Date.now() >= expiresAtMs
+              ? 'The payment window has expired. We are confirming the final payment status; this order will show failed if payment was not completed.'
+              : 'Payment window closed. We are checking whether the payment completed. Your cart is saved.'
+          }),
           escape: true,
           confirm_close: true
         }
