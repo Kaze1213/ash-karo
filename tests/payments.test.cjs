@@ -44,7 +44,8 @@ test('Razorpay Checkout timeout cannot outlive the server-side stock reservation
   assert.match(pay, /Date\.parse\(started\.reservation_expires_at/);
   assert.match(pay, /timeout: timeoutSeconds/);
   assert.match(pay, /Math\.floor\(\(expiresAtMs - Date\.now\(\)\) \/ 1000\)/);
-  assert.match(pay, /Complete within .* min/);
+  assert.match(pay, /Complete within /);
+  assert.match(pay, /Math\.ceil\(timeoutSeconds \/ 60\)/);
 });
 
 test('razorpay-verify checks the HMAC over order_id|payment_id and re-checks payment with Razorpay', () => {
