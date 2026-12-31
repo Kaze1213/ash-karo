@@ -1,6 +1,7 @@
 name: ASH payment safety checks
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - fix/manual-refund-reconciliation-20261230
@@ -26,6 +27,27 @@ jobs:
 
       - name: Run automated tests
         run: npm test
+
+      - name: Set up Python for PostgreSQL parser
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.12
+
+      - name: Parse payment migrations with PostgreSQL grammar
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          files = [
+              Path("supabase/migrations/202612310001_manual_refund_reconciliation.sql"),
+              Path("supabase/migrations/202612310002_razorpay_order_creation_idempotency.sql"),
+          ]
+          for file in files:
+              parse_sql(file.read_text(encoding="utf-8"))
+              print(f"PostgreSQL grammar OK: {file}")
+          PY
 
       - name: Build keyless preview
         run: npm run build:preview
