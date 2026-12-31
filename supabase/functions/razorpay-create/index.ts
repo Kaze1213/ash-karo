@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           amount: order.total_paise,
           currency: "INR",
-          receipt: order.order_number,
+          receipt: `${order.order_number}-${claimToken.slice(0, 8)}`,
           notes: { order_id: order.id, order_number: order.order_number },
         }),
       });
