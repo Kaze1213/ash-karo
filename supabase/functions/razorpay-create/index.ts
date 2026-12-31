@@ -52,44 +52,129 @@ Deno.serve(async (req) => {
   }
   if (order.total_paise < 100) return json({ ok: false, error: "AMOUNT_TOO_LOW" }, 400);
 
-  // Reuse an existing pending Razorpay order for this order (idempotent retries).
-  const { data: existing } = await admin.from("payments")
-    .select("id, provider_order_id, status").eq("order_id", order.id).eq("status", "created")
-    .not("provider_order_id", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  // Claim order creation atomically. Concurrent requests cannot create two
+  // provider orders for the same ASH order.
+  const claimToken = crypto.randomUUID();
+  const { data: claim, error: claimError } = await admin.rpc("claim_razorpay_order_creation", {
+    p_order_id: order.id,
+    p_claim_token: claimToken,
+    p_lease_seconds: 180,
+  });
+  if (claimError || !claim || typeof claim !== "object") {
+    console.error("Could not claim Razorpay order creation", claimError?.message || "Invalid claim response");
+    return json({ ok: false, error: "ORDER_CREATION_CLAIM_FAILED", message: "Could not safely start payment. Please try again." }, 503);
+  }
 
-  let rzpOrderId: string | null = existing?.provider_order_id || null;
-  if (!rzpOrderId) {
-    const rzpRes = await fetch(`${RAZORPAY_API}/orders`, {
-      method: "POST",
-      headers: {
-        "Authorization": "Basic " + btoa(`${keyId}:${keySecret}`),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        amount: order.total_paise,
-        currency: "INR",
-        receipt: order.order_number,
-        notes: { order_id: order.id, order_number: order.order_number },
-      }),
-    });
+  if (claim.ok !== true) {
+    if (claim.code === "ORDER_CREATION_IN_PROGRESS") {
+      return json({ ok: false, error: claim.code, message: "Payment setup is already in progress. Please wait a moment and retry." }, 409);
+    }
+    if (claim.code === "ORDER_CREATION_RECOVERY_REQUIRED") {
+      return json({ ok: false, error: claim.code, message: "Payment setup needs store review before another payment can be started." }, 503);
+    }
+    if (claim.code === "NOT_PAYABLE") {
+      return json({ ok: false, error: claim.code, message: "This order is no longer awaiting payment." }, 409);
+    }
+    return json({ ok: false, error: claim.code || "ORDER_NOT_FOUND" }, 404);
+  }
+
+  let rzpOrderId: string | null = claim.reuse === true
+    ? String(claim.provider_order_id || "")
+    : null;
+
+  if (claim.reuse !== true) {
+    let rzpRes: Response;
+    try {
+      rzpRes = await fetch(`${RAZORPAY_API}/orders`, {
+        method: "POST",
+        headers: {
+          "Authorization": "Basic " + btoa(`${keyId}:${keySecret}`),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          amount: order.total_paise,
+          currency: "INR",
+          receipt: order.order_number,
+          notes: { order_id: order.id, order_number: order.order_number },
+        }),
+      });
+    } catch (err) {
+      // A network timeout is ambiguous: Razorpay may have created the order.
+      // Keep the claim locked and fail closed instead of risking a second order.
+      console.error("Razorpay order creation outcome is uncertain", err instanceof Error ? err.message : String(err));
+      return json({
+        ok: false,
+        error: "PAYMENT_PROVIDER_UNCERTAIN",
+        message: "Payment setup could not be confirmed. Do not retry immediately; the store needs to reconcile this attempt.",
+      }, 503);
+    }
+
     const rzp = await rzpRes.json().catch(() => ({}));
-    if (!rzpRes.ok || !rzp?.id) {
+    if (!rzpRes.ok || typeof rzp?.id !== "string" || !rzp.id) {
       console.error("Razorpay order creation failed", rzpRes.status, rzp?.error?.description || "unknown");
-      return json({ ok: false, error: "PAYMENT_PROVIDER_ERROR", message: "Could not start payment. Please try again." }, 502);
+      // A provider 5xx or malformed success body can be ambiguous. Only a
+      // definite 4xx rejection releases the claim for a safe retry.
+      if (rzpRes.status >= 400 && rzpRes.status < 500 && rzpRes.status !== 408) {
+        const { error: releaseError } = await admin.rpc("fail_razorpay_order_creation", {
+          p_order_id: order.id,
+          p_claim_token: claimToken,
+          p_error: `Razorpay rejected order creation with HTTP ${rzpRes.status}`,
+        });
+        if (releaseError) console.error("Could not release rejected order-creation claim", releaseError.message);
+      }
+      return json({
+        ok: false,
+        error: rzpRes.status >= 500 || rzpRes.status === 408
+          ? "PAYMENT_PROVIDER_UNCERTAIN"
+          : "PAYMENT_PROVIDER_ERROR",
+        message: "Could not safely start payment. Please contact the store before trying again.",
+      }, 502);
     }
     rzpOrderId = rzp.id;
 
-    // Attach to the latest 'created' payment attempt, otherwise insert a new attempt.
-    const { data: attempt } = await admin.from("payments")
-      .select("id").eq("order_id", order.id).eq("status", "created")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (attempt?.id) {
-      await admin.from("payments").update({ provider_order_id: rzpOrderId, status: "created" }).eq("id", attempt.id);
-    } else {
-      await admin.from("payments").insert({
-        order_id: order.id, provider_order_id: rzpOrderId, amount_paise: order.total_paise, status: "created",
+    // Persist the provider order ID in the same DB transaction that completes
+    // the claim. Retry the idempotent RPC once in case the response was lost.
+    let completed: any = null;
+    let completeError: any = null;
+    for (let attemptNo = 0; attemptNo < 2; attemptNo++) {
+      const response = await admin.rpc("complete_razorpay_order_creation", {
+        p_order_id: order.id,
+        p_claim_token: claimToken,
+        p_provider_order_id: rzpOrderId,
       });
+      completed = response.data;
+      completeError = response.error;
+      if (!completeError && completed?.ok === true) break;
     }
+
+    if (completeError || completed?.ok !== true) {
+      // A timeout may have happened after the transaction committed. Confirm
+      // persistence by provider order ID before deciding that it failed.
+      const { data: persisted, error: persistedError } = await admin.from("payments")
+        .select("id")
+        .eq("order_id", order.id)
+        .eq("provider", "razorpay")
+        .eq("provider_order_id", rzpOrderId)
+        .maybeSingle();
+      if (persistedError || !persisted) {
+        console.error("Provider order was created but ASH could not persist it", completeError?.message || "RPC returned no success");
+        return json({
+          ok: false,
+          error: "PAYMENT_ORDER_PERSISTENCE_FAILED",
+          message: "Payment setup could not be saved safely. Do not retry; contact the store for reconciliation.",
+        }, 503);
+      }
+      completed = { ok: true, checkout_ready: order.status === "Pending" && order.payment_status === "pending" };
+    }
+
+    if (completed.checkout_ready !== true) {
+      return json({ ok: false, error: "NOT_PAYABLE", message: "The payment window expired while payment was being prepared. Please place a new order." }, 409);
+    }
+  }
+
+  if (!rzpOrderId) {
+    console.error("Razorpay order claim returned no provider order ID");
+    return json({ ok: false, error: "ORDER_CREATION_STATE_INVALID" }, 503);
   }
 
   return json({
