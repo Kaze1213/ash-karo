@@ -54,10 +54,19 @@
 * Admin (all rejected unless `private.is_admin()`): dashboard stats, products
   (`admin_save_product`, `admin_duplicate_product`, `admin_delete_product`,
   `admin_set_primary_image`), categories, orders (`admin_update_order_status`,
-  `admin_mark_refund`), inventory (`admin_adjust_inventory`, `admin_inventory_overview`),
+  `admin_approve_manual_refund`, `admin_resolve_late_payment_review`), inventory
+  (`admin_adjust_inventory`, `admin_inventory_overview`),
   customers (`admin_list_customers`), coupons, settings (`site_settings` upsert),
   reports (`admin_sales_report`), activity (`admin_activity_logs`), storage uploads,
   `notify-order` Edge Function.
+
+Manual refunds are owner-controlled. The admin approval RPC only records an
+approval and never moves money; the owner initiates the refund in Razorpay Dashboard.
+The `order_refunds` ledger supports multiple partial refunds. Only signed refund
+webhooks followed by a fresh Razorpay refund lookup update provider status. Full
+refund status is reached only when confirmed processed refunds equal the captured
+payment amount. Late captured payments enter `late_payment_reviews`; the owner
+chooses fulfilment (which re-reserves inventory atomically) or a manual refund.
 
 The mock implements the same method names and return shapes against a `localStorage`
 database (`ashcollection.mock.v1`) and mirrors server-side validations so the E2E
