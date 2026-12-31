@@ -34,6 +34,15 @@ export async function renderOrderDetail(orderId) {
 
   const items = Array.isArray(order.order_items) ? order.order_items.slice().sort((a, b) => (typeof a.id === 'number' && typeof b.id === 'number' ? a.id - b.id : String(a.id).localeCompare(String(b.id)))) : [];
   const payments = Array.isArray(order.payments) ? order.payments : [];
+  const creationClaim = Array.isArray(order.razorpay_order_creation_claims)
+    ? order.razorpay_order_creation_claims[0]
+    : order.razorpay_order_creation_claims;
+  const creationRecoveryRequired = Boolean(
+    creationClaim &&
+    creationClaim.status === 'creating' &&
+    creationClaim.lease_expires_at &&
+    Date.parse(creationClaim.lease_expires_at) <= Date.now()
+  );
   const refunds = Array.isArray(order.order_refunds) ? order.order_refunds.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) : [];
   const latePaymentReviews = Array.isArray(order.late_payment_reviews) ? order.late_payment_reviews : [];
   const pendingLateReviews = latePaymentReviews.filter((r) => r.status === 'pending_review');
@@ -208,6 +217,11 @@ export async function renderOrderDetail(orderId) {
       '<div><span class="adm-label">Total</span><div><strong>' + money(total) + '</strong> · ' + units + ' unit' + (units === 1 ? '' : 's') + '</div></div>' +
       (order.reservation_expires_at && order.status === 'pending' && paymentStatus === 'pending' ? '<div><span class="adm-label">Payment window</span><div>' + esc(formatDateTime(order.reservation_expires_at)) + '</div></div>' : '') +
     '</div></div>' +
+    (creationRecoveryRequired
+      ? '<section class="adm-card" style="margin-bottom:16px;border-color:var(--adm-warning,#c18a2b)" aria-labelledby="odPaymentRecovery"><div class="adm-card__head"><div><h2 id="odPaymentRecovery">Payment setup needs owner review</h2><p>The Razorpay order-creation request timed out or had an uncertain result. ASH did not return Checkout details. Check Razorpay Dashboard using this order number before releasing the retry lock.</p></div></div>' +
+        '<dl class="adm-kv"><div><dt>ASH order</dt><dd><code>' + esc(order.order_number || order.id) + '</code></dd></div><div><dt>Claim lease expired</dt><dd>' + esc(formatDateTime(creationClaim.lease_expires_at)) + '</dd></div></dl>' +
+        '<form id="odCreationRecoveryForm" novalidate><div class="adm-field"><label for="odCreationRecoveryNote">Dashboard verification note</label><input class="adm-input" id="odCreationRecoveryNote" name="note" maxlength="300" placeholder="Checked Razorpay: no payment completed; safe to retry"><p class="adm-field__hint">12–300 characters. Only release after confirming that no payment/provider order was successfully used.</p><p class="adm-field__error" data-err="form" hidden></p></div><div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--danger" id="odCreationRecoverySave">RELEASE PAYMENT SETUP LOCK</button></div></form></section>'
+      : '') +
     '<div class="adm-order-grid">' +
       '<div class="adm-stack">' +
         '<section class="adm-card" aria-labelledby="odItems"><div class="adm-card__head"><div><h2 id="odItems">Items</h2><p>What the customer ordered, at the prices stored when the order was placed.</p></div></div>' + itemsHtml + '</section>' +
@@ -410,6 +424,39 @@ export async function renderOrderDetail(orderId) {
       }
     });
   });
+
+  /* --------------------- stale payment-creation recovery ------------------- */
+  const creationRecoveryForm = v.querySelector('#odCreationRecoveryForm');
+  if (creationRecoveryForm) {
+    creationRecoveryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      c.markError(creationRecoveryForm, 'form', '');
+      const note = creationRecoveryForm.elements.note.value.trim();
+      if (note.length < 12 || note.length > 300) {
+        c.markError(creationRecoveryForm, 'form', 'Enter a 12–300 character note confirming the Razorpay Dashboard was checked.');
+        return;
+      }
+      const ok = await c.confirmModal({
+        title: 'Release payment setup lock',
+        danger: true,
+        confirmLabel: 'RELEASE LOCK',
+        message: 'Only proceed after checking Razorpay Dashboard for order ' + (order.order_number || order.id) + ' and confirming no payment was completed. This allows ASH to create a fresh provider order; it does not issue or refund money.'
+      });
+      if (!ok) return;
+      const btn = v.querySelector('#odCreationRecoverySave');
+      c.setBusy(btn, true, 'CHECKING…');
+      try {
+        const res = await c.admin().resetRazorpayOrderCreation(order.id, note);
+        if (res && res.ok === false) throw new c.ApiError(res.error || 'Could not release the payment setup lock.', res.code || 'ERROR');
+        toast('Payment setup lock released. The customer can safely retry checkout.');
+        renderOrderDetail(order.id);
+      } catch (err) {
+        c.setBusy(btn, false);
+        c.markError(creationRecoveryForm, 'form', c.errMsg(err));
+        toast(c.errMsg(err), { error: true });
+      }
+    });
+  }
 
   /* ------------------------------- notes form ------------------------------ */
   const noteForm = v.querySelector('#odNoteForm');
