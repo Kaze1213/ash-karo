@@ -72,6 +72,15 @@ Deno.serve(async (req) => {
       if (!response.ok || !body?.id) throw new Error("RAZORPAY_PAYMENT_LOOKUP_FAILED");
       return body;
     };
+    const apiGetRefund = async (refundId: string) => {
+      if (!apiAuth) throw new Error("RAZORPAY_API_NOT_CONFIGURED");
+      const response = await fetch(`https://api.razorpay.com/v1/refunds/${encodeURIComponent(refundId)}`, {
+        headers: { Authorization: apiAuth },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body?.id) throw new Error("RAZORPAY_REFUND_LOOKUP_FAILED");
+      return body;
+    };
 
     if (eventType === "payment.captured" || eventType === "order.paid" || eventType === "payment.authorized") {
       const rzpOrderId = entity.order_id;
@@ -110,59 +119,44 @@ Deno.serve(async (req) => {
             throw new Error("PAYMENT_MISMATCH");
           }
 
-          const orderExpired = order.status === "Cancelled" || order.payment_status === "failed";
+          const reservationExpired =
+            Boolean(order.reservation_expires_at) &&
+            Date.parse(order.reservation_expires_at) <= Date.now();
+          const orderExpired =
+            order.status === "Cancelled" ||
+            order.payment_status === "failed" ||
+            reservationExpired;
           if (orderExpired) {
             if (payment.status === "authorized") {
-              // Razorpay only permits refunds for captured payments. Do not capture
-              // a payment after ASH cancelled the order and released its stock.
-              // Razorpay auto-refunds an authorization that is not captured within 3 days.
+              // Never capture an authorization after the ASH reservation expires.
+              // Razorpay handles an uncaptured authorization according to its own expiry rules.
               result = {
                 late_authorization_not_captured: true,
                 provider_status: payment.status,
                 provider_auto_refund_expected: true,
               };
             } else if (payment.status === "captured") {
-              // A late capture must never resurrect a cancelled order. Refund it
-              // using Razorpay's idempotency key, then record the refund in ASH.
-              const refundResponse = await fetch(
-                `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`,
-                {
-                  method: "POST",
-                  headers: {
-                    Authorization: apiAuth,
-                    "Content-Type": "application/json",
-                    "X-Refund-Idempotency": `ashlate_${paymentId}`,
-                  },
-                  body: JSON.stringify({
-                    amount: order.total_paise,
-                    receipt: `ASH-LATE-${paymentId}`,
-                    notes: {
-                      reason: "late_payment_after_session_expiry",
-                      order_number: orderId,
-                    },
-                  }),
-                },
-              );
-              const refund = await refundResponse.json().catch(() => ({}));
-              if (!refundResponse.ok || !refund?.id) {
-                throw new Error(refund?.error?.description || "LATE_PAYMENT_REFUND_FAILED");
-              }
+              // A late capture is recorded as money received and placed in the
+              // owner review queue. ASH must never initiate a refund automatically.
               const { data: recorded, error: recordError } = await admin.rpc(
-                "record_late_payment_refund",
+                "record_late_payment_capture",
                 {
                   p_order_id: order.id,
                   p_provider_order_id: rzpOrderId,
                   p_payment_id: paymentId,
-                  p_refund_id: refund.id,
-                  p_amount_paise: order.total_paise,
+                  p_amount_paise: Number(payment.amount),
+                  p_currency: payment.currency,
+                  p_summary: {
+                    method: payment.method || entity.method || null,
+                    status: payment.status,
+                    source: "webhook",
+                    event: eventType,
+                  },
                 },
               );
               if (recordError) throw new Error(recordError.message);
-              result = { late_payment_refunded: true, refund_id: refund.id, record: recorded };
+              result = recorded;
             } else {
-              result = { expired_order_payment_not_captured: true, provider_status: payment.status };
-            }
-          } else {
               result = { expired_order_payment_not_captured: true, provider_status: payment.status };
             }
           } else {
@@ -217,26 +211,187 @@ Deno.serve(async (req) => {
         }
       }
     } else if (eventType === "payment.failed") {
-      const rzpOrderId = entity.order_id;
-      const { data: attempt, error: attemptError } = rzpOrderId
-        ? await admin.from("payments")
-            .select("order_id")
-            .eq("provider_order_id", rzpOrderId)
-            .limit(1)
-            .maybeSingle()
-        : { data: null, error: null };
-      if (attemptError) throw new Error(attemptError.message);
+      // Webhook payloads are snapshots. Re-fetch the current provider state so
+      // an old failure event cannot overwrite a later captured/authorized state.
+      const paymentId = String(entity.id || "");
+      if (paymentId) {
+        const current = await apiGetPayment(paymentId);
+        const rzpOrderId = String(current.order_id || entity.order_id || "");
+        if (current.id !== paymentId || !rzpOrderId || current.currency !== "INR") {
+          throw new Error("PAYMENT_EVENT_IDENTITY_MISMATCH");
+        }
 
-      if (attempt?.order_id) {
-        const { data, error } = await admin.rpc("fail_payment", {
-          p_order_id: attempt.order_id,
-          p_provider_order_id: rzpOrderId,
-          p_payment_id: entity.id || "",
-          p_reason: entity.error_description || entity.error_reason || "Payment failed",
-        });
-        if (error) throw new Error(error.message);
-        result = data;
+        const { data: attempt, error: attemptError } = await admin.from("payments")
+          .select("order_id, status, provider_payment_id")
+          .eq("provider_order_id", rzpOrderId)
+          .limit(1)
+          .maybeSingle();
+        if (attemptError) throw new Error(attemptError.message);
+
+        if (attempt?.order_id) {
+          const { data: order, error: orderError } = await admin.from("orders")
+            .select("id, total_paise, payment_status, status, reservation_expires_at")
+            .eq("id", attempt.order_id)
+            .maybeSingle();
+          if (orderError) throw new Error(orderError.message);
+          if (!order || current.order_id !== rzpOrderId || current.amount !== order.total_paise) {
+            throw new Error("PAYMENT_MISMATCH");
+          }
+
+          if (current.status === "failed") {
+            const { data, error } = await admin.rpc("fail_payment", {
+              p_order_id: attempt.order_id,
+              p_provider_order_id: rzpOrderId,
+              p_payment_id: paymentId,
+              p_reason: current.error_description || current.error_reason || "Payment failed",
+            });
+            if (error) throw new Error(error.message);
+            result = data;
+          } else if (current.status === "captured") {
+            const reservationExpired =
+              Boolean(order.reservation_expires_at) &&
+              Date.parse(order.reservation_expires_at) <= Date.now();
+            const orderExpired =
+              order.status === "Cancelled" ||
+              order.payment_status === "failed" ||
+              reservationExpired;
+
+            if (orderExpired) {
+              const { data, error } = await admin.rpc("record_late_payment_capture", {
+                p_order_id: order.id,
+                p_provider_order_id: rzpOrderId,
+                p_payment_id: paymentId,
+                p_amount_paise: Number(current.amount),
+                p_currency: current.currency,
+                p_summary: {
+                  method: current.method || entity.method || null,
+                  status: current.status,
+                  source: "webhook",
+                  event: eventType,
+                },
+              });
+              if (error) throw new Error(error.message);
+              result = data;
+            } else {
+              const { data, error } = await admin.rpc("confirm_payment", {
+                p_order_id: order.id,
+                p_provider_order_id: rzpOrderId,
+                p_payment_id: paymentId,
+                p_amount_paise: Number(current.amount),
+                p_signature_verified: false,
+                p_summary: {
+                  method: current.method || entity.method || null,
+                  status: "captured",
+                  source: "webhook",
+                  event: eventType,
+                },
+                p_source: "webhook",
+              });
+              if (error) throw new Error(error.message);
+              result = data;
+            }
+          } else {
+            result = { stale_failure_event_ignored: true, provider_status: current.status };
+          }
+        } else {
+          result = { unmatched_payment: true };
+        }
       }
+    } else if (
+      eventType === "refund.created" ||
+      eventType === "refund.processed" ||
+      eventType === "refund.failed"
+    ) {
+      const refundEntity = payload?.payload?.refund?.entity || {};
+      const refundId = String(refundEntity.id || "");
+      const paymentId = String(refundEntity.payment_id || "");
+      if (!refundId || !paymentId) throw new Error("REFUND_EVENT_IDENTITY_MISSING");
+
+      // Trust the current provider resource, not the webhook's event snapshot.
+      const refund = await apiGetRefund(refundId);
+      const currentPayment = await apiGetPayment(paymentId);
+      if (
+        refund.id !== refundId ||
+        refund.payment_id !== paymentId ||
+        currentPayment.id !== paymentId ||
+        !["captured", "refunded"].includes(currentPayment.status) ||
+        currentPayment.currency !== "INR" ||
+        refund.currency !== "INR" ||
+        !Number.isInteger(Number(refund.amount)) ||
+        Number(refund.amount) < 1 ||
+        Number(refund.amount) > Number(currentPayment.amount) ||
+        !["pending", "processed", "failed"].includes(String(refund.status))
+      ) {
+        throw new Error("REFUND_PROVIDER_MISMATCH");
+      }
+
+      const rzpOrderId = String(currentPayment.order_id || "");
+      const { data: attempt, error: attemptError } = await admin.from("payments")
+        .select("order_id, status, provider_payment_id")
+        .eq("provider_order_id", rzpOrderId)
+        .limit(1)
+        .maybeSingle();
+      if (attemptError) throw new Error(attemptError.message);
+      if (!attempt?.order_id) throw new Error("REFUND_PAYMENT_NOT_FOUND");
+
+      const { data: order, error: orderError } = await admin.from("orders")
+        .select("id, total_paise, payment_status, status, reservation_expires_at")
+        .eq("id", attempt.order_id)
+        .maybeSingle();
+      if (orderError) throw new Error(orderError.message);
+      if (!order || Number(currentPayment.amount) !== order.total_paise) {
+        throw new Error("REFUND_ORDER_MISMATCH");
+      }
+
+      const alreadyBound = attempt.status === "captured" || attempt.status === "refunded";
+      if (!alreadyBound) {
+        const reservationExpired =
+          Boolean(order.reservation_expires_at) &&
+          Date.parse(order.reservation_expires_at) <= Date.now();
+        const orderExpired =
+          order.status === "Cancelled" ||
+          order.payment_status === "failed" ||
+          reservationExpired;
+
+        if (orderExpired) {
+          const { error } = await admin.rpc("record_late_payment_capture", {
+            p_order_id: order.id,
+            p_provider_order_id: rzpOrderId,
+            p_payment_id: paymentId,
+            p_amount_paise: Number(currentPayment.amount),
+            p_currency: currentPayment.currency,
+            p_summary: { status: currentPayment.status, source: "refund_webhook_reconciliation" },
+          });
+          if (error) throw new Error(error.message);
+        } else {
+          const { error } = await admin.rpc("confirm_payment", {
+            p_order_id: order.id,
+            p_provider_order_id: rzpOrderId,
+            p_payment_id: paymentId,
+            p_amount_paise: Number(currentPayment.amount),
+            p_signature_verified: false,
+            p_summary: { status: currentPayment.status, source: "refund_webhook_reconciliation" },
+            p_source: "webhook",
+          });
+          if (error) throw new Error(error.message);
+        }
+      } else if (attempt.provider_payment_id && attempt.provider_payment_id !== paymentId) {
+        throw new Error("REFUND_PAYMENT_ID_MISMATCH");
+      }
+
+      const { data: reconciled, error: reconcileError } = await admin.rpc(
+        "reconcile_razorpay_refund",
+        {
+          p_refund_id: refundId,
+          p_payment_id: paymentId,
+          p_amount_paise: Number(refund.amount),
+          p_currency: refund.currency,
+          p_provider_status: refund.status,
+          p_raw: refund,
+        },
+      );
+      if (reconcileError) throw new Error(reconcileError.message);
+      result = reconciled;
     }
     // Unknown/unmatched events are intentionally acknowledged after being recorded.
 
