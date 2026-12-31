@@ -261,6 +261,11 @@ test('manual refund RPC permissions separate owner approval from provider reconc
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.record_late_payment_capture\(uuid, text, text, integer, text, jsonb\)[\s\S]*?TO service_role/i);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.reconcile_razorpay_refund\(text, text, integer, text, text, jsonb\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.reconcile_razorpay_refund\(text, text, integer, text, text, jsonb\)[\s\S]*?TO service_role/i);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.admin_link_manual_refund\(uuid, text\)/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_link_manual_refund\(uuid, text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_link_manual_refund\(uuid, text\)[\s\S]*?TO authenticated/i);
+  assert.match(migration, /Never infer approval from an equal amount/);
+  assert.match(src, /admin_link_manual_refund/);
 });
 
 test('pending checkout verification never falls back to retry pay after the fast polling window', () => {
