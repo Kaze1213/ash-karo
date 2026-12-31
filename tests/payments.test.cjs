@@ -96,21 +96,26 @@ test('checkout reservation is five minutes and cleanup runs every minute', () =>
   assert.match(migration, /public\.release_expired_reservations\(\)/);
 });
 
-test('razorpay-verify checks the HMAC over order_id|payment_id and re-checks payment with Razorpay', () => {
+test('razorpay-verify validates ownership, Razorpay identity, fresh capture state and late-capture races', () => {
   const src = fn('razorpay-verify');
-  assert.match(src, /await hmacHex\(keySecret, `\$\{rzpOrderId\}\|\$\{rzpPaymentId\}`\)/);
+  assert.match(src, /hmacHex\(keySecret, rzpOrderId \+ "\\|" \+ rzpPaymentId\)/);
   assert.match(src, /safeEqual\(expected, signature\)/);
-  assert.match(src, /RAZORPAY_API\}\/payments\//);
+  assert.match(src, /RAZORPAY_API \+ "\\/payments\\/" \+ encodeURIComponent\(rzpPaymentId\)/);
+  assert.match(src, /payment\.id !== rzpPaymentId/);
   assert.match(src, /payment\.amount !== order\.total_paise/);
   assert.match(src, /payment\.currency !== "INR"/);
   assert.match(src, /payment\.order_id !== rzpOrderId/);
-  assert.match(src, /provider_order_id", rzpOrderId/);
-  assert.match(src, /confirm_payment/);
-  assert.match(src, /p_signature_verified:\s*true/);
-  assert.match(src, /if \(order\.payment_status === "paid"\) return json\(\{ ok: true, already_processed: true/);
+  assert.match(src, /\.eq\("provider", "razorpay"\)/);
+  assert.match(src, /PAYMENT_ID_MISMATCH/);
+  assert.match(src, /payment = await getCurrentPayment\(\)/);
+  assert.match(src, /PAYMENT_STATUS_UNCONFIRMED/);
   assert.match(src, /payment\.status === "authorized"/);
   assert.match(src, /payment\.status !== "captured"/);
-  assert.ok(!/\["captured",\s*"authorized"\]\.includes\(payment\.status\)/.test(src));
+  assert.match(src, /record_late_payment_capture/);
+  assert.match(src, /recovered_after_confirm_race: true/);
+  assert.match(src, /confirm_payment/);
+  assert.match(src, /p_signature_verified:\s*true/);
+  assert.doesNotMatch(src, /if \(order\.payment_status === "paid"\) return json/);
   assert.ok(!/process\.env\.RAZORPAY_KEY_SECRET/.test(src));
 });
 
