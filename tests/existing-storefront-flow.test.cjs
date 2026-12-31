@@ -79,6 +79,10 @@ test('admin dashboard, inventory and order details are connected to live RPCs', 
   assert.match(orderDetail, /c\.admin\(\)\.linkManualRefund/);
   assert.match(orderDetail, /odRefundLinkForm/);
   assert.match(orderDetail, /odLateReviewForm/);
+  assert.match(orderDetail, /odPaymentRecovery/);
+  assert.match(orderDetail, /c\.admin\(\)\.resetRazorpayOrderCreation/);
+  assert.match(liveBackend, /rpcCall\('admin_reset_razorpay_order_creation'/);
+  assert.match(liveBackend, /razorpay_order_creation_claims\(\*\)/);
   assert.match(orderDetail, /c\.admin\(\)\.addOrderNote/);
   assert.match(liveBackend, /rpcCall\('admin_update_order_status'/);
   assert.match(liveBackend, /rpcCall\('admin_approve_manual_refund'/);
