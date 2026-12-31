@@ -279,4 +279,99 @@ REVOKE ALL ON FUNCTION public.fail_razorpay_order_creation(uuid, uuid, text)
 GRANT EXECUTE ON FUNCTION public.fail_razorpay_order_creation(uuid, uuid, text)
   TO service_role;
 
+
+-- Owner-only recovery after an ambiguous provider/network outcome. The owner
+-- must inspect Razorpay Dashboard first; this RPC never creates or cancels a
+-- provider order and refuses to release a claim if any payment/provider ID exists.
+GRANT SELECT ON TABLE public.razorpay_order_creation_claims TO authenticated;
+DROP POLICY IF EXISTS razorpay_order_creation_claims_admin_read
+  ON public.razorpay_order_creation_claims;
+CREATE POLICY razorpay_order_creation_claims_admin_read
+  ON public.razorpay_order_creation_claims FOR SELECT TO authenticated
+  USING ((SELECT private.is_admin()));
+
+CREATE OR REPLACE FUNCTION public.admin_reset_razorpay_order_creation(
+  p_order_id uuid,
+  p_note text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  o public.orders%rowtype;
+  c public.razorpay_order_creation_claims%rowtype;
+  v_note text := btrim(coalesce(p_note, ''));
+BEGIN
+  IF v_uid IS NULL OR NOT private.is_admin() THEN
+    RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
+  END IF;
+
+  IF char_length(v_note) < 12 OR char_length(v_note) > 300 THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'code', 'RECOVERY_NOTE_REQUIRED',
+      'error', 'Explain that the Razorpay Dashboard was checked and no payment was completed (12–300 characters).'
+    );
+  END IF;
+
+  SELECT * INTO o FROM public.orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'ORDER_NOT_FOUND', 'error', 'Order not found.');
+  END IF;
+
+  SELECT * INTO c
+  FROM public.razorpay_order_creation_claims
+  WHERE order_id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR c.status <> 'creating' THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'NO_STALE_CREATION_CLAIM',
+      'error', 'There is no unresolved payment-creation claim for this order.');
+  END IF;
+
+  IF c.lease_expires_at IS NULL OR c.lease_expires_at > clock_timestamp() THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'CREATION_CLAIM_STILL_ACTIVE',
+      'error', 'The payment-creation safety window has not expired yet.');
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.payments
+    WHERE order_id = p_order_id
+      AND provider = 'razorpay'
+      AND (provider_order_id IS NOT NULL OR status IN ('authorized', 'captured', 'refunded')
+        OR provider_payment_id IS NOT NULL)
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'PAYMENT_RECORD_EXISTS',
+      'error', 'A provider/payment record exists. Do not release this claim; reconcile it first.');
+  END IF;
+
+  UPDATE public.razorpay_order_creation_claims
+     SET status = 'failed',
+         claim_token = NULL,
+         lease_expires_at = NULL,
+         last_error = left('Owner recovery after Dashboard check: ' || v_note, 500)
+   WHERE order_id = p_order_id;
+
+  INSERT INTO public.admin_activity_logs(admin_id, action, entity_type, entity_id, details)
+  VALUES (
+    v_uid, 'payment.order_creation_recovered', 'order', p_order_id::text,
+    jsonb_build_object(
+      'order_number', o.order_number,
+      'note', v_note,
+      'provider_order_absence_checked', true
+    )
+  );
+
+  RETURN jsonb_build_object('ok', true, 'status', 'released_for_retry');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.admin_reset_razorpay_order_creation(uuid, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_reset_razorpay_order_creation(uuid, text)
+  TO authenticated;
+
 COMMIT;
