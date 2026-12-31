@@ -206,21 +206,48 @@ test('checkout keeps cart until payment is confirmed and removes only purchased 
 });
 
 
-test('webhook reconciles late authorization and idempotently refunds captures after expiry', () => {
+test('late captures create an owner review and never trigger an automatic refund', () => {
   const src = fn('razorpay-webhook');
-  const migration = read('supabase/migrations/202612290002_razorpay_failed_session_expiry.sql');
+  const migration = read('supabase/migrations/202612310001_manual_refund_reconciliation.sql');
   assert.match(src, /eventType === "payment\.authorized"/);
-  assert.match(src, /X-Refund-Idempotency/);
+  assert.match(src, /reservationExpired/);
+  assert.match(src, /record_late_payment_capture/);
   assert.match(src, /late_authorization_not_captured/);
   assert.match(src, /provider_auto_refund_expected: true/);
-  const expired = src.slice(src.indexOf('if (orderExpired)'), src.indexOf('} else {', src.indexOf('if (orderExpired)')));
-  const authorized = expired.slice(expired.indexOf('if (payment.status === "authorized")'), expired.indexOf('} else if (payment.status === "captured")'));
-  assert.doesNotMatch(authorized, /\/refund|\/capture/);
-  assert.match(src, /record_late_payment_refund/);
-  assert.match(src, /\/capture/);
-  assert.match(migration, /record_late_payment_refund/);
-  assert.match(migration, /p_provider_order_id text/);
-  assert.match(migration, /provider_order_id = p_provider_order_id/);
+  assert.doesNotMatch(src, /X-Refund-Idempotency/);
+  assert.doesNotMatch(src, /payments\/\$\{encodeURIComponent\(paymentId\)\}\/refund/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.late_payment_reviews/);
+  assert.match(migration, /pending_review/);
+  assert.match(migration, /admin_resolve_late_payment_review/);
+  assert.match(migration, /stock_reserved = true/);
+});
+
+test('manual Razorpay refunds reconcile provider state and cumulative partial refunds', () => {
+  const src = fn('razorpay-webhook');
+  const migration = read('supabase/migrations/202612310001_manual_refund_reconciliation.sql');
+  assert.match(src, /eventType === "refund\.created"/);
+  assert.match(src, /eventType === "refund\.processed"/);
+  assert.match(src, /eventType === "refund\.failed"/);
+  assert.match(src, /apiGetRefund/);
+  assert.match(src, /reconcile_razorpay_refund/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.order_refunds/);
+  assert.match(migration, /status IN \('approved', 'pending', 'processed', 'failed'\)/);
+  assert.match(migration, /v_total_refunded/);
+  assert.match(migration, /partially_refunded/);
+  assert.match(migration, /REFUND_PROVIDER_CONFIRMATION_REQUIRED/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_mark_refund/);
+});
+
+test('payment.failed webhooks re-fetch current Razorpay state before failing an order', () => {
+  const src = fn('razorpay-webhook');
+  const start = src.indexOf('eventType === "payment.failed"');
+  const end = src.indexOf('eventType === "refund.created"', start);
+  const branch = src.slice(start, end);
+  assert.ok(start > 0 && end > start);
+  assert.match(branch, /apiGetPayment\(paymentId\)/);
+  assert.match(branch, /current\.status === "failed"/);
+  assert.match(branch, /current\.status === "captured"/);
+  assert.match(branch, /stale_failure_event_ignored/);
 });
 
 
