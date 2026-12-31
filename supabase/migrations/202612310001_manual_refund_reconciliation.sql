@@ -181,6 +181,11 @@ BEGIN
     RAISE EXCEPTION 'PAYMENT_ORDER_MISMATCH';
   END IF;
 
+  IF p.provider_payment_id IS NOT NULL
+     AND p.provider_payment_id <> p_payment_id THEN
+    RAISE EXCEPTION 'PAYMENT_ID_ALREADY_BOUND';
+  END IF;
+
   PERFORM private.apply_order_status(
     o.id, 'Confirmed', NULL, 'Payment received · ' || p_payment_id
   );
