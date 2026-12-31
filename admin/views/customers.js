@@ -63,12 +63,12 @@ export async function renderCustomers() {
     const email = String(cu.email || '').toLowerCase();
     const mine = (Array.isArray(orders) ? orders : []).filter((o) => (cu.user_id && o.user_id === cu.user_id) || (email && String(o.email || '').toLowerCase() === email))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-    const paid = mine.filter((o) => o.payment_status === 'paid' && !['cancelled', 'refunded'].includes(o.status));
+    const paid = mine.filter((o) => ['paid', 'partially_refunded'].includes(o.payment_status) && !['cancelled', 'returned', 'refunded'].includes(o.status));
     const content = '<dl class="adm-kv" style="margin-bottom:12px">' +
       '<div><dt>Customer</dt><dd><strong>' + esc(cu.full_name || 'Unnamed customer') + '</strong> · ' + esc(cu.email || '—') + (cu.phone ? ' · +91 ' + esc(cu.phone) : '') + '</dd></div>' +
       '<div><dt>Joined</dt><dd>' + esc(formatDateTime(cu.created_at)) + '</dd></div>' +
       '<div><dt>Orders placed</dt><dd>' + mine.length + ' order' + (mine.length === 1 ? '' : 's') + ' · ' + paid.length + ' paid &amp; active</dd></div>' +
-      '<div><dt>Lifetime spend</dt><dd><strong>' + esc(money(cu.total_spent_paise || 0)) + '</strong> <span class="adm-muted">(paid, non-cancelled, non-refunded)</span></dd></div>' +
+      '<div><dt>Lifetime spend</dt><dd><strong>' + esc(money(cu.total_spent_paise || 0)) + '</strong> <span class="adm-muted">(net of processed refunds)</span></dd></div>' +
       '</dl>' +
       (mine.length
         ? '<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col" class="num">Total</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col" class="actions"><span class="sr-only">Open</span></th></tr></thead><tbody>' +
