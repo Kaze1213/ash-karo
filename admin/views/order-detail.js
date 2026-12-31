@@ -376,7 +376,7 @@ export async function renderOrderDetail(orderId) {
         toast(c.errMsg(err), { error: true });
       }
     });
-  }
+  });
 
   /* ------------------------------- notes form ------------------------------ */
   const noteForm = v.querySelector('#odNoteForm');
