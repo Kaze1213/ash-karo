@@ -98,9 +98,9 @@ test('checkout reservation is five minutes and cleanup runs every minute', () =>
 
 test('razorpay-verify validates ownership, Razorpay identity, fresh capture state and late-capture races', () => {
   const src = fn('razorpay-verify');
-  assert.match(src, /hmacHex\(keySecret, rzpOrderId \+ "\\|" \+ rzpPaymentId\)/);
+  assert.ok(src.includes('hmacHex(keySecret, rzpOrderId + "|" + rzpPaymentId)'));
   assert.match(src, /safeEqual\(expected, signature\)/);
-  assert.match(src, /RAZORPAY_API \+ "\\/payments\\/" \+ encodeURIComponent\(rzpPaymentId\)/);
+  assert.ok(src.includes('RAZORPAY_API + "/payments/" + encodeURIComponent(rzpPaymentId)'));
   assert.match(src, /payment\.id !== rzpPaymentId/);
   assert.match(src, /payment\.amount !== order\.total_paise/);
   assert.match(src, /payment\.currency !== "INR"/);
