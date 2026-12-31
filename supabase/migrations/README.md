@@ -33,6 +33,12 @@ Apply the active migrations in timestamp order after reviewing
 9. `202612300001_razorpay_checkout_timeout_alignment.sql`: runs abandoned
    reservation cleanup every minute so unpaid sessions are marked failed promptly
    after the server-side checkout deadline.
+10. `202612310001_manual_refund_reconciliation.sql`: adds owner-approved manual
+    refund records, provider-confirmed partial/full refund reconciliation, and
+    late-captured payment review with an explicit fulfil/refund decision.
+11. `202612310002_razorpay_order_creation_idempotency.sql`: serializes Razorpay
+    order creation for each ASH order, persists provider order IDs transactionally,
+    and fails closed when a provider/network outcome is ambiguous.
 
 The first three compatibility migrations were applied to the existing Supabase
 project. The fourth migration is the homepage settings compatibility repair;
@@ -42,4 +48,4 @@ late-payment handling; the eighth migration fixes its inventory-release reason, 
 aligns reservation cleanup frequency with the shortened checkout timeout. Apply any not-yet-applied migration to the
 existing Supabase project in timestamp order. A successful Vercel build does not
 apply SQL migrations or validate live PostgreSQL/RLS/RPC/payment behaviour.
-Keep these changes isolated until the relevant live tests pass.
+The tenth and eleventh migrations add manual refund reconciliation and idempotent provider-order creation. Apply any not-yet-applied migration to the existing Supabase project in timestamp order only after review. Keep these changes isolated until the relevant live tests pass.
