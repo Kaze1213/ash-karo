@@ -353,7 +353,9 @@ export async function createBackend() {
       if (status === 'shipped') { o.courier_name = courier; o.tracking_number = tracking; o.tracking_url = trackingUrl || null; o.dispatched_at = t; }
       if (status === 'delivered') o.delivered_at = t;
       if (status === 'return_requested') { o.return_requested_at = t; o.return_reason = String(opts.note || '').trim() || o.return_reason || null; }
-      if (['cancelled', 'refund_pending'].includes(status) && o.payment_status === 'paid') { o.payment_status = 'refund_pending'; o.payments.forEach((p) => { if (p.status === 'paid') p.status = 'refund_pending'; }); }
+      // Match production: cancellation never records or initiates a refund.
+      // Keep the captured payment paid until an owner-approved refund is actually
+      // processed and a provider-confirmed event updates the ledger.
       o.status = status;
       addHistory(o, from, status, opts.note || (opts.courier ? `Shipped via ${opts.courier} · Tracking ${opts.tracking}` : null));
       db.activity.unshift({ id: UUID(), admin_id: adminUser.id, action: 'order.status', entity_type: 'order', entity_id: o.id, details: { order_number: o.order_number, from, to: status, note: opts.note || null }, created_at: t });
@@ -404,6 +406,9 @@ export async function createBackend() {
       const t = nowIso();
       if (decision === 'refund') {
         const amount = refundAmountPaise == null ? Number(review.amount_paise) : refundAmountPaise;
+        if (!Number.isInteger(amount) || amount < 1 || amount > Number(review.amount_paise)) {
+          fail('INVALID_AMOUNT', 'Refund amount exceeds the captured late payment.');
+        }
         o.order_refunds ||= [];
         o.order_refunds.push({
           id: UUID(), order_id: o.id, amount_paise: amount, status: 'approved',
