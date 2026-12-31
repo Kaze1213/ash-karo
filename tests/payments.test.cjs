@@ -267,6 +267,7 @@ test('late captures create an owner review and never trigger an automatic refund
   assert.doesNotMatch(src, /payments\/\$\{encodeURIComponent\(paymentId\)\}\/refund/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.late_payment_reviews/);
   assert.match(migration, /pending_review/);
+  assert.match(migration, /signature_verified = coalesce\(\(p_summary -> 'signature_verified'\)/);
   assert.match(migration, /admin_resolve_late_payment_review/);
   assert.match(migration, /stock_reserved = true/);
 });
