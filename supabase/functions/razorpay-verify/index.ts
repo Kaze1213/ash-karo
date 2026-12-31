@@ -12,6 +12,9 @@ Deno.serve(async (req) => {
   const keyId = env("RAZORPAY_KEY_ID");
   const keySecret = env("RAZORPAY_KEY_SECRET");
   if (!keyId || !keySecret) return json({ ok: false, error: "PAYMENT_NOT_CONFIGURED" }, 503);
+  if (keyId.startsWith("rzp_live_") && env("RAZORPAY_LIVE_APPROVED") !== "true") {
+    return json({ ok: false, error: "LIVE_PAYMENTS_NOT_APPROVED" }, 503);
+  }
 
   let body: any;
   try {
