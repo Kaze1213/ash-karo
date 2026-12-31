@@ -287,7 +287,7 @@ BEGIN
     RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
   END IF;
 
-  IF p_decision NOT IN ('fulfil', 'refund') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('fulfil', 'refund') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'INVALID_DECISION',
       'error', 'Choose either fulfil or refund.');
   END IF;
@@ -467,7 +467,8 @@ DECLARE
 BEGIN
   IF p_provider_order_id IS NULL OR btrim(p_provider_order_id) = ''
      OR p_payment_id IS NULL OR btrim(p_payment_id) = ''
-     OR p_amount_paise IS NULL OR p_currency <> 'INR' THEN
+     OR p_amount_paise IS NULL OR p_amount_paise < 1
+     OR p_currency IS DISTINCT FROM 'INR' THEN
     RAISE EXCEPTION 'INVALID_LATE_PAYMENT_DETAILS';
   END IF;
 
@@ -576,7 +577,8 @@ BEGIN
   IF p_refund_id IS NULL OR btrim(p_refund_id) = ''
      OR p_payment_id IS NULL OR btrim(p_payment_id) = ''
      OR p_amount_paise IS NULL OR p_amount_paise < 1
-     OR p_currency <> 'INR'
+     OR p_currency IS DISTINCT FROM 'INR'
+     OR p_provider_status IS NULL
      OR p_provider_status NOT IN ('pending', 'processed', 'failed') THEN
     RAISE EXCEPTION 'INVALID_PROVIDER_REFUND_DETAILS';
   END IF;
