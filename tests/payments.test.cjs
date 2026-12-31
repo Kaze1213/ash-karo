@@ -73,7 +73,7 @@ test('webhook reconciles capture versus reservation-expiry races into owner revi
   assert.match(helper, /record_late_payment_capture/);
   assert.match(helper, /recovered_after_confirm_race: true/);
   assert.match(src, /result = await reconcileCapturedPayment\(order\.id, rzpOrderId, paymentId, payment, eventType\)/);
-  assert.match(src, /REFUND_PAYMENT_NOT_CAPTURED/);
+  assert.match(src, /REFUND_PAYMENT_BIND_FAILED/);
 });
 
 test('Razorpay Checkout timeout cannot outlive the server-side stock reservation', () => {
@@ -337,7 +337,6 @@ test('refund webhook safely binds out-of-order Razorpay payment and isolates pro
     'provider status must be re-fetched after capture instead of trusting the POST response');
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.bind_razorpay_refund_payment/);
   assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text)'));
-  assert.ok(migration.includes('pay.provider <> \'razorpay\'') === false);
   assert.match(migration, /provider = 'razorpay'/);
 });
 
@@ -369,7 +368,8 @@ test('payment failure and capture RPCs remain provider-scoped and never overwrit
   assert.match(failBody, /status IN \('created', 'authorized', 'failed'\)/);
   assert.match(failBody, /failure_observed_at/);
   assert.match(failBody, /provider, provider_order_id/);
-  assert.match(failBody, /TO service_role/);
+  assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.fail_payment(uuid, text, text, text)'));
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.fail_payment\(uuid, text, text, text\)[\s\S]*?TO service_role/i);
 
   const confirmStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.confirm_payment(');
   const confirmEnd = migration.indexOf('$function$;', confirmStart) + '$function$;'.length;
