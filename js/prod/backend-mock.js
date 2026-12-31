@@ -413,9 +413,35 @@ export async function createBackend() {
         review.status = 'refund_approved';
         review.decision = 'refund';
       } else if (decision === 'fulfil') {
+        const lines = Array.isArray(o.order_items) ? o.order_items : [];
+        const needs = new Map();
+        for (const item of lines) {
+          const variantId = String(item.variant_id || '');
+          if (!variantId) fail('VARIANT_MISSING', 'An ordered variant no longer exists.');
+          needs.set(variantId, (needs.get(variantId) || 0) + (Number(item.qty) || 0));
+        }
+        const stockRows = [...needs].map(([variantId, qty]) => {
+          const info = variantInfo(variantId);
+          if (!info) fail('VARIANT_MISSING', 'An ordered variant no longer exists.');
+          if (Number(info.v.stock) < qty) fail('INSUFFICIENT_STOCK', 'Not enough stock is available to fulfil this late payment.');
+          return { variantId, qty, info };
+        });
+        for (const row of stockRows) {
+          row.info.v.stock -= row.qty;
+          row.info.v.updated_at = t;
+          db.movements.unshift({
+            id: UUID(), variant_id: row.variantId, order_id: o.id,
+            delta: -row.qty, movement_type: 'reservation',
+            reason: 'Late payment fulfilment approved', note: note || null, created_at: t
+          });
+        }
+        o.stock_reserved = true;
+        const from = o.status;
+        o.status = 'confirmed';
+        o.payment_status = 'paid';
+        addHistory(o, from, 'confirmed', note || 'Late captured payment approved for fulfilment');
         review.status = 'fulfilled';
         review.decision = 'fulfil';
-        o.status = 'confirmed';
       } else {
         fail('INVALID_DECISION', 'Choose fulfil or refund.');
       }
