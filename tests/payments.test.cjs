@@ -257,7 +257,8 @@ test('late captures create an owner review and never trigger an automatic refund
   assert.match(src, /reservationExpired/);
   assert.match(src, /record_late_payment_capture/);
   assert.match(src, /late_authorization_not_captured/);
-  assert.match(src, /provider_auto_refund_expected: true/);
+  assert.match(src, /PAYMENT_CAPTURE_NOT_CONFIRMED/);
+  assert.doesNotMatch(src, /provider_auto_refund_expected/);
   assert.doesNotMatch(src, /X-Refund-Idempotency/);
   assert.doesNotMatch(src, /payments\/\$\{encodeURIComponent\(paymentId\)\}\/refund/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.late_payment_reviews/);
