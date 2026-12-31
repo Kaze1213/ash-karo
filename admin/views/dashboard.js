@@ -57,9 +57,9 @@ export async function renderOverview() {
   const sc = s.status_counts || {};
   const threshold = Number(s.low_stock_threshold != null ? s.low_stock_threshold : 3);
   const kpis = [
-    kpi('Revenue (paid)', money(s.revenue_paid_paise || 0), (Number(s.paid_orders) || 0) + ' paid order' + (Number(s.paid_orders) === 1 ? '' : 's') + ' · cancelled & refunded excluded', 'accent'),
+    kpi('Revenue (paid)', money(s.revenue_paid_paise || 0), (Number(s.paid_orders) || 0) + ' paid order' + (Number(s.paid_orders) === 1 ? '' : 's') + ' · net of confirmed refunds; cancelled & returned excluded', 'accent'),
     kpi('Average order value', money(s.aov_paise || 0), 'Across paid orders', ''),
-    kpi('Refunds recorded', money(s.refunds_paise || 0), 'Orders marked refunded', ''),
+    kpi('Refunds recorded', money(s.refunds_paise || 0), 'Confirmed refunds, including partial refunds', ''),
     kpi('Orders', String(s.orders_total || 0), (Number(sc.pending) || 0) + ' awaiting payment', ''),
     kpi('Published products', String(s.products_published || 0), (Number(s.products_draft) || 0) + ' drafts · ' + (Number(s.products_archived) || 0) + ' archived', ''),
     kpi('Low stock', String(s.low_stock_count || 0), 'At or below ' + threshold + ' units', Number(s.low_stock_count) > 0 ? 'warn' : 'ok'),
@@ -104,7 +104,7 @@ export async function renderOverview() {
     '<div class="adm-kpis">' + kpis + '</div>' +
     paymentReviewHtml +
     '<div class="adm-grid-2">' +
-      '<div class="adm-card"><div class="adm-card__head"><div><h2>Paid revenue — last 30 days</h2><p>Sum of verified paid orders per day. Cancelled and refunded orders are excluded.</p></div><a class="adm-btn adm-btn--sm" href="#/reports">DETAILED REPORT</a></div>' +
+      '<div class="adm-card"><div class="adm-card__head"><div><h2>Paid revenue — last 30 days</h2><p>Net verified revenue per order date, after confirmed refunds. Cancelled and returned orders are excluded.</p></div><a class="adm-btn adm-btn--sm" href="#/reports">DETAILED REPORT</a></div>' +
         c.barChart(s.sales_series, { valueKey: 'revenue_paise', labelKey: 'day', emptyTitle: 'No paid revenue in the last 30 days', emptyText: 'Verified online payments will be charted here.' }) +
       '</div>' +
       '<div class="adm-card"><div class="adm-card__head"><div><h2>Stock alerts</h2><p>Published variants at or below ' + esc(threshold) + ' units.</p></div><a class="adm-btn adm-btn--sm" href="#/inventory">INVENTORY</a></div>' + alertsHtml + '</div>' +
