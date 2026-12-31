@@ -125,7 +125,8 @@ export async function renderOrderDetail(orderId) {
           : r.status;
         return '<div class="adm-note"><strong>' + money(r.amount_paise || 0) + ' · ' + esc(label) + '</strong>' +
           (r.provider_refund_id ? '<div class="sub">Refund ID <code>' + esc(r.provider_refund_id) + '</code></div>' : '') +
-          (r.approval_status === 'unapproved' ? '<div class="sub">Provider refund detected without a matching ASH approval. Review this record.</div>' : '') +
+          (r.approval_status === 'unapproved' ? '<div class="sub">Provider refund detected without an explicitly linked ASH approval. Owner review required.</div>' : '') +
+          (r.approval_status === 'approved' && !r.provider_refund_id ? '<form class="odRefundLinkForm" data-refund-record-id="' + attr(r.id) + '" style="margin-top:8px"><label for="odRefundProviderId-' + attr(r.id) + '">Razorpay refund ID</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="adm-input" style="max-width:260px" id="odRefundProviderId-' + attr(r.id) + '" name="provider_refund_id" maxlength="100" placeholder="rfnd_XXXXXXXX"><button type="submit" class="adm-btn adm-btn--sm">LINK REFUND ID</button></div><p class="adm-field__hint">Enter the ID shown by Razorpay after you manually create the refund. ASH waits for its verified webhook.</p><p class="adm-field__error" data-err="form" hidden></p></form>' : '') +
           (r.note ? '<div class="sub">' + esc(r.note) + '</div>' : '') +
           '<time datetime="' + attr(r.updated_at || r.created_at || '') + '">' + esc(formatDateTime(r.updated_at || r.created_at)) + '</time></div>';
       }).join('') + '</div>'
@@ -339,6 +340,38 @@ export async function renderOrderDetail(orderId) {
       }
     });
   }
+
+  /* -------------------------- link manual refund IDs ----------------------- */
+  v.querySelectorAll('.odRefundLinkForm').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      c.markError(form, 'form', '');
+      const refundRecordId = form.getAttribute('data-refund-record-id');
+      const providerRefundId = form.elements.provider_refund_id.value.trim();
+      if (!/^rfnd_[A-Za-z0-9]{1,95}$/.test(providerRefundId)) {
+        c.markError(form, 'form', 'Enter a valid Razorpay refund ID beginning with rfnd_.');
+        return;
+      }
+      const ok = await c.confirmModal({
+        title: 'Link Razorpay refund',
+        confirmLabel: 'LINK REFUND ID',
+        message: 'Link ' + providerRefundId + ' to this previously approved refund? ASH will still require Razorpay provider confirmation before marking it processed.'
+      });
+      if (!ok) return;
+      const btn = form.querySelector('button[type="submit"]');
+      c.setBusy(btn, true, 'LINKING…');
+      try {
+        const res = await c.admin().linkManualRefund(refundRecordId, providerRefundId);
+        if (res && res.ok === false) throw new c.ApiError(res.error || 'Could not link the refund ID.', res.code || 'ERROR');
+        toast('Razorpay refund ID linked. Waiting for provider confirmation.');
+        renderOrderDetail(order.id);
+      } catch (err) {
+        c.setBusy(btn, false);
+        c.markError(form, 'form', c.errMsg(err));
+        toast(c.errMsg(err), { error: true });
+      }
+    });
+  });
 
   /* ---------------------------- late payment decision ---------------------- */
   v.querySelectorAll('.odLateReviewForm').forEach((form) => {
