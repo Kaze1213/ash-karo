@@ -546,6 +546,12 @@ export async function createBackend(config) {
           p_order_id: id, p_amount_paise: amountPaise, p_note: note || null
         });
       },
+      async linkManualRefund(refundRecordId, providerRefundId) {
+        return rpcCall('admin_link_manual_refund', {
+          p_refund_record_id: refundRecordId,
+          p_provider_refund_id: providerRefundId
+        });
+      },
       async listLatePaymentReviews() {
         return must(await sb.from('late_payment_reviews').select('*, orders(order_number)')
           .eq('status', 'pending_review')
