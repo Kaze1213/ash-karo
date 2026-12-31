@@ -157,10 +157,10 @@ Deno.serve(async (req) => {
         .eq("id", orderId)
         .maybeSingle();
       if (latestError) throw new Error(latestError.message);
-      const paymentAlreadySettled =
+      const latestPaymentAlreadySettled =
         latest && ["paid", "partially_refunded", "refunded"].includes(latest.payment_status);
       const expiredAfterCapture =
-        latest && !paymentAlreadySettled && (
+        latest && !latestPaymentAlreadySettled && (
           latest.status === "Cancelled" ||
           (Boolean(latest.reservation_expires_at) &&
             Date.parse(latest.reservation_expires_at) <= Date.now())
