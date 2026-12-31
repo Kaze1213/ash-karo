@@ -359,16 +359,77 @@ export async function createBackend() {
       db.activity.unshift({ id: UUID(), admin_id: adminUser.id, action: 'order.status', entity_type: 'order', entity_id: o.id, details: { order_number: o.order_number, from, to: status, note: opts.note || null }, created_at: t });
       refreshOrder(o); persist(); return { ok: true, status, payment_status: o.payment_status };
     },
-    async markRefund(id, amountPaise, reference, note) {
-      const adminUser = requireAdmin(); const o = db.orders.find((x) => x.id === id); if (!o) fail('NOT_FOUND', 'Order not found.');
-      if (!['paid', 'refund_pending'].includes(o.payment_status)) fail('INVALID_STATE', 'Only paid orders can be marked as refunded.');
-      if (!Number.isInteger(amountPaise) || amountPaise < 1 || amountPaise > o.total_paise) fail('INVALID_AMOUNT', 'Refund amount must be between ₹0.01 and the order total.');
-      const ref = String(reference || '').trim(); if (ref.length < 3 || ref.length > 120) fail('INVALID_REFERENCE', 'Enter the Razorpay refund reference (3–120 characters).');
-      const t = nowIso(); const prevStatus = o.status; o.payment_status = 'refunded'; o.status = 'refunded'; o.refund_amount_paise = amountPaise; o.refund_reference = ref; o.refunded_at = t;
-      o.payments.forEach((p) => { if (['paid', 'refund_pending'].includes(p.status)) { p.status = 'refunded'; p.refund_id = ref; p.refund_amount_paise = amountPaise; } });
-      addHistory(o, prevStatus, 'refunded', (note || 'Refund recorded') + ' · ref ' + ref);
-      db.activity.unshift({ id: UUID(), admin_id: adminUser.id, action: 'order.refund', entity_type: 'order', entity_id: o.id, details: { order_number: o.order_number, amount_paise: amountPaise, reference: ref }, created_at: t });
-      refreshOrder(o); persist(); return { ok: true, status: 'refunded', payment_status: 'refunded' };
+    async approveManualRefund(id, amountPaise, note) {
+      const adminUser = requireAdmin();
+      const o = db.orders.find((x) => x.id === id);
+      if (!o) fail('NOT_FOUND', 'Order not found.');
+      if (!['paid', 'partially_refunded', 'refund_pending'].includes(o.payment_status) || !['returned', 'cancelled'].includes(o.status)) {
+        fail('REFUND_NOT_READY', 'Only paid cancelled or returned orders can be approved for a manual refund.');
+      }
+      const rows = Array.isArray(o.order_refunds) ? o.order_refunds : (o.order_refunds = []);
+      const committed = rows.filter((r) => ['approved', 'pending', 'processed'].includes(r.status))
+        .reduce((sum, r) => sum + (Number(r.amount_paise) || 0), 0);
+      if (!Number.isInteger(amountPaise) || amountPaise < 1 || amountPaise > o.total_paise - committed) {
+        fail('INVALID_AMOUNT', 'Refund amount exceeds the remaining refundable balance.');
+      }
+      const t = nowIso();
+      const refund = {
+        id: UUID(), order_id: o.id, amount_paise: amountPaise,
+        status: 'approved', approval_status: 'approved',
+        approved_by: adminUser.id, approved_at: t, note: note || null,
+        created_at: t, updated_at: t
+      };
+      rows.push(refund);
+      db.activity.unshift({
+        id: UUID(), admin_id: adminUser.id, action: 'refund.manual_approved',
+        entity_type: 'order', entity_id: o.id,
+        details: { order_number: o.order_number, amount_paise: amountPaise, money_moved: false },
+        created_at: t
+      });
+      persist();
+      return { ok: true, refund_record_id: refund.id, status: 'approved', amount_paise: amountPaise, money_moved: false };
+    },
+    async listLatePaymentReviews() {
+      requireAdmin();
+      return clone(db.late_payment_reviews || []);
+    },
+    async resolveLatePaymentReview(reviewId, decision, refundAmountPaise, note) {
+      const adminUser = requireAdmin();
+      const reviews = Array.isArray(db.late_payment_reviews) ? db.late_payment_reviews : [];
+      const review = reviews.find((r) => r.id === reviewId);
+      if (!review) fail('NOT_FOUND', 'Late-payment review not found in the mock backend.');
+      if (review.status !== 'pending_review') fail('REVIEW_ALREADY_RESOLVED', 'This review has already been decided.');
+      const o = db.orders.find((x) => x.id === review.order_id);
+      if (!o) fail('NOT_FOUND', 'Order not found.');
+      const t = nowIso();
+      if (decision === 'refund') {
+        const amount = refundAmountPaise == null ? Number(review.amount_paise) : refundAmountPaise;
+        o.order_refunds ||= [];
+        o.order_refunds.push({
+          id: UUID(), order_id: o.id, amount_paise: amount, status: 'approved',
+          approval_status: 'approved', approved_by: adminUser.id, approved_at: t,
+          note: note || null, created_at: t, updated_at: t
+        });
+        review.status = 'refund_approved';
+        review.decision = 'refund';
+      } else if (decision === 'fulfil') {
+        review.status = 'fulfilled';
+        review.decision = 'fulfil';
+        o.status = 'confirmed';
+      } else {
+        fail('INVALID_DECISION', 'Choose fulfil or refund.');
+      }
+      review.decided_by = adminUser.id;
+      review.decided_at = t;
+      review.note = note || null;
+      db.activity.unshift({
+        id: UUID(), admin_id: adminUser.id,
+        action: decision === 'fulfil' ? 'late_payment.fulfilled' : 'late_payment.refund_approved',
+        entity_type: 'order', entity_id: o.id,
+        details: { order_number: o.order_number, decision, money_moved: false }, created_at: t
+      });
+      persist();
+      return { ok: true, decision, status: review.status, money_moved: false };
     },
     async addOrderNote(orderId, note) {
       requireAdmin(); const o = db.orders.find((x) => x.id === orderId); if (!o) fail('NOT_FOUND', 'Order not found.');
