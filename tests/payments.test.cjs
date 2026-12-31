@@ -383,6 +383,7 @@ test('manual refund migration is structurally complete and transaction-safe', ()
 
 test('payment failure and capture RPCs remain provider-scoped and never overwrite captured revenue', () => {
   const migration = read('supabase/migrations/202612310001_manual_refund_reconciliation.sql');
+  const webhook = fn('razorpay-webhook');
   const failStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.fail_payment(');
   const failEnd = migration.indexOf('$function$;', failStart) + '$function$;'.length;
   const failBody = migration.slice(failStart, failEnd);
@@ -390,6 +391,11 @@ test('payment failure and capture RPCs remain provider-scoped and never overwrit
   assert.match(failBody, /provider = 'razorpay'/);
   assert.match(failBody, /status IN \('created', 'authorized', 'failed'\)/);
   assert.match(failBody, /failure_observed_at/);
+  assert.match(failBody, /p\.provider_payment_id <> p_payment_id/);
+  assert.match(failBody, /stale_payment_attempt_ignored/);
+  const failedBranch = webhook.slice(webhook.indexOf('eventType === "payment.failed"'), webhook.indexOf('eventType === "refund.created"'));
+  assert.match(failedBranch, /attempt\.provider_payment_id !== paymentId/);
+  assert.match(failedBranch, /stale_payment_attempt_ignored/);
   assert.match(failBody, /provider, provider_order_id/);
   assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.fail_payment(uuid, text, text, text)'));
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.fail_payment\(uuid, text, text, text\)[\s\S]*?TO service_role/i);
