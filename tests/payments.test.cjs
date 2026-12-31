@@ -336,7 +336,14 @@ test('refund webhook safely binds out-of-order Razorpay payment and isolates pro
   assert.match(src, /payment = await apiGetPayment\(paymentId\)/,
     'provider status must be re-fetched after capture instead of trusting the POST response');
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.bind_razorpay_refund_payment/);
-  assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text)'));
+  assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text, text)'));
+  const binderStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.bind_razorpay_refund_payment(');
+  const binderEnd = migration.indexOf('$function$;', binderStart) + '$function$;'.length;
+  const binder = migration.slice(binderStart, binderEnd);
+  assert.match(binder, /p_provider_status text/);
+  assert.match(binder, /record_late_payment_capture/);
+  assert.match(binder, /confirm_payment/);
+  assert.match(binder, /p_provider_status IS NULL/);
   assert.match(migration, /provider = 'razorpay'/);
 });
 
