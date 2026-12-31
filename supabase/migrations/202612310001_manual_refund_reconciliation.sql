@@ -252,6 +252,12 @@ BEGIN
   FOR UPDATE;
 
   IF FOUND THEN
+    IF p.provider_payment_id IS NOT NULL
+       AND nullif(p_payment_id, '') IS NOT NULL
+       AND p.provider_payment_id <> p_payment_id THEN
+      RETURN jsonb_build_object('ok', true, 'stale_payment_attempt_ignored', true);
+    END IF;
+
     UPDATE public.payments
        SET status = 'failed',
            provider_payment_id = coalesce(nullif(p_payment_id, ''), provider_payment_id),
