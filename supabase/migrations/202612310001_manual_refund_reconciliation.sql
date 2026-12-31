@@ -97,6 +97,110 @@ CREATE TRIGGER late_payment_reviews_set_updated_at
   BEFORE UPDATE ON public.late_payment_reviews
   FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
+CREATE OR REPLACE FUNCTION public.confirm_payment(
+  p_order_id uuid,
+  p_provider_order_id text,
+  p_payment_id text,
+  p_amount_paise integer,
+  p_signature_verified boolean,
+  p_summary jsonb DEFAULT NULL,
+  p_source text DEFAULT 'verify'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  o public.orders%rowtype;
+  p public.payments%rowtype;
+BEGIN
+  SELECT * INTO o
+  FROM public.orders
+  WHERE id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ORDER_NOT_FOUND';
+  END IF;
+
+  -- Delayed or duplicate capture callbacks after a partial/full refund must
+  -- remain idempotent and must not try to resurrect the order.
+  IF o.payment_status IN ('paid', 'partially_refunded', 'refunded') THEN
+    SELECT * INTO p
+    FROM public.payments
+    WHERE order_id = o.id
+      AND provider_order_id = p_provider_order_id
+      AND provider_payment_id = p_payment_id
+      AND status IN ('captured', 'refunded')
+    ORDER BY created_at DESC
+    LIMIT 1
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'PAYMENT_ORDER_MISMATCH';
+    END IF;
+
+    RETURN jsonb_build_object(
+      'ok', true,
+      'already_processed', true,
+      'order_status', lower(o.status::text),
+      'payment_status', o.payment_status
+    );
+  END IF;
+
+  IF o.status <> 'Pending' OR o.payment_status <> 'pending' THEN
+    RAISE EXCEPTION 'NOT_PAYABLE';
+  END IF;
+
+  IF o.reservation_expires_at IS NOT NULL
+     AND o.reservation_expires_at < now() THEN
+    RAISE EXCEPTION 'RESERVATION_EXPIRED';
+  END IF;
+
+  IF p_amount_paise IS DISTINCT FROM o.total_paise THEN
+    RAISE EXCEPTION 'PAYMENT_AMOUNT_MISMATCH';
+  END IF;
+
+  SELECT * INTO p
+  FROM public.payments
+  WHERE order_id = o.id
+    AND provider_order_id = p_provider_order_id
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'PAYMENT_ORDER_MISMATCH';
+  END IF;
+
+  PERFORM private.apply_order_status(
+    o.id, 'Confirmed', NULL, 'Payment received · ' || p_payment_id
+  );
+
+  UPDATE public.orders
+     SET payment_status = 'paid',
+         reservation_expires_at = NULL
+   WHERE id = o.id;
+
+  UPDATE public.payments
+     SET provider_payment_id = p_payment_id,
+         status = 'captured',
+         signature_verified = coalesce(p_signature_verified, false),
+         method = nullif(p_summary ->> 'method', ''),
+         raw = coalesce(raw, '{}'::jsonb) || coalesce(p_summary, '{}'::jsonb)
+           || jsonb_build_object('payment_source', p_source),
+         updated_at = now()
+   WHERE id = p.id;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'order_status', 'confirmed',
+    'payment_status', 'paid'
+  );
+END;
+$function$;
+
 -- Replace the legacy RPC with a server-confirmed refund reconciliation path.
 -- The old client RPC is deliberately disabled; it must never mark money refunded.
 REVOKE ALL ON FUNCTION public.admin_mark_refund(uuid, integer, text, text)
@@ -660,7 +764,14 @@ BEGIN
 
   UPDATE public.orders
      SET refund_amount_paise = v_total_refunded::integer,
-         refund_reference = p_refund_id,
+         refund_reference = (
+           SELECT pr.provider_refund_id
+           FROM public.order_refunds pr
+           WHERE pr.payment_id = pay.id
+             AND pr.status = 'processed'
+           ORDER BY pr.processed_at DESC NULLS LAST, pr.created_at DESC
+           LIMIT 1
+         ),
          payment_status = CASE
            WHEN v_total_refunded >= pay.amount_paise THEN 'refunded'
            WHEN v_total_refunded > 0 THEN 'partially_refunded'
