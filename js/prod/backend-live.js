@@ -522,9 +522,9 @@ export async function createBackend(config) {
       },
       async listOrders() {
         let result = await sb.from('orders')
-          .select('*, order_items(*), payments(*), order_notes(*), order_status_history(*), order_refunds(*), late_payment_reviews(*)')
+          .select('*, order_items(*), payments(*), order_notes(*), order_status_history(*), order_refunds(*), late_payment_reviews(*), razorpay_order_creation_claims(*)')
           .order('created_at', { ascending: false }).limit(500);
-        if (result.error && /order_refunds|late_payment_reviews/i.test(result.error.message || '')) {
+        if (result.error && /order_refunds|late_payment_reviews|razorpay_order_creation_claims/i.test(result.error.message || '')) {
           // Keep the current admin order list usable on an existing Supabase
           // project until the additive refund migration is applied.
           result = await sb.from('orders')
@@ -563,6 +563,12 @@ export async function createBackend(config) {
           p_decision: decision,
           p_refund_amount_paise: refundAmountPaise == null ? null : refundAmountPaise,
           p_note: note || null
+        });
+      },
+      async resetRazorpayOrderCreation(id, note) {
+        return rpcCall('admin_reset_razorpay_order_creation', {
+          p_order_id: id,
+          p_note: note
         });
       },
       async addOrderNote(orderId, note) {
