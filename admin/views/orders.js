@@ -13,7 +13,7 @@ export async function renderOrders() {
   const list = Array.isArray(orders) ? orders : [];
   const filter = { q: '', status: '', pay: '' };
 
-  const html = c.sectionHead('Orders', 'Every order placed on the storefront with its real payment state. Open an order to confirm, pack, ship, cancel, record refunds and add notes.') +
+  const html = c.sectionHead('Orders', 'Every order placed on the storefront with its real payment state. Open an order to confirm, pack, ship, cancel, approve manual refunds and add notes.') +
     c.mockNotice() +
     '<div class="adm-card">' +
       '<div class="adm-toolbar">' +
@@ -59,7 +59,7 @@ export async function renderOrders() {
           '<td style="white-space:nowrap">' + esc(formatDateTime(o.created_at)) + '</td>' +
           '<td><strong>' + esc(o.full_name || '—') + '</strong><span class="sub">' + esc(o.email || '') + (o.phone ? ' · ' + esc(o.phone) : '') + '</span></td>' +
           '<td class="num">' + units + '<span class="sub">' + items.length + ' line' + (items.length === 1 ? '' : 's') + '</span></td>' +
-          '<td class="num"><strong>' + money(o.total_paise || 0) + '</strong>' + (o.payment_status === 'refunded' && o.refund_amount_paise ? '<span class="sub">Refunded ' + money(o.refund_amount_paise) + '</span>' : '') + '</td>' +
+          '<td class="num"><strong>' + money(o.total_paise || 0) + '</strong>' + (['refunded', 'partially_refunded'].includes(o.payment_status) && o.refund_amount_paise ? '<span class="sub">Refunded ' + money(o.refund_amount_paise) + '</span>' : '') + '</td>' +
           '<td>' + c.orderBadge(o.status) + '</td>' +
           '<td>' + c.payBadge(o.payment_status) + '</td>' +
           '<td class="actions"><a class="adm-btn adm-btn--sm" href="#/orders/' + attr(o.id) + '">OPEN</a></td>' +
