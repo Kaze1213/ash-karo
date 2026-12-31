@@ -391,6 +391,27 @@ export async function createBackend() {
       persist();
       return { ok: true, refund_record_id: refund.id, status: 'approved', amount_paise: amountPaise, money_moved: false };
     },
+    async linkManualRefund(refundRecordId, providerRefundId) {
+      const adminUser = requireAdmin();
+      const id = String(providerRefundId || '').trim();
+      if (!/^rfnd_[A-Za-z0-9]{1,95}$/.test(id)) fail('INVALID_REFUND_ID', 'Enter a valid Razorpay refund ID beginning with rfnd_.');
+      const order = db.orders.find((o) => (o.order_refunds || []).some((r) => r.id === refundRecordId));
+      if (!order) fail('NOT_FOUND', 'Refund approval not found.');
+      const refund = order.order_refunds.find((r) => r.id === refundRecordId);
+      if (refund.approval_status !== 'approved') fail('REFUND_NOT_APPROVED', 'Only an owner-approved refund can be linked.');
+      if (refund.provider_refund_id && refund.provider_refund_id !== id) fail('REFUND_ALREADY_LINKED', 'This approval is already linked to another refund ID.');
+      const duplicate = db.orders.some((o) => (o.order_refunds || []).some((r) => r.id !== refundRecordId && r.provider_refund_id === id));
+      if (duplicate) fail('REFUND_IDENTITY_MISMATCH', 'This Razorpay refund ID is already linked.');
+      refund.provider_refund_id = id;
+      refund.updated_at = nowIso();
+      db.activity.unshift({
+        id: UUID(), admin_id: adminUser.id, action: 'refund.manual_linked',
+        entity_type: 'order', entity_id: order.id,
+        details: { refund_record_id: refundRecordId, provider_refund_id: id }, created_at: nowIso()
+      });
+      persist();
+      return { ok: true, refund_record_id: refundRecordId, provider_refund_id: id, status: refund.status };
+    },
     async listLatePaymentReviews() {
       requireAdmin();
       return clone(db.late_payment_reviews || []);
