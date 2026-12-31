@@ -785,8 +785,8 @@ begin
   if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
 
   select count(*)::integer,
-         count(*) filter (where payment_status = 'paid' and status not in ('Cancelled','Returned','Refunded'))::integer,
-         coalesce(sum(total_paise) filter (where payment_status = 'paid' and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
+         count(*) filter (where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer,
+         coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter (where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
          coalesce(sum(refund_amount_paise),0)::bigint
     into v_orders, v_paid_orders, v_revenue, v_refunds
   from public.orders;
@@ -834,8 +834,8 @@ begin
   left join (
     select (created_at at time zone 'Asia/Kolkata')::date as day,
       count(*)::integer as orders,
-      count(*) filter(where payment_status='paid' and status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
-      coalesce(sum(total_paise) filter(where payment_status='paid' and status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
+      count(*) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
+      coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
     from public.orders
     where (created_at at time zone 'Asia/Kolkata')::date >= (now() at time zone 'Asia/Kolkata')::date - 29
     group by 1
@@ -905,8 +905,8 @@ begin
       else (o.created_at at time zone 'Asia/Kolkata')::date
     end as bucket,
     count(*)::integer as orders,
-    count(*) filter(where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
-    coalesce(sum(o.total_paise) filter(where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
+    count(*) filter(where o.payment_status IN ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
+    coalesce(sum(greatest(o.total_paise - coalesce(o.refund_amount_paise,0),0)) filter(where o.payment_status IN ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
     from public.orders o
     where (o.created_at at time zone 'Asia/Kolkata')::date between p_from and p_to
     group by 1 order by 1
@@ -923,8 +923,8 @@ begin
 
   select jsonb_build_object(
     'orders',count(*)::integer,
-    'paid_orders',count(*) filter(where payment_status='paid' and status not in ('Cancelled','Returned','Refunded'))::integer,
-    'revenue_paise',coalesce(sum(total_paise) filter(where payment_status='paid' and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
+    'paid_orders',count(*) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer,
+    'revenue_paise',coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
     'refunds_paise',coalesce((select sum(r.amount_paise) from public.order_refunds r where r.status = 'processed' and (r.processed_at at time zone 'Asia/Kolkata')::date between p_from and p_to),0)::bigint
   ) into v_totals from public.orders
   where (created_at at time zone 'Asia/Kolkata')::date between p_from and p_to;
