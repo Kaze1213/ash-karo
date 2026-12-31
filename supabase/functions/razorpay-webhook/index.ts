@@ -402,27 +402,23 @@ Deno.serve(async (req) => {
         throw new Error("REFUND_PAYMENT_ID_MISMATCH");
       }
 
-      const alreadyBound =
-        attempt.provider_payment_id === paymentId &&
-        (attempt.status === "captured" || attempt.status === "refunded");
-      if (!alreadyBound) {
-        // Refund webhooks can arrive before payment.captured, including when
-        // the provider already reports a fully-refunded payment. Bind the real
-        // provider payment ID without falsely creating a late-capture review.
-        const { data: bound, error: bindError } = await admin.rpc(
-          "bind_razorpay_refund_payment",
-          {
-            p_order_id: attempt.order_id,
-            p_provider_order_id: rzpOrderId,
-            p_payment_id: paymentId,
-            p_payment_total_paise: Number(currentPayment.amount),
-            p_currency: currentPayment.currency,
-            p_provider_status: currentPayment.status,
-          },
-        );
-        if (bindError) throw new Error(bindError.message);
-        if (!bound?.ok) throw new Error(bound?.code || "REFUND_PAYMENT_BIND_FAILED");
-      }
+      // Always run the idempotent binder: an existing payment ID does not
+      // prove that the ASH order transition or late-payment review committed.
+      // Captured payments are confirmed/reviewed; already-refunded payments
+      // flow directly into provider refund reconciliation without a fake review.
+      const { data: bound, error: bindError } = await admin.rpc(
+        "bind_razorpay_refund_payment",
+        {
+          p_order_id: attempt.order_id,
+          p_provider_order_id: rzpOrderId,
+          p_payment_id: paymentId,
+          p_payment_total_paise: Number(currentPayment.amount),
+          p_currency: currentPayment.currency,
+          p_provider_status: currentPayment.status,
+        },
+      );
+      if (bindError) throw new Error(bindError.message);
+      if (!bound?.ok) throw new Error(bound?.code || "REFUND_PAYMENT_BIND_FAILED");
 
       const { data: reconciled, error: reconcileError } = await admin.rpc(
         "reconcile_razorpay_refund",
