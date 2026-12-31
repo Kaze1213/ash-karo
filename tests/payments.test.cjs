@@ -37,6 +37,37 @@ test('razorpay-create never trusts a client amount and guards live keys', () => 
   assert.ok(!returned.includes('keySecret'), 'response payload must not include the key secret');
 });
 
+test('razorpay-create serializes provider order creation and never opens checkout before DB persistence', () => {
+  const src = fn('razorpay-create');
+  const migration = read('supabase/migrations/202612310002_razorpay_order_creation_idempotency.sql');
+  assert.match(src, /claim_razorpay_order_creation/);
+  assert.match(src, /complete_razorpay_order_creation/);
+  assert.match(src, /fail_razorpay_order_creation/);
+  assert.match(src, /PAYMENT_ORDER_PERSISTENCE_FAILED/);
+  assert.match(src, /ORDER_CREATION_RECOVERY_REQUIRED/);
+  assert.match(src, /completed\.checkout_ready !== true/);
+  assert.doesNotMatch(src, /await admin\.from\("payments"\)\.update/);
+  assert.match(migration, /SELECT \* INTO o[\s\S]*?FOR UPDATE/);
+  assert.match(migration, /ORDER_CREATION_IN_PROGRESS/);
+  assert.match(migration, /ORDER_CREATION_RECOVERY_REQUIRED/);
+  assert.match(migration, /provider_order_id text UNIQUE/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.claim_razorpay_order_creation\(uuid, uuid, integer\)[\s\S]*?TO service_role/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.complete_razorpay_order_creation\(uuid, uuid, text\)[\s\S]*?TO service_role/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.fail_razorpay_order_creation\(uuid, uuid, text\)[\s\S]*?TO service_role/i);
+});
+
+test('webhook reconciles capture versus reservation-expiry races into owner review', () => {
+  const src = fn('razorpay-webhook');
+  const helper = src.slice(src.indexOf('const reconcileCapturedPayment'), src.indexOf('if (eventType === "payment.captured"'));
+  assert.match(helper, /confirm_payment/);
+  assert.match(helper, /latestError/);
+  assert.match(helper, /expiredAfterCapture/);
+  assert.match(helper, /record_late_payment_capture/);
+  assert.match(helper, /recovered_after_confirm_race: true/);
+  assert.match(src, /result = await reconcileCapturedPayment\(order\.id, rzpOrderId, paymentId, payment, eventType\)/);
+  assert.match(src, /REFUND_PAYMENT_NOT_CAPTURED/);
+});
+
 test('Razorpay Checkout timeout cannot outlive the server-side stock reservation', () => {
   const create = fn('razorpay-create');
   const pay = read('js/prod/pay.js');
@@ -261,7 +292,7 @@ test('manual refund RPC permissions separate owner approval from provider reconc
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.record_late_payment_capture\(uuid, text, text, integer, text, jsonb\)[\s\S]*?TO service_role/i);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.reconcile_razorpay_refund\(text, text, integer, text, text, jsonb\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.reconcile_razorpay_refund\(text, text, integer, text, text, jsonb\)[\s\S]*?TO service_role/i);
-  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.admin_link_manual_refund\(uuid, text\)/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.admin_link_manual_refund\([\s\S]*?p_refund_record_id uuid,[\s\S]*?p_provider_refund_id text/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_link_manual_refund\(uuid, text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_link_manual_refund\(uuid, text\)[\s\S]*?TO authenticated/i);
   assert.match(migration, /Never infer approval from an equal amount/);
