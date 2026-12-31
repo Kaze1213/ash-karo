@@ -215,8 +215,8 @@ test('migrations are ordered, additive and contain no destructive statements', (
     // inside SECURITY DEFINER function bodies are runtime logic and are not matched
     // here because they are indented inside `as $$ ... $$` blocks.)
     const withoutFunctionBodies = txt
-      .replace(/as \$function\$[\s\S]*?\$function\$;/g, '')
-      .replace(/as \$\$[\s\S]*?\$\$;/g, '');
+      .replace(/as \$function\$[\s\S]*?\$function\$;/gi, '')
+      .replace(/as \$\$[\s\S]*?\$\$;/gi, '');
     const topLevelDelete = withoutFunctionBodies.match(/^\s*delete\s+from\s+public\./im);
     assert.equal(topLevelDelete, null, 'migration-time data deletion in ' + f);
   }
