@@ -854,7 +854,7 @@ begin
   from (
     select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
     from public.order_items oi join public.orders o on o.id=oi.order_id
-    where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded')
+    where o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')
     group by oi.product_name order by units desc limit 10
   ) x;
 
@@ -947,7 +947,7 @@ begin
   from (
     select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
     from public.order_items oi join public.orders o on o.id=oi.order_id
-    where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded')
+    where o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')
       and (o.created_at at time zone 'Asia/Kolkata')::date between p_from and p_to
     group by oi.product_name order by units desc limit 50
   ) x;
@@ -1179,7 +1179,7 @@ begin
   from (
     select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
     from public.order_items oi join public.orders o on o.id=oi.order_id
-    where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded')
+    where o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')
     group by oi.product_name order by units desc limit 10
   ) x;
 
@@ -1272,7 +1272,7 @@ begin
   from (
     select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
     from public.order_items oi join public.orders o on o.id=oi.order_id
-    where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded')
+    where o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')
       and (o.created_at at time zone 'Asia/Kolkata')::date between p_from and p_to
     group by oi.product_name order by units desc limit 50
   ) x;
