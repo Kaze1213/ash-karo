@@ -753,6 +753,34 @@ GRANT EXECUTE ON FUNCTION public.reconcile_razorpay_refund(text, text, integer, 
 GRANT INSERT ON TABLE public.admin_activity_logs TO service_role;
 
 
+-- Customer lifetime spend is net of provider-confirmed partial/full refunds.
+create or replace function public.admin_list_customers(p_search text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_rows jsonb;
+  v_search text := nullif(lower(btrim(coalesce(p_search, ''))), '');
+begin
+  if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb) into v_rows
+  from (
+    select p.id as user_id, p.email, p.full_name, p.phone, p.created_at,
+      (select count(*)::integer from public.orders o where o.user_id = p.id) as order_count,
+      (select coalesce(sum(greatest(o.total_paise - coalesce(o.refund_amount_paise,0),0)),0)::bigint from public.orders o
+       where o.user_id = p.id and o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')) as total_spent_paise,
+      (select max(o.created_at) from public.orders o where o.user_id = p.id) as last_order_at
+    from public.profiles p
+    where v_search is null or lower(coalesce(p.full_name,'') || ' ' || coalesce(p.email,'') || ' ' || coalesce(p.phone,'')) like '%' || v_search || '%'
+    order by p.created_at desc limit 500
+  ) x;
+  return jsonb_build_object('ok', true, 'customers', v_rows);
+end;
+$function$;
+
+
 -- Keep reporting aligned with partial/full refunds. Returned orders are not
 -- recognised as sales while a return/refund is being resolved; refund reports
 -- sum individual provider-processed ledger entries by their actual processing date.
