@@ -108,10 +108,12 @@ Deno.serve(async (req) => {
         throw new Error("PAYMENT_MISMATCH");
       }
 
-      const expiredNow =
+      const paymentAlreadySettled = ["paid", "partially_refunded", "refunded"].includes(order.payment_status);
+      const expiredNow = !paymentAlreadySettled && (
         order.status === "Cancelled" ||
         (Boolean(order.reservation_expires_at) &&
-          Date.parse(order.reservation_expires_at) <= Date.now());
+          Date.parse(order.reservation_expires_at) <= Date.now())
+      );
 
       if (expiredNow) {
         const { data, error } = await admin.rpc("record_late_payment_capture", {
@@ -223,10 +225,12 @@ Deno.serve(async (req) => {
           const reservationExpired =
             Boolean(order.reservation_expires_at) &&
             Date.parse(order.reservation_expires_at) <= Date.now();
-          const orderExpired =
+          const paymentAlreadySettled = ["paid", "partially_refunded", "refunded"].includes(order.payment_status);
+          const orderExpired = !paymentAlreadySettled && (
             order.status === "Cancelled" ||
             order.payment_status === "failed" ||
-            reservationExpired;
+            reservationExpired
+          );
           if (orderExpired) {
             if (payment.status === "authorized") {
               // Never capture an authorization after the ASH reservation expires.
@@ -410,6 +414,7 @@ Deno.serve(async (req) => {
             p_payment_id: paymentId,
             p_payment_total_paise: Number(currentPayment.amount),
             p_currency: currentPayment.currency,
+            p_provider_status: currentPayment.status,
           },
         );
         if (bindError) throw new Error(bindError.message);
