@@ -624,44 +624,24 @@ BEGIN
      WHERE id = r.id;
     v_approval_status := r.approval_status;
   ELSE
-    SELECT * INTO r
-    FROM public.order_refunds
-    WHERE payment_id = pay.id
-      AND provider_refund_id IS NULL
-      AND status = 'approved'
-      AND amount_paise = p_amount_paise
-    ORDER BY created_at
-    LIMIT 1
-    FOR UPDATE SKIP LOCKED;
-
-    IF FOUND THEN
-      UPDATE public.order_refunds
-         SET provider_refund_id = p_refund_id,
-             status = v_status,
-             provider_created_at = now(),
-             processed_at = CASE WHEN v_status = 'processed' THEN now() ELSE NULL END,
-             failed_at = CASE WHEN v_status = 'failed' THEN now() ELSE NULL END,
-             raw = coalesce(raw, '{}'::jsonb) || coalesce(p_raw, '{}'::jsonb)
-       WHERE id = r.id;
-      v_approval_status := r.approval_status;
-    ELSE
-      INSERT INTO public.order_refunds(
-        order_id, payment_id, provider_refund_id, provider_payment_id,
-        amount_paise, currency, status, approval_status,
-        provider_created_at, processed_at, failed_at, note, raw
-      )
-      VALUES (
-        o.id, pay.id, p_refund_id, p_payment_id,
-        p_amount_paise, p_currency, v_status, 'unapproved',
-        now(),
-        CASE WHEN v_status = 'processed' THEN now() ELSE NULL END,
-        CASE WHEN v_status = 'failed' THEN now() ELSE NULL END,
-        'Provider refund observed without a matching ASH approval record.',
-        coalesce(p_raw, '{}'::jsonb)
-      )
-      RETURNING * INTO r;
-      v_approval_status := 'unapproved';
-    END IF;
+    -- Never infer approval from an equal amount. The owner must explicitly link
+    -- the Razorpay refund ID to a previously approved ASH refund record.
+    INSERT INTO public.order_refunds(
+      order_id, payment_id, provider_refund_id, provider_payment_id,
+      amount_paise, currency, status, approval_status,
+      provider_created_at, processed_at, failed_at, note, raw
+    )
+    VALUES (
+      o.id, pay.id, p_refund_id, p_payment_id,
+      p_amount_paise, p_currency, v_status, 'unapproved',
+      now(),
+      CASE WHEN v_status = 'processed' THEN now() ELSE NULL END,
+      CASE WHEN v_status = 'failed' THEN now() ELSE NULL END,
+      'Provider refund observed without an explicitly linked ASH approval record.',
+      coalesce(p_raw, '{}'::jsonb)
+    )
+    RETURNING * INTO r;
+    v_approval_status := 'unapproved';
   END IF;
 
   SELECT coalesce(sum(amount_paise), 0)
@@ -724,6 +704,354 @@ BEGIN
       ELSE 'paid'
     END,
     'approval_status', v_approval_status
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_link_manual_refund(
+  p_refund_record_id uuid,
+  p_provider_refund_id text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  approved_refund public.order_refunds%rowtype;
+  observed_refund public.order_refunds%rowtype;
+  v_refund_id text := btrim(coalesce(p_provider_refund_id, ''));
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.is_admin() THEN
+    RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
+  END IF;
+
+  IF v_refund_id !~ '^rfnd_[A-Za-z0-9]+
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_approve_manual_refund(uuid, integer, text)
+  TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_link_manual_refund(uuid, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_link_manual_refund(uuid, text)
+  TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_resolve_late_payment_review(uuid, text, integer, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_resolve_late_payment_review(uuid, text, integer, text)
+  TO authenticated;
+
+REVOKE ALL ON FUNCTION public.record_late_payment_capture(uuid, text, text, integer, text, jsonb)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.record_late_payment_capture(uuid, text, text, integer, text, jsonb)
+  TO service_role;
+
+REVOKE ALL ON FUNCTION public.reconcile_razorpay_refund(text, text, integer, text, text, jsonb)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.reconcile_razorpay_refund(text, text, integer, text, text, jsonb)
+  TO service_role;
+
+-- Service role needs to log provider-side discrepancies; browser roles retain
+-- only the existing admin-activity policies and grants.
+GRANT INSERT ON TABLE public.admin_activity_logs TO service_role;
+
+
+-- Customer lifetime spend is net of provider-confirmed partial/full refunds.
+create or replace function public.admin_list_customers(p_search text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_rows jsonb;
+  v_search text := nullif(lower(btrim(coalesce(p_search, ''))), '');
+begin
+  if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb) into v_rows
+  from (
+    select p.id as user_id, p.email, p.full_name, p.phone, p.created_at,
+      (select count(*)::integer from public.orders o where o.user_id = p.id) as order_count,
+      (select coalesce(sum(greatest(o.total_paise - coalesce(o.refund_amount_paise,0),0)),0)::bigint from public.orders o
+       where o.user_id = p.id and o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')) as total_spent_paise,
+      (select max(o.created_at) from public.orders o where o.user_id = p.id) as last_order_at
+    from public.profiles p
+    where v_search is null or lower(coalesce(p.full_name,'') || ' ' || coalesce(p.email,'') || ' ' || coalesce(p.phone,'')) like '%' || v_search || '%'
+    order by p.created_at desc limit 500
+  ) x;
+  return jsonb_build_object('ok', true, 'customers', v_rows);
+end;
+$function$;
+
+
+-- Keep reporting aligned with partial/full refunds. Returned orders are not
+-- recognised as sales while a return/refund is being resolved; refund reports
+-- sum individual provider-processed ledger entries by their actual processing date.
+create or replace function public.admin_dashboard_stats()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_paid_orders integer := 0;
+  v_revenue bigint := 0;
+  v_refunds bigint := 0;
+  v_orders integer := 0;
+  v_products_published integer := 0;
+  v_products_draft integer := 0;
+  v_products_archived integer := 0;
+  v_customers integer := 0;
+  v_low integer := 0;
+  v_out integer := 0;
+  v_threshold integer := 3;
+  v_status jsonb := '{}'::jsonb;
+  v_recent jsonb := '[]'::jsonb;
+  v_best jsonb := '[]'::jsonb;
+  v_series jsonb := '[]'::jsonb;
+  v_low_rows jsonb := '[]'::jsonb;
+  v_out_rows jsonb := '[]'::jsonb;
+  v_activity jsonb := '[]'::jsonb;
+begin
+  if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
+
+  select count(*)::integer,
+         count(*) filter (where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer,
+         coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter (where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
+         coalesce(sum(refund_amount_paise),0)::bigint
+    into v_orders, v_paid_orders, v_revenue, v_refunds
+  from public.orders;
+  select count(*)::integer into v_products_published from public.products where status='published';
+  select count(*)::integer into v_products_draft from public.products where status='draft';
+  select count(*)::integer into v_products_archived from public.products where status='archived';
+  select count(*)::integer into v_customers from public.profiles;
+  select coalesce(nullif(s.value #>> '{}','')::integer,3) into v_threshold
+    from public.site_settings s where s.key='ops.low_stock_threshold';
+
+  select coalesce(jsonb_object_agg(lower(x.status::text), x.n), '{}'::jsonb)
+    into v_status
+  from (select status, count(*)::integer as n from public.orders group by status) x;
+
+  select count(*)::integer into v_low
+  from public.product_variants v join public.products p on p.id=v.product_id
+  join public.inventory i on i.variant_id=v.id
+  where v.is_active and p.status='published' and i.quantity > 0 and i.quantity <= coalesce(v_threshold,3);
+  select count(*)::integer into v_out
+  from public.product_variants v join public.products p on p.id=v.product_id
+  join public.inventory i on i.variant_id=v.id
+  where v.is_active and p.status='published' and i.quantity <= 0;
+
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc),'[]'::jsonb)
+    into v_recent
+  from (
+    select id, order_number, created_at, customer_name as full_name, customer_email as email,
+           customer_phone as phone, total_paise, lower(status::text) as status, payment_status
+    from public.orders order by created_at desc limit 10
+  ) x;
+
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.units desc),'[]'::jsonb)
+    into v_best
+  from (
+    select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
+    from public.order_items oi join public.orders o on o.id=oi.order_id
+    where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded')
+    group by oi.product_name order by units desc limit 10
+  ) x;
+
+  select coalesce(jsonb_agg(jsonb_build_object('day',d.day,'orders',coalesce(x.orders,0),'paid_orders',coalesce(x.paid_orders,0),'revenue_paise',coalesce(x.revenue_paise,0)) order by d.day),'[]'::jsonb)
+    into v_series
+  from generate_series((now() at time zone 'Asia/Kolkata')::date - 29,
+                       (now() at time zone 'Asia/Kolkata')::date, interval '1 day') d(day)
+  left join (
+    select (created_at at time zone 'Asia/Kolkata')::date as day,
+      count(*)::integer as orders,
+      count(*) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
+      coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
+    from public.orders
+    where (created_at at time zone 'Asia/Kolkata')::date >= (now() at time zone 'Asia/Kolkata')::date - 29
+    group by 1
+  ) x on x.day=d.day;
+
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.stock),'[]'::jsonb) into v_low_rows
+  from (
+    select p.name as product_name, v.sku, v.size, v.color, i.quantity as stock
+    from public.product_variants v join public.products p on p.id=v.product_id
+    join public.inventory i on i.variant_id=v.id
+    where v.is_active and p.status='published' and i.quantity > 0 and i.quantity <= coalesce(v_threshold,3)
+    order by i.quantity limit 20
+  ) x;
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.product_name),'[]'::jsonb) into v_out_rows
+  from (
+    select p.name as product_name, v.sku, v.size, v.color, i.quantity as stock
+    from public.product_variants v join public.products p on p.id=v.product_id
+    join public.inventory i on i.variant_id=v.id
+    where v.is_active and p.status='published' and i.quantity <= 0
+    order by p.name limit 20
+  ) x;
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc),'[]'::jsonb) into v_activity
+  from (
+    select l.* from public.admin_activity_logs l order by l.created_at desc limit 12
+  ) x;
+
+  return jsonb_build_object(
+    'ok',true,
+    'orders_total',v_orders,'paid_orders',v_paid_orders,'revenue_paid_paise',v_revenue,
+    'aov_paise',case when v_paid_orders>0 then floor(v_revenue/v_paid_orders) else 0 end,
+    'refunds_paise',v_refunds,'products_published',v_products_published,
+    'products_draft',v_products_draft,'products_archived',v_products_archived,
+    'customers_total',v_customers,'low_stock_count',v_low,'out_of_stock_count',v_out,
+    'low_stock_threshold',coalesce(v_threshold,3),'status_counts',v_status,
+    'recent_orders',v_recent,'best_sellers',v_best,'sales_series',v_series,
+    'low_stock',v_low_rows,'out_of_stock',v_out_rows,'activity',v_activity
+  );
+end;
+$function$;
+
+create or replace function public.admin_sales_report(p_from date, p_to date, p_granularity text default 'day')
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_rows jsonb;
+  v_best jsonb;
+  v_totals jsonb;
+  v_inventory jsonb;
+  v_threshold integer := 3;
+begin
+  if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
+  if p_from is null or p_to is null or p_from > p_to or p_to - p_from > 730 then
+    return jsonb_build_object('ok',false,'error','Choose a valid date range (maximum two years).');
+  end if;
+  if p_granularity not in ('day','week','month') then
+    return jsonb_build_object('ok',false,'error','Granularity must be day, week or month.');
+  end if;
+
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.bucket),'[]'::jsonb) into v_rows
+  from (
+    select case p_granularity
+      when 'month' then date_trunc('month', o.created_at at time zone 'Asia/Kolkata')::date
+      when 'week' then date_trunc('week', o.created_at at time zone 'Asia/Kolkata')::date
+      else (o.created_at at time zone 'Asia/Kolkata')::date
+    end as bucket,
+    count(*)::integer as orders,
+    count(*) filter(where o.payment_status IN ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
+    coalesce(sum(greatest(o.total_paise - coalesce(o.refund_amount_paise,0),0)) filter(where o.payment_status IN ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
+    from public.orders o
+    where (o.created_at at time zone 'Asia/Kolkata')::date between p_from and p_to
+    group by 1 order by 1
+  ) x;
+
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.units desc),'[]'::jsonb) into v_best
+  from (
+    select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
+    from public.order_items oi join public.orders o on o.id=oi.order_id
+    where o.payment_status='paid' and o.status not in ('Cancelled','Returned','Refunded')
+      and (o.created_at at time zone 'Asia/Kolkata')::date between p_from and p_to
+    group by oi.product_name order by units desc limit 50
+  ) x;
+
+  select jsonb_build_object(
+    'orders',count(*)::integer,
+    'paid_orders',count(*) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer,
+    'revenue_paise',coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
+    'refunds_paise',coalesce((select sum(r.amount_paise) from public.order_refunds r where r.status = 'processed' and (r.processed_at at time zone 'Asia/Kolkata')::date between p_from and p_to),0)::bigint
+  ) into v_totals from public.orders
+  where (created_at at time zone 'Asia/Kolkata')::date between p_from and p_to;
+
+  select coalesce(nullif(s.value #>> '{}','')::integer,3) into v_threshold
+  from public.site_settings s where s.key='ops.low_stock_threshold';
+  select jsonb_build_object(
+    'total_units',coalesce(sum(i.quantity),0),
+    'retail_value_paise',coalesce(sum(i.quantity * coalesce(v.price_override_paise,v.price_paise,p.price_paise)),0),
+    'low_stock_count',count(*) filter(where i.quantity <= coalesce(i.low_stock_threshold,v_threshold,3))
+  ) into v_inventory
+  from public.product_variants v join public.products p on p.id=v.product_id
+  join public.inventory i on i.variant_id=v.id
+  where v.is_active and p.status='published';
+
+  return jsonb_build_object('ok',true,'granularity',p_granularity,'from',p_from,'to',p_to,
+    'rows',v_rows,'best_sellers',v_best,'totals',to_jsonb(v_totals),'inventory',v_inventory);
+end;
+$function$;
+
+COMMIT;
+ OR char_length(v_refund_id) > 100 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'INVALID_REFUND_ID',
+      'error', 'Enter a valid Razorpay refund ID beginning with rfnd_.');
+  END IF;
+
+  SELECT * INTO approved_refund
+  FROM public.order_refunds
+  WHERE id = p_refund_record_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'REFUND_APPROVAL_NOT_FOUND',
+      'error', 'Approved refund record was not found.');
+  END IF;
+
+  IF approved_refund.approval_status <> 'approved'
+     OR approved_refund.status NOT IN ('approved', 'pending', 'processed', 'failed') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'REFUND_NOT_APPROVED',
+      'error', 'Only an owner-approved refund can be linked.');
+  END IF;
+
+  IF approved_refund.provider_refund_id IS NOT NULL
+     AND approved_refund.provider_refund_id <> v_refund_id THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'REFUND_ALREADY_LINKED',
+      'error', 'This approved refund is already linked to another Razorpay refund ID.');
+  END IF;
+
+  SELECT * INTO observed_refund
+  FROM public.order_refunds
+  WHERE provider = 'razorpay'
+    AND provider_refund_id = v_refund_id
+  FOR UPDATE;
+
+  IF FOUND AND observed_refund.id <> approved_refund.id THEN
+    IF observed_refund.approval_status <> 'unapproved'
+       OR observed_refund.payment_id <> approved_refund.payment_id
+       OR observed_refund.amount_paise <> approved_refund.amount_paise
+       OR observed_refund.provider_payment_id <> approved_refund.provider_payment_id THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'REFUND_IDENTITY_MISMATCH',
+        'error', 'Razorpay refund does not match this approved payment and amount.');
+    END IF;
+
+    DELETE FROM public.order_refunds WHERE id = observed_refund.id;
+
+    UPDATE public.order_refunds
+       SET provider_refund_id = v_refund_id,
+           status = observed_refund.status,
+           provider_created_at = observed_refund.provider_created_at,
+           processed_at = observed_refund.processed_at,
+           failed_at = observed_refund.failed_at,
+           raw = coalesce(raw, '{}'::jsonb) || coalesce(observed_refund.raw, '{}'::jsonb)
+     WHERE id = approved_refund.id;
+  ELSE
+    UPDATE public.order_refunds
+       SET provider_refund_id = v_refund_id
+     WHERE id = approved_refund.id;
+  END IF;
+
+  INSERT INTO public.admin_activity_logs(admin_id, action, entity_type, entity_id, details)
+  VALUES (
+    auth.uid(), 'refund.manual_linked', 'order', approved_refund.order_id::text,
+    jsonb_build_object(
+      'refund_record_id', approved_refund.id,
+      'provider_refund_id', v_refund_id,
+      'amount_paise', approved_refund.amount_paise
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'refund_record_id', approved_refund.id,
+    'provider_refund_id', v_refund_id,
+    'status', (
+      SELECT status FROM public.order_refunds WHERE id = approved_refund.id
+    )
   );
 END;
 $function$;
