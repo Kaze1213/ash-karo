@@ -76,6 +76,9 @@ test('admin dashboard, inventory and order details are connected to live RPCs', 
   assert.match(liveBackend, /rpcCall\('admin_inventory_overview'\)/);
   assert.match(orderDetail, /c\.admin\(\)\.updateOrderStatus/);
   assert.match(orderDetail, /c\.admin\(\)\.approveManualRefund/);
+  assert.match(orderDetail, /c\.admin\(\)\.linkManualRefund/);
+  assert.match(orderDetail, /odRefundLinkForm/);
+  assert.match(orderDetail, /odLateReviewForm/);
   assert.match(orderDetail, /c\.admin\(\)\.addOrderNote/);
   assert.match(liveBackend, /rpcCall\('admin_update_order_status'/);
   assert.match(liveBackend, /rpcCall\('admin_approve_manual_refund'/);
