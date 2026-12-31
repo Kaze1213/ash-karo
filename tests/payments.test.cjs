@@ -267,6 +267,12 @@ test('manual refund RPC permissions separate owner approval from provider reconc
   assert.match(migration, /Never infer approval from an equal amount/);
   const backend = read('js/prod/backend-live.js');
   assert.match(backend, /rpcCall\('admin_link_manual_refund'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.confirm_payment\(/);
+  assert.match(migration, /o\.payment_status IN \('paid', 'partially_refunded', 'refunded'\)/);
+  assert.match(migration, /already_processed/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.confirm_payment\(uuid, text, text, integer, boolean, jsonb, text\)[\s\S]*?TO service_role/i);
+  assert.match(migration, /REFUND_PROVIDER_CONFIRMATION_REQUIRED/);
+  assert.match(migration, /admin_update_order_status[\s\S]*?REFUND_PROVIDER_CONFIRMATION_REQUIRED/);
 });
 
 test('pending checkout verification never falls back to retry pay after the fast polling window', () => {
