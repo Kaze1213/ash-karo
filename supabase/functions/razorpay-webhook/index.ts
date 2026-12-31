@@ -88,7 +88,6 @@ Deno.serve(async (req) => {
       paymentId: string,
       payment: any,
       sourceEvent: string,
-      allowProviderRefunded = false,
     ) => {
       // Always refresh the ASH order immediately before reconciliation. The
       // order may have been cancelled by the expiry cron while Razorpay was
@@ -104,14 +103,13 @@ Deno.serve(async (req) => {
         payment.id !== paymentId ||
         Number(payment.amount) !== order.total_paise ||
         payment.currency !== "INR" ||
-        !(payment.status === "captured" || (allowProviderRefunded && payment.status === "refunded"))
+        payment.status !== "captured"
       ) {
         throw new Error("PAYMENT_MISMATCH");
       }
 
       const expiredNow =
         order.status === "Cancelled" ||
-        order.payment_status === "failed" ||
         (Boolean(order.reservation_expires_at) &&
           Date.parse(order.reservation_expires_at) <= Date.now());
 
@@ -190,6 +188,7 @@ Deno.serve(async (req) => {
       if (rzpOrderId && paymentId) {
         const { data: attempt, error: attemptError } = await admin.from("payments")
           .select("order_id, amount_paise")
+          .eq("provider", "razorpay")
           .eq("provider_order_id", rzpOrderId)
           .limit(1)
           .maybeSingle();
@@ -265,7 +264,10 @@ Deno.serve(async (req) => {
             // If the bank authorises a payment but the browser callback was lost,
             // capture it only while the original ASH order is still valid.
             if (payment.status === "authorized") {
-              const captureResponse = await fetch(
+              // A capture response can be stale, malformed, or race with automatic
+              // capture. Always read the payment again and reconcile the provider's
+              // authoritative current state rather than trusting this POST response.
+              await fetch(
                 `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/capture`,
                 {
                   method: "POST",
@@ -273,11 +275,7 @@ Deno.serve(async (req) => {
                   body: JSON.stringify({ amount: order.total_paise, currency: "INR" }),
                 },
               );
-              payment = await captureResponse.json().catch(() => payment);
-              if (!captureResponse.ok && payment.status !== "captured") {
-                // A duplicate capture request may race with automatic capture; read current state.
-                payment = await apiGetPayment(paymentId);
-              }
+              payment = await apiGetPayment(paymentId);
             }
 
             if (payment.status === "captured") {
@@ -310,6 +308,7 @@ Deno.serve(async (req) => {
 
         const { data: attempt, error: attemptError } = await admin.from("payments")
           .select("order_id, status, provider_payment_id")
+          .eq("provider", "razorpay")
           .eq("provider_order_id", rzpOrderId)
           .limit(1)
           .maybeSingle();
@@ -376,6 +375,7 @@ Deno.serve(async (req) => {
       const rzpOrderId = String(currentPayment.order_id || "");
       const { data: attempt, error: attemptError } = await admin.from("payments")
         .select("order_id, status, provider_payment_id")
+        .eq("provider", "razorpay")
         .eq("provider_order_id", rzpOrderId)
         .limit(1)
         .maybeSingle();
@@ -391,17 +391,29 @@ Deno.serve(async (req) => {
         throw new Error("REFUND_ORDER_MISMATCH");
       }
 
-      const alreadyBound = attempt.status === "captured" || attempt.status === "refunded";
-      if (!alreadyBound) {
-        if (currentPayment.status === "captured") {
-          await reconcileCapturedPayment(
-            attempt.order_id, rzpOrderId, paymentId, currentPayment, eventType, true
-          );
-        } else {
-          throw new Error("REFUND_PAYMENT_NOT_CAPTURED");
-        }
-      } else if (attempt.provider_payment_id && attempt.provider_payment_id !== paymentId) {
+      if (attempt.provider_payment_id && attempt.provider_payment_id !== paymentId) {
         throw new Error("REFUND_PAYMENT_ID_MISMATCH");
+      }
+
+      const alreadyBound =
+        attempt.provider_payment_id === paymentId &&
+        (attempt.status === "captured" || attempt.status === "refunded");
+      if (!alreadyBound) {
+        // Refund webhooks can arrive before payment.captured, including when
+        // the provider already reports a fully-refunded payment. Bind the real
+        // provider payment ID without falsely creating a late-capture review.
+        const { data: bound, error: bindError } = await admin.rpc(
+          "bind_razorpay_refund_payment",
+          {
+            p_order_id: attempt.order_id,
+            p_provider_order_id: rzpOrderId,
+            p_payment_id: paymentId,
+            p_payment_total_paise: Number(currentPayment.amount),
+            p_currency: currentPayment.currency,
+          },
+        );
+        if (bindError) throw new Error(bindError.message);
+        if (!bound?.ok) throw new Error(bound?.code || "REFUND_PAYMENT_BIND_FAILED");
       }
 
       const { data: reconciled, error: reconcileError } = await admin.rpc(
