@@ -15,8 +15,8 @@ export {
 };
 
 export const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered', 'cancelled', 'returned', 'refunded'];
-export const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'];
-export const PAYMENT_METHOD_LABEL = { pending: 'Pending', paid: 'Paid', failed: 'Failed', refunded: 'Refunded' };
+export const PAYMENT_STATUSES = ['pending', 'paid', 'partially_refunded', 'failed', 'refunded'];
+export const PAYMENT_METHOD_LABEL = { pending: 'Pending', paid: 'Paid', partially_refunded: 'Partially refunded', failed: 'Failed', refunded: 'Refunded' };
 export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
