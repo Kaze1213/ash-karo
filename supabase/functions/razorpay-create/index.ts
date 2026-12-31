@@ -177,6 +177,38 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "ORDER_CREATION_STATE_INVALID" }, 503);
   }
 
+  // Final read-after-write guard: never return Checkout parameters unless the
+  // current ASH order is still payable and the exact provider order ID is
+  // durably attached to its payment record.
+  const { data: finalOrder, error: finalOrderError } = await admin.from("orders")
+    .select("id, status, payment_status, total_paise, reservation_expires_at")
+    .eq("id", order.id)
+    .maybeSingle();
+  if (finalOrderError || !finalOrder) {
+    console.error("Could not verify final ASH order state", finalOrderError?.message || "Order missing");
+    return json({ ok: false, error: "ORDER_STATE_VERIFICATION_FAILED" }, 503);
+  }
+  if (
+    finalOrder.status !== "Pending" ||
+    finalOrder.payment_status !== "pending" ||
+    finalOrder.total_paise !== order.total_paise ||
+    (finalOrder.reservation_expires_at && new Date(finalOrder.reservation_expires_at).getTime() <= Date.now())
+  ) {
+    return json({ ok: false, error: "NOT_PAYABLE", message: "The order payment window has expired. Please place a new order." }, 409);
+  }
+
+  const { data: finalPayment, error: finalPaymentError } = await admin.from("payments")
+    .select("id")
+    .eq("order_id", order.id)
+    .eq("provider", "razorpay")
+    .eq("provider_order_id", rzpOrderId)
+    .eq("status", "created")
+    .maybeSingle();
+  if (finalPaymentError || !finalPayment) {
+    console.error("Checkout blocked because the provider order is not linked to an ASH payment row", finalPaymentError?.message || "Payment attempt missing");
+    return json({ ok: false, error: "PAYMENT_ORDER_PERSISTENCE_FAILED" }, 503);
+  }
+
   return json({
     ok: true,
     key_id: keyId,
@@ -185,7 +217,7 @@ Deno.serve(async (req) => {
     currency: "INR",
     name: "Ashcollection",
     description: "Order " + order.order_number,
-    reservation_expires_at: order.reservation_expires_at,
+    reservation_expires_at: finalOrder.reservation_expires_at,
     prefill: {
       name: order.shipping_name || order.customer_name || "",
       email: order.customer_email || "",
