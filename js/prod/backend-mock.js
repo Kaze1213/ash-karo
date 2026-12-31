@@ -347,12 +347,13 @@ export async function createBackend() {
       const from = o.status; const t = nowIso();
       if (status === 'cancelled') {
         releaseStock(o);
-        if (o.coupon_id) { const c = db.coupons.find((x) => x.id === o.coupon_id); if (c) c.used_count = Math.max(0, c.used_count - 1); o.coupon_id = null; }
+        if (o.coupon_id) { const c = db.coupons.find((x) => x.id === o.coupon_id); if (c) c.used_count = Math.max(0, c.used_count - 1); }
         o.cancelled_at = t; o.cancel_reason = opts.note || 'Cancelled by store';
       }
       if (status === 'shipped') { o.courier_name = courier; o.tracking_number = tracking; o.tracking_url = trackingUrl || null; o.dispatched_at = t; }
       if (status === 'delivered') o.delivered_at = t;
       if (status === 'return_requested') { o.return_requested_at = t; o.return_reason = String(opts.note || '').trim() || o.return_reason || null; }
+      if (status === 'cancelled' && o.payment_status === 'pending') o.payment_status = 'failed';
       // Match production: cancellation never records or initiates a refund.
       // Keep the captured payment paid until an owner-approved refund is actually
       // processed and a provider-confirmed event updates the ledger.
@@ -462,6 +463,10 @@ export async function createBackend() {
           });
         }
         o.stock_reserved = true;
+        if (o.coupon_id) {
+          const coupon = db.coupons.find((item) => item.id === o.coupon_id);
+          if (coupon) coupon.used_count = (Number(coupon.used_count) || 0) + 1;
+        }
         const from = o.status;
         o.status = 'confirmed';
         o.payment_status = 'paid';
