@@ -75,10 +75,12 @@ test('admin dashboard, inventory and order details are connected to live RPCs', 
   assert.match(inventory, /c\.admin\(\)\.inventoryOverview\(\)/);
   assert.match(liveBackend, /rpcCall\('admin_inventory_overview'\)/);
   assert.match(orderDetail, /c\.admin\(\)\.updateOrderStatus/);
-  assert.match(orderDetail, /c\.admin\(\)\.markRefund/);
+  assert.match(orderDetail, /c\.admin\(\)\.approveManualRefund/);
   assert.match(orderDetail, /c\.admin\(\)\.addOrderNote/);
   assert.match(liveBackend, /rpcCall\('admin_update_order_status'/);
-  assert.match(liveBackend, /rpcCall\('admin_mark_refund'/);
+  assert.match(liveBackend, /rpcCall\('admin_approve_manual_refund'/);
+  assert.doesNotMatch(liveBackend, /rpcCall\('admin_mark_refund'/);
+  assert.match(liveBackend, /order_refunds\(\*\)/);
 });
 
 test('order lifecycle reserves stock, preserves paid allocations and releases only on cancellation/return', () => {
