@@ -265,7 +265,8 @@ test('manual refund RPC permissions separate owner approval from provider reconc
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_link_manual_refund\(uuid, text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_link_manual_refund\(uuid, text\)[\s\S]*?TO authenticated/i);
   assert.match(migration, /Never infer approval from an equal amount/);
-  assert.match(src, /admin_link_manual_refund/);
+  const backend = read('js/prod/backend-live.js');
+  assert.match(backend, /rpcCall\('admin_link_manual_refund'/);
 });
 
 test('pending checkout verification never falls back to retry pay after the fast polling window', () => {
