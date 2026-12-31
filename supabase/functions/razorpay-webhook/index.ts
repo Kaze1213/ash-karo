@@ -88,6 +88,7 @@ Deno.serve(async (req) => {
       paymentId: string,
       payment: any,
       sourceEvent: string,
+      allowProviderRefunded = false,
     ) => {
       // Always refresh the ASH order immediately before reconciliation. The
       // order may have been cancelled by the expiry cron while Razorpay was
@@ -103,7 +104,7 @@ Deno.serve(async (req) => {
         payment.id !== paymentId ||
         Number(payment.amount) !== order.total_paise ||
         payment.currency !== "INR" ||
-        payment.status !== "captured"
+        !(payment.status === "captured" || (allowProviderRefunded && payment.status === "refunded"))
       ) {
         throw new Error("PAYMENT_MISMATCH");
       }
@@ -394,7 +395,7 @@ Deno.serve(async (req) => {
       if (!alreadyBound) {
         if (currentPayment.status === "captured") {
           await reconcileCapturedPayment(
-            attempt.order_id, rzpOrderId, paymentId, currentPayment, eventType
+            attempt.order_id, rzpOrderId, paymentId, currentPayment, eventType, true
           );
         } else {
           throw new Error("REFUND_PAYMENT_NOT_CAPTURED");
