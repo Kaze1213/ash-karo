@@ -47,7 +47,8 @@ export async function renderOrderDetail(orderId) {
   const committedRefunds = refunds.filter((r) => ['approved', 'pending', 'processed'].includes(r.status))
     .reduce((sum, r) => sum + (Number(r.amount_paise) || 0), 0);
   const remainingRefundable = Math.max(0, total - committedRefunds);
-  const canApproveRefund = ['paid', 'partially_refunded'].includes(paymentStatus)
+  const canApproveRefund = pendingLateReviews.length === 0
+    && ['paid', 'partially_refunded'].includes(paymentStatus)
     && ['returned', 'cancelled'].includes(order.status)
     && remainingRefundable > 0;
   const defaultEvent = EVENT_FOR_STATUS[order.status] || 'confirmed';
