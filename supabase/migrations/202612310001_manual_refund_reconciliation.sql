@@ -768,6 +768,7 @@ BEGIN
      OR p_provider_order_id IS NULL OR btrim(p_provider_order_id) = ''
      OR p_payment_id IS NULL OR btrim(p_payment_id) = ''
      OR p_payment_total_paise IS NULL OR p_payment_total_paise < 1
+     OR p_provider_status IS NULL
      OR p_provider_status NOT IN ('captured', 'refunded')
      OR p_currency IS DISTINCT FROM 'INR' THEN
     RAISE EXCEPTION 'INVALID_REFUND_PAYMENT_BINDING';
