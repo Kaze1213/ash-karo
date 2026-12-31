@@ -7,6 +7,10 @@ Deno.serve(async (req) => {
 
   const webhookSecret = env("RAZORPAY_WEBHOOK_SECRET");
   if (!webhookSecret) return json({ ok: false, error: "WEBHOOK_NOT_CONFIGURED" }, 503);
+  const razorpayKeyId = env("RAZORPAY_KEY_ID");
+  if (razorpayKeyId?.startsWith("rzp_live_") && env("RAZORPAY_LIVE_APPROVED") !== "true") {
+    return json({ ok: false, error: "LIVE_PAYMENTS_NOT_APPROVED" }, 503);
+  }
 
   const rawBody = await req.text(); // Keep raw: Razorpay signs the exact request bytes.
   const signature = req.headers.get("x-razorpay-signature") || "";
