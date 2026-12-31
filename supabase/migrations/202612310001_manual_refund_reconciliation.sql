@@ -752,6 +752,7 @@ CREATE OR REPLACE FUNCTION public.bind_razorpay_refund_payment(
   p_provider_order_id text,
   p_payment_id text,
   p_payment_total_paise integer,
+  p_provider_status text,
   p_currency text DEFAULT 'INR'
 )
 RETURNS jsonb
@@ -767,6 +768,7 @@ BEGIN
      OR p_provider_order_id IS NULL OR btrim(p_provider_order_id) = ''
      OR p_payment_id IS NULL OR btrim(p_payment_id) = ''
      OR p_payment_total_paise IS NULL OR p_payment_total_paise < 1
+     OR p_provider_status NOT IN ('captured', 'refunded')
      OR p_currency IS DISTINCT FROM 'INR' THEN
     RAISE EXCEPTION 'INVALID_REFUND_PAYMENT_BINDING';
   END IF;
@@ -796,24 +798,60 @@ BEGIN
 
   UPDATE public.payments
      SET provider_payment_id = p_payment_id,
-         status = CASE WHEN pay.status = 'refunded' THEN 'refunded' ELSE 'captured' END,
+         status = p_provider_status,
          raw = coalesce(raw, '{}'::jsonb) || jsonb_build_object(
            'payment_bound_from_refund_webhook', true
          ),
          updated_at = now()
    WHERE id = pay.id;
 
+  IF p_provider_status = 'captured' THEN
+    IF (
+      (o.status = 'Cancelled' AND o.payment_status IN ('failed', 'pending'))
+      OR
+      (o.status = 'Pending' AND o.payment_status = 'pending'
+        AND o.reservation_expires_at IS NOT NULL
+        AND o.reservation_expires_at <= now())
+    ) THEN
+      PERFORM public.record_late_payment_capture(
+        o.id,
+        p_provider_order_id,
+        p_payment_id,
+        p_payment_total_paise,
+        p_currency,
+        jsonb_build_object(
+          'status', 'captured',
+          'source', 'refund_webhook'
+        )
+      );
+    ELSE
+      PERFORM public.confirm_payment(
+        o.id,
+        p_provider_order_id,
+        p_payment_id,
+        p_payment_total_paise,
+        false,
+        jsonb_build_object(
+          'status', 'captured',
+          'source', 'refund_webhook'
+        ),
+        'webhook'
+      );
+    END IF;
+  END IF;
+
   RETURN jsonb_build_object(
     'ok', true,
     'payment_id', p_payment_id,
+    'payment_status', p_provider_status,
     'already_bound', pay.provider_payment_id = p_payment_id
   );
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text)
+REVOKE ALL ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text, text)
   FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text)
+GRANT EXECUTE ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text, text)
   TO service_role;
 
 -- Service-role-only: called only after webhook HMAC validation AND a fresh
