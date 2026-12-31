@@ -521,7 +521,7 @@ export async function createBackend(config) {
         must(await sb.from('categories').delete().eq('id', id));
       },
       async listOrders() {
-        return (must(await sb.from('orders').select('*, order_items(*), payments(*), order_notes(*), order_status_history(*)').order('created_at', { ascending: false }).limit(500)) || []).map(normalizeOrder);
+        return (must(await sb.from('orders').select('*, order_items(*), payments(*), order_notes(*), order_status_history(*), order_refunds(*), late_payment_reviews(*)').order('created_at', { ascending: false }).limit(500)) || []).map(normalizeOrder);
       },
       async updateOrderStatus(id, status, opts = {}) {
         const legacyStatus = LEGACY_ORDER_STATUS[normalizeStatus(status)];
@@ -531,8 +531,23 @@ export async function createBackend(config) {
           p_tracking_number: opts.tracking || null, p_tracking_url: opts.tracking_url || null
         });
       },
-      async markRefund(id, amountPaise, reference, note) {
-        return rpcCall('admin_mark_refund', { p_order_id: id, p_amount_paise: amountPaise, p_reference: reference, p_note: note || null });
+      async approveManualRefund(id, amountPaise, note) {
+        return rpcCall('admin_approve_manual_refund', {
+          p_order_id: id, p_amount_paise: amountPaise, p_note: note || null
+        });
+      },
+      async listLatePaymentReviews() {
+        return must(await sb.from('late_payment_reviews').select('*')
+          .eq('status', 'pending_review')
+          .order('created_at', { ascending: false })) || [];
+      },
+      async resolveLatePaymentReview(reviewId, decision, refundAmountPaise, note) {
+        return rpcCall('admin_resolve_late_payment_review', {
+          p_review_id: reviewId,
+          p_decision: decision,
+          p_refund_amount_paise: refundAmountPaise == null ? null : refundAmountPaise,
+          p_note: note || null
+        });
       },
       async addOrderNote(orderId, note) {
         return must(await sb.from('order_notes').insert({ order_id: orderId, note }).select('*').single());
