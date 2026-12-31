@@ -235,7 +235,7 @@ export const ORDER_STATUS_LABELS = {
   delivered: 'Delivered', cancelled: 'Cancelled', return_requested: 'Return requested', returned: 'Returned',
   refund_pending: 'Refund pending', refunded: 'Refunded'
 };
-export const PAYMENT_STATUS_LABELS = { pending: 'Pending', paid: 'Paid', failed: 'Failed', refund_pending: 'Refund pending', refunded: 'Refunded' };
+export const PAYMENT_STATUS_LABELS = { pending: 'Pending', paid: 'Paid', partially_refunded: 'Partially refunded', failed: 'Failed', refund_pending: 'Refund pending', refunded: 'Refunded' };
 
 export function statusLabel(status) {
   return ORDER_STATUS_LABELS[status] || String(status || '').replace(/_/g, ' ');
