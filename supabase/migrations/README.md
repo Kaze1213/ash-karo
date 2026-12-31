@@ -38,7 +38,8 @@ Apply the active migrations in timestamp order after reviewing
     late-captured payment review with an explicit fulfil/refund decision.
 11. `202612310002_razorpay_order_creation_idempotency.sql`: serializes Razorpay
     order creation for each ASH order, persists provider order IDs transactionally,
-    and fails closed when a provider/network outcome is ambiguous.
+    and fails closed when a provider/network outcome is ambiguous; a stale claim can be
+    released only by an owner after checking the Razorpay Dashboard.
 
 The first three compatibility migrations were applied to the existing Supabase
 project. The fourth migration is the homepage settings compatibility repair;
