@@ -537,7 +537,7 @@ export async function createBackend(config) {
         });
       },
       async listLatePaymentReviews() {
-        return must(await sb.from('late_payment_reviews').select('*')
+        return must(await sb.from('late_payment_reviews').select('*, orders(order_number)')
           .eq('status', 'pending_review')
           .order('created_at', { ascending: false })) || [];
       },
