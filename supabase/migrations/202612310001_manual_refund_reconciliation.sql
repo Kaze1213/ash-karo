@@ -201,6 +201,11 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION public.confirm_payment(uuid, text, text, integer, boolean, jsonb, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.confirm_payment(uuid, text, text, integer, boolean, jsonb, text)
+  TO service_role;
+
 -- Replace the legacy RPC with a server-confirmed refund reconciliation path.
 -- The old client RPC is deliberately disabled; it must never mark money refunded.
 REVOKE ALL ON FUNCTION public.admin_mark_refund(uuid, integer, text, text)
