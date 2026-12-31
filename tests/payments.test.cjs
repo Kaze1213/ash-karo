@@ -345,7 +345,7 @@ test('refund webhook safely binds out-of-order Razorpay payment and isolates pro
   assert.doesNotMatch(src, /provider_auto_refund_expected/);
   const helper = src.slice(src.indexOf('const reconcileCapturedPayment'), src.indexOf('if (eventType === "payment.captured"'));
   assert.match(helper, /!paymentAlreadySettled/);
-  assert.match(helper, /expiredAfterCapture =\s*latest && !paymentAlreadySettled/);
+  assert.match(helper, /expiredAfterCapture =\s*latest && !latestPaymentAlreadySettled/);
   assert.match(src, /PAYMENT_CAPTURE_NOT_CONFIRMED/);
   assert.doesNotMatch(src, /provider_auto_refund_expected/);
   const refundStart = src.indexOf('eventType === "refund.created"');
