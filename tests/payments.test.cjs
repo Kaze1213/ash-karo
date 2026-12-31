@@ -33,8 +33,11 @@ test('razorpay-create never trusts a client amount and guards live keys', () => 
   assert.match(src, /authorised/);
   assert.match(src, /admin\.auth\.getUser\(jwt\)/);
   assert.ok(!/keySecret\s*[,}]/.test(src.replace(/btoa\(`\$\{keyId\}:\$\{keySecret\}`\)/g, '')), 'key secret must never be returned to the browser');
-  const returned = src.slice(src.indexOf('return json({', src.indexOf('// Reuse an existing pending')));
-  assert.ok(!returned.includes('keySecret'), 'response payload must not include the key secret');
+  const finalResponse = src.slice(src.lastIndexOf('return json({'));
+  assert.ok(finalResponse.length > 0, 'Checkout response must exist');
+  assert.ok(!finalResponse.includes('keySecret'), 'response payload must not include the key secret');
+  assert.match(finalResponse, /razorpay_order_id: rzpOrderId/);
+  assert.match(finalResponse, /reservation_expires_at: finalOrder\.reservation_expires_at/);
 });
 
 test('razorpay-create serializes provider order creation and never opens checkout before DB persistence', () => {
