@@ -335,6 +335,12 @@ test('refund webhook safely binds out-of-order Razorpay payment and isolates pro
   assert.doesNotMatch(src, /allowProviderRefunded/);
   assert.match(src, /payment = await apiGetPayment\(paymentId\)/,
     'provider status must be re-fetched after capture instead of trusting the POST response');
+  assert.match(src, /PAYMENT_CAPTURE_NOT_CONFIRMED/);
+  assert.doesNotMatch(src, /provider_auto_refund_expected/);
+  const refundStart = src.indexOf('eventType === "refund.created"');
+  const refundBranch = src.slice(refundStart);
+  assert.ok(refundBranch.indexOf('bind_razorpay_refund_payment') < refundBranch.indexOf('reconcile_razorpay_refund'),
+    'the payment ID must be bound before the refund ledger is reconciled');
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.bind_razorpay_refund_payment/);
   assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text, text)'));
   const binderStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.bind_razorpay_refund_payment(');
