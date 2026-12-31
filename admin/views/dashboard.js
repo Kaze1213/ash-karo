@@ -73,7 +73,7 @@ export async function renderOverview() {
     : paymentReviewRows.length
       ? '<section class="adm-card" style="margin:16px 0;border-color:var(--adm-warning,#c18a2b)"><div class="adm-card__head"><div><h2>Late payments requiring your decision</h2><p>Captured after the stock reservation expired. No automatic refund was initiated.</p></div>' + c.badge(String(paymentReviewRows.length) + ' pending', 'warn') + '</div>' +
         '<div class="adm-table-wrap" style="border:0"><table class="adm-table"><thead><tr><th scope="col">Order</th><th scope="col">Captured</th><th scope="col">Payment ID</th><th scope="col">Detected</th><th scope="col" class="actions">Action</th></tr></thead><tbody>' +
-        paymentReviewRows.map((r) => '<tr><td><strong>' + esc(r.order_number || String(r.order_id || '').slice(0, 8)) + '</strong></td><td class="num">' + money(r.amount_paise || 0) + '</td><td><code>' + esc(r.provider_payment_id || '—') + '</code></td><td>' + esc(formatDateTime(r.created_at)) + '</td><td class="actions"><a class="adm-btn adm-btn--sm adm-btn--primary" href="#/orders/' + attr(r.order_id) + '">REVIEW</a></td></tr>').join('') +
+        paymentReviewRows.map((r) => '<tr><td><strong>' + esc(r.orders && r.orders.order_number || r.order_number || String(r.order_id || '').slice(0, 8)) + '</strong></td><td class="num">' + money(r.amount_paise || 0) + '</td><td><code>' + esc(r.provider_payment_id || '—') + '</code></td><td>' + esc(formatDateTime(r.created_at)) + '</td><td class="actions"><a class="adm-btn adm-btn--sm adm-btn--primary" href="#/orders/' + attr(r.order_id) + '">REVIEW</a></td></tr>').join('') +
         '</tbody></table></div></section>'
       : '';
   const recent = Array.isArray(s.recent_orders) ? s.recent_orders : [];
