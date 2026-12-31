@@ -251,6 +251,18 @@ test('payment.failed webhooks re-fetch current Razorpay state before failing an 
 });
 
 
+test('manual refund RPC permissions separate owner approval from provider reconciliation', () => {
+  const migration = read('supabase/migrations/202612310001_manual_refund_reconciliation.sql');
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_approve_manual_refund\(uuid, integer, text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_approve_manual_refund\(uuid, integer, text\)[\s\S]*?TO authenticated/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_resolve_late_payment_review\(uuid, text, integer, text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_resolve_late_payment_review\(uuid, text, integer, text\)[\s\S]*?TO authenticated/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.record_late_payment_capture\(uuid, text, text, integer, text, jsonb\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.record_late_payment_capture\(uuid, text, text, integer, text, jsonb\)[\s\S]*?TO service_role/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.reconcile_razorpay_refund\(text, text, integer, text, text, jsonb\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.reconcile_razorpay_refund\(text, text, integer, text, text, jsonb\)[\s\S]*?TO service_role/i);
+});
+
 test('pending checkout verification never falls back to retry pay after the fast polling window', () => {
   const page = read('js/prod/pages/order-confirmation.js');
   const poll = page.slice(page.indexOf('function scheduleVerificationPoll'), page.indexOf('async function load'));
