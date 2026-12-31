@@ -381,7 +381,7 @@ Deno.serve(async (req) => {
 
       const rzpOrderId = String(currentPayment.order_id || "");
       const { data: attempt, error: attemptError } = await admin.from("payments")
-        .select("order_id, status, provider_payment_id")
+        .select("order_id, provider_payment_id")
         .eq("provider", "razorpay")
         .eq("provider_order_id", rzpOrderId)
         .limit(1)
