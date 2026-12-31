@@ -160,7 +160,6 @@ Deno.serve(async (req) => {
       const expiredAfterCapture =
         latest && (
           latest.status === "Cancelled" ||
-          latest.payment_status === "failed" ||
           (Boolean(latest.reservation_expires_at) &&
             Date.parse(latest.reservation_expires_at) <= Date.now())
         );
@@ -228,7 +227,6 @@ Deno.serve(async (req) => {
           const paymentAlreadySettled = ["paid", "partially_refunded", "refunded"].includes(order.payment_status);
           const orderExpired = !paymentAlreadySettled && (
             order.status === "Cancelled" ||
-            order.payment_status === "failed" ||
             reservationExpired
           );
           if (orderExpired) {
@@ -238,7 +236,6 @@ Deno.serve(async (req) => {
               result = {
                 late_authorization_not_captured: true,
                 provider_status: payment.status,
-                provider_auto_refund_expected: true,
               };
             } else if (payment.status === "captured") {
               // A late capture is recorded as money received and placed in the
@@ -284,6 +281,10 @@ Deno.serve(async (req) => {
 
             if (payment.status === "captured") {
               result = await reconcileCapturedPayment(order.id, rzpOrderId, paymentId, payment, eventType);
+            } else if (payment.status === "authorized") {
+              // Do not permanently acknowledge an authorization whose capture
+              // has not succeeded. A 500 response keeps provider retries enabled.
+              throw new Error("PAYMENT_CAPTURE_NOT_CONFIRMED");
             } else if (payment.status === "failed") {
               const { data, error } = await admin.rpc("fail_payment", {
                 p_order_id: order.id,
