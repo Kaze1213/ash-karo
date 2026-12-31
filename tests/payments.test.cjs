@@ -109,6 +109,8 @@ test('razorpay-verify validates ownership, Razorpay identity, fresh capture stat
   assert.match(src, /PAYMENT_ID_MISMATCH/);
   assert.match(src, /payment = await getCurrentPayment\(\)/);
   assert.match(src, /PAYMENT_STATUS_UNCONFIRMED/);
+  assert.match(src, /keyId\.startsWith\("rzp_live_"\)/);
+  assert.match(src, /RAZORPAY_LIVE_APPROVED/);
   assert.match(src, /payment\.status === "authorized"/);
   assert.match(src, /payment\.status !== "captured"/);
   assert.match(src, /record_late_payment_capture/);
@@ -126,6 +128,8 @@ test('razorpay-webhook verifies HMAC against the RAW body before parsing and de-
   const parseIdx = src.indexOf('JSON.parse(rawBody)');
   assert.ok(rawIdx > 0 && verifyIdx > rawIdx && parseIdx > verifyIdx, 'order must be: read raw text -> verify HMAC -> parse JSON');
   assert.match(src, /x-razorpay-signature/);
+  assert.match(src, /razorpayKeyId\?\.startsWith\("rzp_live_"\)/);
+  assert.match(src, /RAZORPAY_LIVE_APPROVED/);
   assert.match(src, /safeEqual\(expected, signature\)/);
   assert.match(src, /x-razorpay-event-id/);
   const claimIdx = src.indexOf('admin.rpc("claim_razorpay_webhook_event"');
