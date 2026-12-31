@@ -715,7 +715,7 @@ BEGIN
   UPDATE public.payments
      SET provider_payment_id = p_payment_id,
          status = 'captured',
-         signature_verified = false,
+         signature_verified = coalesce((p_summary -> 'signature_verified') = 'true'::jsonb, false),
          raw = coalesce(raw, '{}'::jsonb) || coalesce(p_summary, '{}'::jsonb)
            || jsonb_build_object('source', 'late_payment_webhook'),
          updated_at = now()
