@@ -34,14 +34,22 @@ export async function renderOrderDetail(orderId) {
 
   const items = Array.isArray(order.order_items) ? order.order_items.slice().sort((a, b) => (typeof a.id === 'number' && typeof b.id === 'number' ? a.id - b.id : String(a.id).localeCompare(String(b.id)))) : [];
   const payments = Array.isArray(order.payments) ? order.payments : [];
+  const refunds = Array.isArray(order.order_refunds) ? order.order_refunds.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) : [];
+  const latePaymentReviews = Array.isArray(order.late_payment_reviews) ? order.late_payment_reviews : [];
+  const pendingLateReviews = latePaymentReviews.filter((r) => r.status === 'pending_review');
   const notes = Array.isArray(order.order_notes) ? order.order_notes.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) : [];
   const history = Array.isArray(order.order_status_history) ? order.order_status_history.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) : [];
   const addr = order.shipping_address || {};
   const transitions = TRANSITIONS[order.status] || [];
-  const canRecordRefund = order.payment_status === 'paid' && ['returned', 'cancelled'].includes(order.status);
   const units = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
   const total = Number(order.total_paise) || 0;
   const paymentStatus = order.payment_status || 'pending';
+  const committedRefunds = refunds.filter((r) => ['approved', 'pending', 'processed'].includes(r.status))
+    .reduce((sum, r) => sum + (Number(r.amount_paise) || 0), 0);
+  const remainingRefundable = Math.max(0, total - committedRefunds);
+  const canApproveRefund = ['paid', 'partially_refunded'].includes(paymentStatus)
+    && ['returned', 'cancelled'].includes(order.status)
+    && remainingRefundable > 0;
   const defaultEvent = EVENT_FOR_STATUS[order.status] || 'confirmed';
 
   c.setTitle('Order ' + (order.order_number || ''), items.length + ' item line' + (items.length === 1 ? '' : 's') + ' · ' + money(total) + ' · placed ' + c.formatDate(order.created_at));
@@ -67,7 +75,7 @@ export async function renderOrderDetail(orderId) {
       (Number(order.discount_paise) > 0 ? '<div class="is-saving"><span>Discount' + (order.coupon_code ? ' · <code>' + esc(order.coupon_code) + '</code>' : '') + '</span><span>− ' + money(order.discount_paise) + '</span></div>' : '') +
       '<div><span>Shipping</span><span>' + (Number(order.shipping_paise) > 0 ? money(order.shipping_paise) : 'Free') + '</span></div>' +
       '<div class="is-total"><span>Order total</span><span>' + money(total) + '</span></div>' +
-      (paymentStatus === 'refunded' ? '<div class="is-saving"><span>Refund recorded' + (order.refund_reference ? ' · <code>' + esc(order.refund_reference) + '</code>' : '') + '</span><span>− ' + money(order.refund_amount_paise || 0) + '</span></div>' : '') +
+      (['refunded', 'partially_refunded'].includes(paymentStatus) ? '<div class="is-saving"><span>Refund processed' + (order.refund_reference ? ' · <code>' + esc(order.refund_reference) + '</code>' : '') + '</span><span>− ' + money(order.refund_amount_paise || 0) + '</span></div>' : '') +
     '</div>';
 
   /* status form */
@@ -92,21 +100,46 @@ export async function renderOrderDetail(orderId) {
       '<p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
       '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary" id="odStatusSave">UPDATE STATUS</button></div>' +
     '</form>';
-  } else if (canRecordRefund) {
-    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">The order is eligible for a refund. Process it in Razorpay first, then record the refund reference in the section below.</p>';
+  } else if (canApproveRefund) {
+    statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">The order is eligible for an owner-approved manual refund. Approve the amount below, then initiate it in Razorpay Dashboard.</p>';
   } else {
     statusFormHtml = '<p class="adm-small adm-muted" style="margin:0">' + (order.status === 'refunded' ? 'This order is fully closed — it was refunded and no further status changes are possible.' : 'No further status changes are available for this order.') + '</p>';
   }
 
-  const refundFormHtml = canRecordRefund
-    ? '<p class="adm-small muted" style="margin:0 0 10px">Record a refund only after you have actually processed it in your Razorpay dashboard. This stores the refund amount and reference on the order; it does not move money.</p>' +
+  const refundFormHtml = canApproveRefund
+    ? '<p class="adm-small adm-muted" style="margin:0 0 10px">Approval only. This does not move money. After approval, manually initiate the exact amount in your Razorpay Dashboard. ASH updates the refund status only after Razorpay confirms it through a verified webhook.</p>' +
       '<form id="odRefundForm" novalidate><div class="adm-form-grid">' +
-      '<div class="adm-field"><label for="odRefundAmount">Refund amount (₹)</label><input class="adm-input" id="odRefundAmount" name="amount" inputmode="decimal" value="' + attr(String(total / 100)) + '"><p class="adm-field__error" data-err="amount" hidden></p></div>' +
-      '<div class="adm-field"><label for="odRefundRef">Razorpay refund reference</label><input class="adm-input" id="odRefundRef" name="reference" maxlength="120" placeholder="e.g. rfnd_XXXXXXXXXXXX"><p class="adm-field__hint">From the Razorpay dashboard (3–120 characters).</p><p class="adm-field__error" data-err="reference" hidden></p></div>' +
-      '<div class="adm-field adm-field--full"><label for="odRefundNote">Note <span class="adm-muted">(optional)</span></label><input class="adm-input" id="odRefundNote" name="note" maxlength="300" placeholder="e.g. Full refund after return received"></div>' +
+      '<div class="adm-field"><label for="odRefundAmount">Amount to approve (₹)</label><input class="adm-input" id="odRefundAmount" name="amount" inputmode="decimal" value="' + attr(String(remainingRefundable / 100)) + '"><p class="adm-field__hint">Remaining refundable balance: ' + money(remainingRefundable) + '.</p><p class="adm-field__error" data-err="amount" hidden></p></div>' +
+      '<div class="adm-field adm-field--full"><label for="odRefundNote">Approval note <span class="adm-muted">(optional)</span></label><input class="adm-input" id="odRefundNote" name="note" maxlength="300" placeholder="e.g. Full refund after return inspection"></div>' +
       '</div><p class="adm-field__error" data-err="form" hidden style="margin-top:8px"></p>' +
-      '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--danger" id="odRefundSave">RECORD REFUND</button><span class="adm-small adm-muted">Order total ' + money(total) + '.</span></div></form>'
+      '<div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--danger" id="odRefundSave">APPROVE MANUAL REFUND</button></div></form>'
     : '';
+
+  const refundHistoryHtml = refunds.length
+    ? '<div class="adm-note-list">' + refunds.map((r) => {
+        const label = r.status === 'approved' ? 'Approved · waiting for manual Razorpay action'
+          : r.status === 'pending' ? 'Pending at Razorpay'
+          : r.status === 'processed' ? 'Processed by Razorpay'
+          : r.status === 'failed' ? 'Failed at Razorpay'
+          : r.status;
+        return '<div class="adm-note"><strong>' + money(r.amount_paise || 0) + ' · ' + esc(label) + '</strong>' +
+          (r.provider_refund_id ? '<div class="sub">Refund ID <code>' + esc(r.provider_refund_id) + '</code></div>' : '') +
+          (r.approval_status === 'unapproved' ? '<div class="sub">Provider refund detected without a matching ASH approval. Review this record.</div>' : '') +
+          (r.note ? '<div class="sub">' + esc(r.note) + '</div>' : '') +
+          '<time datetime="' + attr(r.updated_at || r.created_at || '') + '">' + esc(formatDateTime(r.updated_at || r.created_at)) + '</time></div>';
+      }).join('') + '</div>'
+    : '<p class="adm-small adm-muted" style="margin:0">No refund approvals or provider refund events are recorded for this order.</p>';
+
+  const latePaymentReviewHtml = pendingLateReviews.map((r) =>
+    '<section class="adm-card" style="border-color:var(--adm-warning,#c18a2b)" aria-labelledby="odLateReview-' + attr(r.id) + '">' +
+      '<div class="adm-card__head"><div><h2 id="odLateReview-' + attr(r.id) + '">Late payment needs your decision</h2><p>Razorpay confirmed a captured payment after the ASH reservation expired. Stock is not reserved. No refund has been initiated by ASH.</p></div></div>' +
+      '<dl class="adm-kv"><div><dt>Payment ID</dt><dd><code>' + esc(r.provider_payment_id || '—') + '</code></dd></div><div><dt>Captured amount</dt><dd><strong>' + money(r.amount_paise || 0) + '</strong></dd></div></dl>' +
+      '<form class="odLateReviewForm" data-review-id="' + attr(r.id) + '" novalidate><div class="adm-form-grid">' +
+      '<div class="adm-field"><label for="odLateDecision-' + attr(r.id) + '">Owner decision</label><select class="adm-select" id="odLateDecision-' + attr(r.id) + '" name="decision"><option value="fulfil">Fulfil order (re-reserve stock)</option><option value="refund">Approve manual refund</option></select></div>' +
+      '<div class="adm-field"><label for="odLateRefundAmount-' + attr(r.id) + '">Refund amount (₹, only for refund)</label><input class="adm-input" id="odLateRefundAmount-' + attr(r.id) + '" name="refund_amount" inputmode="decimal" value="' + attr(String((Number(r.amount_paise) || 0) / 100)) + '"></div>' +
+      '<div class="adm-field adm-field--full"><label for="odLateNote-' + attr(r.id) + '">Decision note (optional)</label><input class="adm-input" id="odLateNote-' + attr(r.id) + '" name="note" maxlength="300"></div>' +
+      '</div><p class="adm-field__error" data-err="form" hidden></p><div class="adm-form-actions"><button type="submit" class="adm-btn adm-btn--primary">SAVE OWNER DECISION</button></div></form></section>'
+  ).join('');
 
   const notesHtml = '<form id="odNoteForm" novalidate style="margin-bottom:12px">' +
     '<label class="sr-only" for="odNewNote">Add internal note</label><textarea class="adm-textarea" id="odNewNote" name="note" maxlength="2000" rows="2" placeholder="Internal note — visible to admins only, never shown to the customer."></textarea>' +
@@ -177,8 +210,8 @@ export async function renderOrderDetail(orderId) {
       '<div class="adm-stack">' +
         '<section class="adm-card" aria-labelledby="odItems"><div class="adm-card__head"><div><h2 id="odItems">Items</h2><p>What the customer ordered, at the prices stored when the order was placed.</p></div></div>' + itemsHtml + '</section>' +
         '<section class="adm-card" aria-labelledby="odFulfil"><div class="adm-card__head"><div><h2 id="odFulfil">Fulfilment</h2><p>Status changes are validated by the server. Stock is released when an order is cancelled.</p></div></div>' + statusFormHtml + '</section>' +
-        (canRecordRefund ? '<section class="adm-card" aria-labelledby="odRefund"><div class="adm-card__head"><div><h2 id="odRefund">Record refund</h2><p>Manual refund recording — no money is moved from here.</p></div></div>' + refundFormHtml + '</section>' : '') +
-        (order.payment_status === 'refunded' ? '<section class="adm-card" aria-labelledby="odRefundDone"><div class="adm-card__head"><div><h2 id="odRefundDone">Refund recorded</h2></div></div><dl class="adm-kv"><div><dt>Amount</dt><dd><strong>' + money(order.refund_amount_paise || 0) + '</strong></dd></div><div><dt>Reference</dt><dd><code>' + esc(order.refund_reference || '—') + '</code></dd></div><div><dt>Recorded</dt><dd>' + esc(formatDateTime(order.refunded_at)) + '</dd></div></dl><p class="adm-small adm-muted" style="margin-top:8px">Confirm in your Razorpay dashboard that the refund reference matches before closing your books.</p></section>' : '') +
+        (latePaymentReviewHtml ? latePaymentReviewHtml : '') +
+        ((canApproveRefund || refunds.length) ? '<section class="adm-card" aria-labelledby="odRefund"><div class="adm-card__head"><div><h2 id="odRefund">Manual refunds</h2><p>Owner approval, provider processing and confirmed refund history.</p></div></div>' + (canApproveRefund ? refundFormHtml : '') + refundHistoryHtml + '</section>' : '') +
         '<section class="adm-card" aria-labelledby="odNotes"><div class="adm-card__head"><div><h2 id="odNotes">Internal notes</h2><p>Only admins can read these notes. Customers never see them.</p></div></div>' + notesHtml + '</section>' +
         '<section class="adm-card" aria-labelledby="odHistory"><div class="adm-card__head"><div><h2 id="odHistory">Status history</h2><p>Timestamped record of every status change.</p></div></div>' + historyHtml + '</section>' +
       '</div>' +
@@ -268,35 +301,77 @@ export async function renderOrderDetail(orderId) {
     });
   }
 
-  /* ------------------------------ refund form ------------------------------ */
+  /* -------------------------- manual refund approval ----------------------- */
   const refundForm = v.querySelector('#odRefundForm');
   if (refundForm) {
     const btn = v.querySelector('#odRefundSave');
     refundForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      ['amount', 'reference', 'form'].forEach((f) => c.markError(refundForm, f, ''));
+      ['amount', 'form'].forEach((f) => c.markError(refundForm, f, ''));
       const amount = c.parseRupees(refundForm.elements.amount.value);
-      const ref = refundForm.elements.reference.value.trim();
       const note = refundForm.elements.note.value.trim();
-      let bad = false;
-      if (amount == null) { c.markError(refundForm, 'amount', 'Enter a valid refund amount greater than zero.'); bad = true; }
-      else if (amount > total) { c.markError(refundForm, 'amount', 'Refund amount cannot exceed the order total of ' + money(total) + '.'); bad = true; }
-      if (ref.length < 3 || ref.length > 120) { c.markError(refundForm, 'reference', 'Enter the Razorpay refund reference (3–120 characters).'); bad = true; }
-      if (bad) { c.markError(refundForm, 'form', 'Fix the highlighted fields before recording the refund.'); return; }
+      if (amount == null || amount < 1) {
+        c.markError(refundForm, 'amount', 'Enter a valid refund amount greater than zero.');
+        return;
+      }
+      if (amount > remainingRefundable) {
+        c.markError(refundForm, 'amount', 'Amount cannot exceed the remaining refundable balance of ' + money(remainingRefundable) + '.');
+        return;
+      }
       const ok = await c.confirmModal({
-        title: 'Record refund', danger: true, confirmLabel: 'RECORD REFUND',
-        message: 'Record a refund of ' + money(amount) + ' with reference ' + ref + '? Only do this after the refund has actually been processed in Razorpay. The order and payment will be marked Refunded.'
+        title: 'Approve manual refund',
+        danger: true,
+        confirmLabel: 'APPROVE REFUND',
+        message: 'Approve ' + money(amount) + ' for manual processing? This does not move money. You must initiate exactly this amount in Razorpay Dashboard. ASH will wait for Razorpay confirmation.'
       });
       if (!ok) return;
-      c.setBusy(btn, true, 'RECORDING…');
+      c.setBusy(btn, true, 'APPROVING…');
       try {
-        const res = await c.admin().markRefund(order.id, amount, ref, note || undefined);
-        if (res && res.ok === false) throw new c.ApiError(res.error || 'Could not record the refund.', res.code || 'ERROR');
-        toast('Refund recorded.');
+        const res = await c.admin().approveManualRefund(order.id, amount, note || undefined);
+        if (res && res.ok === false) throw new c.ApiError(res.error || 'Could not approve the refund.', res.code || 'ERROR');
+        toast('Manual refund approved. Process the same amount in Razorpay Dashboard.');
         renderOrderDetail(order.id);
       } catch (err) {
         c.setBusy(btn, false);
         c.markError(refundForm, 'form', c.errMsg(err));
+        toast(c.errMsg(err), { error: true });
+      }
+    });
+  }
+
+  /* ---------------------------- late payment decision ---------------------- */
+  v.querySelectorAll('.odLateReviewForm').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      c.markError(form, 'form', '');
+      const reviewId = form.getAttribute('data-review-id');
+      const decision = form.elements.decision.value;
+      const note = form.elements.note.value.trim();
+      let refundAmount = null;
+      if (decision === 'refund') {
+        refundAmount = c.parseRupees(form.elements.refund_amount.value);
+        const review = pendingLateReviews.find((item) => item.id === reviewId);
+        const maximum = Number(review && review.amount_paise) || 0;
+        if (refundAmount == null || refundAmount < 1 || refundAmount > maximum) {
+          c.markError(form, 'form', 'Enter a refund amount between ₹0.01 and ' + money(maximum) + '.');
+          return;
+        }
+      }
+      const message = decision === 'fulfil'
+        ? 'Approve fulfilment? ASH will atomically re-reserve every item. If any stock is unavailable, the entire operation will fail without partial stock changes.'
+        : 'Approve a manual refund of ' + money(refundAmount) + '? No money moves from ASH. You must initiate it manually in Razorpay Dashboard.';
+      const ok = await c.confirmModal({ title: 'Resolve late payment', danger: decision === 'refund', confirmLabel: decision === 'fulfil' ? 'APPROVE FULFILMENT' : 'APPROVE REFUND', message });
+      if (!ok) return;
+      const btn = form.querySelector('button[type="submit"]');
+      c.setBusy(btn, true, 'SAVING…');
+      try {
+        const res = await c.admin().resolveLatePaymentReview(reviewId, decision, refundAmount, note || undefined);
+        if (res && res.ok === false) throw new c.ApiError(res.error || 'Could not save the decision.', res.code || 'ERROR');
+        toast(decision === 'fulfil' ? 'Late payment approved for fulfilment.' : 'Manual refund approved. Process it in Razorpay Dashboard.');
+        renderOrderDetail(order.id);
+      } catch (err) {
+        c.setBusy(btn, false);
+        c.markError(form, 'form', c.errMsg(err));
         toast(c.errMsg(err), { error: true });
       }
     });
