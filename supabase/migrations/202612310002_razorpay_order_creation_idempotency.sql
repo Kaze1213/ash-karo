@@ -361,7 +361,7 @@ BEGIN
     jsonb_build_object(
       'order_number', o.order_number,
       'note', v_note,
-      'provider_order_absence_checked', true
+      'owner_dashboard_checked', true
     )
   );
 
