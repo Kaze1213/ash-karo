@@ -49,6 +49,7 @@ test('razorpay-create serializes provider order creation and never opens checkou
   assert.match(src, /PAYMENT_ORDER_PERSISTENCE_FAILED/);
   assert.match(src, /ORDER_CREATION_RECOVERY_REQUIRED/);
   assert.match(src, /completed\.checkout_ready !== true/);
+  assert.match(src, /receipt: `\$\{order\.order_number\}-\$\{claimToken\.slice\(0, 8\)\}`/);
   assert.doesNotMatch(src, /await admin\.from\("payments"\)\.update/);
   assert.match(migration, /SELECT \* INTO o[\s\S]*?FOR UPDATE/);
   assert.match(migration, /ORDER_CREATION_IN_PROGRESS/);
@@ -59,7 +60,7 @@ test('razorpay-create serializes provider order creation and never opens checkou
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.fail_razorpay_order_creation\(uuid, uuid, text\)[\s\S]*?TO service_role/i);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.admin_reset_razorpay_order_creation\([\s\S]*?p_order_id uuid,[\s\S]*?p_note text/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_reset_razorpay_order_creation\(uuid, text\)[\s\S]*?TO authenticated/i);
-  assert.match(migration, /provider_order_absence_checked/);
+  assert.match(migration, /owner_dashboard_checked/);
   assert.match(migration, /razorpay_order_creation_claims_admin_read/);
 });
 
