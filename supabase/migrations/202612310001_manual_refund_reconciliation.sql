@@ -130,8 +130,11 @@ BEGIN
     SELECT * INTO p
     FROM public.payments
     WHERE order_id = o.id
+      AND provider = 'razorpay'
       AND provider_order_id = p_provider_order_id
       AND provider_payment_id = p_payment_id
+      AND amount_paise = p_amount_paise
+      AND currency = 'INR'
       AND status IN ('captured', 'refunded')
     ORDER BY created_at DESC
     LIMIT 1
@@ -165,7 +168,11 @@ BEGIN
   SELECT * INTO p
   FROM public.payments
   WHERE order_id = o.id
+    AND provider = 'razorpay'
     AND provider_order_id = p_provider_order_id
+    AND amount_paise = o.total_paise
+    AND currency = 'INR'
+    AND status IN ('created', 'authorized', 'failed', 'captured')
   ORDER BY created_at DESC
   LIMIT 1
   FOR UPDATE;
@@ -204,6 +211,71 @@ $function$;
 REVOKE ALL ON FUNCTION public.confirm_payment(uuid, text, text, integer, boolean, jsonb, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_payment(uuid, text, text, integer, boolean, jsonb, text)
+  TO service_role;
+
+-- Provider-specific failure reconciliation; a stale/foreign provider row
+-- must never be marked failed by a Razorpay webhook.
+CREATE OR REPLACE FUNCTION public.fail_payment(
+  p_order_id uuid,
+  p_provider_order_id text,
+  p_payment_id text,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  o public.orders%rowtype;
+  p public.payments%rowtype;
+BEGIN
+  SELECT * INTO o FROM public.orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
+  IF o.payment_status IN ('paid', 'partially_refunded', 'refunded') THEN
+    RETURN jsonb_build_object('ok', true, 'already_paid', true);
+  END IF;
+
+  SELECT * INTO p
+  FROM public.payments
+  WHERE order_id = o.id
+    AND provider = 'razorpay'
+    AND (p_provider_order_id IS NULL OR provider_order_id = p_provider_order_id)
+    AND status IN ('created', 'authorized', 'failed')
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF FOUND THEN
+    UPDATE public.payments
+       SET status = 'failed',
+           provider_payment_id = coalesce(nullif(p_payment_id, ''), provider_payment_id),
+           provider_order_id = coalesce(p_provider_order_id, provider_order_id),
+           failure_reason = left(coalesce(p_reason, 'Payment failed'), 300),
+           failure_observed_at = CASE
+             WHEN nullif(p_payment_id, '') IS DISTINCT FROM p.provider_payment_id THEN now()
+             ELSE coalesce(failure_observed_at, now())
+           END,
+           updated_at = now()
+     WHERE id = p.id;
+  ELSE
+    INSERT INTO public.payments(
+      order_id, provider, provider_order_id, provider_payment_id,
+      amount_paise, status, failure_reason, failure_observed_at
+    )
+    VALUES (
+      o.id, 'razorpay', p_provider_order_id, nullif(p_payment_id, ''),
+      o.total_paise, 'failed', left(coalesce(p_reason, 'Payment failed'), 300), now()
+    );
+  END IF;
+
+  RETURN jsonb_build_object('ok', true);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.fail_payment(uuid, text, text, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.fail_payment(uuid, text, text, text)
   TO service_role;
 
 -- Replace the legacy RPC with a server-confirmed refund reconciliation path.
@@ -401,14 +473,11 @@ BEGIN
       'error', 'Choose either fulfil or refund.');
   END IF;
 
-  SELECT * INTO r FROM public.late_payment_reviews WHERE id = p_review_id FOR UPDATE;
+  -- Use the common lock order: order, payment, then review. This avoids
+  -- deadlocks against webhook reconciliation and owner refund actions.
+  SELECT * INTO r FROM public.late_payment_reviews WHERE id = p_review_id;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ok', false, 'code', 'REVIEW_NOT_FOUND', 'error', 'Review item not found.');
-  END IF;
-
-  IF r.status <> 'pending_review' THEN
-    RETURN jsonb_build_object('ok', false, 'code', 'REVIEW_ALREADY_RESOLVED',
-      'error', 'This late-payment review has already been decided.');
   END IF;
 
   SELECT * INTO o FROM public.orders WHERE id = r.order_id FOR UPDATE;
@@ -418,9 +487,20 @@ BEGIN
 
   SELECT * INTO pay FROM public.payments WHERE id = r.payment_id FOR UPDATE;
   IF NOT FOUND OR pay.status <> 'captured'
+     OR pay.provider <> 'razorpay'
      OR pay.provider_payment_id <> r.provider_payment_id
      OR pay.amount_paise <> r.amount_paise THEN
     RAISE EXCEPTION 'CAPTURED_PAYMENT_MISMATCH';
+  END IF;
+
+  SELECT * INTO r FROM public.late_payment_reviews WHERE id = p_review_id FOR UPDATE;
+  IF NOT FOUND OR r.order_id <> o.id OR r.payment_id <> pay.id THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'REVIEW_CHANGED',
+      'error', 'The late-payment review changed. Refresh and try again.');
+  END IF;
+  IF r.status <> 'pending_review' THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'REVIEW_ALREADY_RESOLVED',
+      'error', 'This late-payment review has already been decided.');
   END IF;
 
   IF o.status <> 'Cancelled' OR o.payment_status <> 'paid' THEN
@@ -660,6 +740,77 @@ BEGIN
 END;
 $function$;
 
+-- Bind the provider-confirmed payment when a refund webhook arrives before
+-- payment.captured. This does not create a late-capture owner review.
+CREATE OR REPLACE FUNCTION public.bind_razorpay_refund_payment(
+  p_order_id uuid,
+  p_provider_order_id text,
+  p_payment_id text,
+  p_payment_total_paise integer,
+  p_currency text DEFAULT 'INR'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  o public.orders%rowtype;
+  pay public.payments%rowtype;
+BEGIN
+  IF p_order_id IS NULL
+     OR p_provider_order_id IS NULL OR btrim(p_provider_order_id) = ''
+     OR p_payment_id IS NULL OR btrim(p_payment_id) = ''
+     OR p_payment_total_paise IS NULL OR p_payment_total_paise < 1
+     OR p_currency IS DISTINCT FROM 'INR' THEN
+    RAISE EXCEPTION 'INVALID_REFUND_PAYMENT_BINDING';
+  END IF;
+
+  SELECT * INTO o FROM public.orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
+  IF o.total_paise <> p_payment_total_paise THEN
+    RAISE EXCEPTION 'REFUND_PAYMENT_AMOUNT_MISMATCH';
+  END IF;
+
+  SELECT * INTO pay
+  FROM public.payments
+  WHERE order_id = o.id
+    AND provider = 'razorpay'
+    AND provider_order_id = p_provider_order_id
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF NOT FOUND OR pay.amount_paise <> p_payment_total_paise OR pay.currency <> p_currency
+     OR pay.status NOT IN ('created', 'authorized', 'failed', 'captured', 'refunded') THEN
+    RAISE EXCEPTION 'REFUND_PAYMENT_ATTEMPT_MISMATCH';
+  END IF;
+  IF pay.provider_payment_id IS NOT NULL AND pay.provider_payment_id <> p_payment_id THEN
+    RAISE EXCEPTION 'REFUND_PAYMENT_ID_MISMATCH';
+  END IF;
+
+  UPDATE public.payments
+     SET provider_payment_id = p_payment_id,
+         status = CASE WHEN pay.status = 'refunded' THEN 'refunded' ELSE 'captured' END,
+         raw = coalesce(raw, '{}'::jsonb) || jsonb_build_object(
+           'payment_bound_from_refund_webhook', true
+         ),
+         updated_at = now()
+   WHERE id = pay.id;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'payment_id', p_payment_id,
+    'already_bound', pay.provider_payment_id = p_payment_id
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.bind_razorpay_refund_payment(uuid, text, text, integer, text)
+  TO service_role;
+
 -- Service-role-only: called only after webhook HMAC validation AND a fresh
 -- Razorpay GET /refunds/{id} lookup has verified the returned refund entity.
 CREATE OR REPLACE FUNCTION public.reconcile_razorpay_refund(
@@ -679,6 +830,7 @@ DECLARE
   pay public.payments%rowtype;
   o public.orders%rowtype;
   r public.order_refunds%rowtype;
+  v_order_id uuid;
   v_status text;
   v_total_refunded bigint;
   v_approval_status text;
@@ -692,18 +844,26 @@ BEGIN
     RAISE EXCEPTION 'INVALID_PROVIDER_REFUND_DETAILS';
   END IF;
 
+  -- Find the parent without locking the payment, then lock order -> payment.
+  SELECT order_id INTO v_order_id
+  FROM public.payments
+  WHERE provider = 'razorpay' AND provider_payment_id = p_payment_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'REFUND_PAYMENT_MISMATCH'; END IF;
+
+  SELECT * INTO o FROM public.orders WHERE id = v_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
+
   SELECT * INTO pay
   FROM public.payments
-  WHERE provider = 'razorpay' AND provider_payment_id = p_payment_id
+  WHERE order_id = o.id
+    AND provider = 'razorpay'
+    AND provider_payment_id = p_payment_id
   FOR UPDATE;
 
   IF NOT FOUND OR pay.status NOT IN ('captured', 'refunded')
      OR p_amount_paise > pay.amount_paise THEN
     RAISE EXCEPTION 'REFUND_PAYMENT_MISMATCH';
   END IF;
-
-  SELECT * INTO o FROM public.orders WHERE id = pay.order_id FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
 
   v_status := p_provider_status;
 
@@ -785,20 +945,27 @@ BEGIN
          refunded_at = CASE WHEN v_total_refunded >= pay.amount_paise THEN coalesce(refunded_at, now()) ELSE NULL END
    WHERE id = o.id;
 
-  IF v_total_refunded >= pay.amount_paise
-     AND o.status IN ('Cancelled', 'Returned') THEN
-    PERFORM private.apply_order_status(
-      o.id, 'Refunded', NULL,
-      'Razorpay confirmed full refund ' || p_refund_id
-    );
+  IF v_total_refunded >= pay.amount_paise THEN
+    IF o.status IN ('Pending', 'Confirmed', 'Processing', 'Packed') THEN
+      PERFORM private.apply_order_status(
+        o.id, 'Cancelled', NULL,
+        'Razorpay confirmed a full refund before dispatch.'
+      );
+      UPDATE public.orders SET stock_reserved = false WHERE id = o.id;
+    ELSIF o.status IN ('Cancelled', 'Returned') THEN
+      PERFORM private.apply_order_status(
+        o.id, 'Refunded', NULL,
+        'Razorpay confirmed full refund ' || p_refund_id
+      );
+    END IF;
   END IF;
 
   UPDATE public.late_payment_reviews
      SET status = 'resolved',
          updated_at = now()
    WHERE payment_id = pay.id
-     AND decision = 'refund'
-     AND v_total_refunded >= pay.amount_paise;
+     AND v_total_refunded >= pay.amount_paise
+     AND status <> 'resolved';
 
   IF v_approval_status = 'unapproved' THEN
     INSERT INTO public.admin_activity_logs(admin_id, action, entity_type, entity_id, details)
@@ -842,258 +1009,10 @@ BEGIN
     RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
   END IF;
 
-  IF v_refund_id !~ '^rfnd_[A-Za-z0-9]+
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.admin_approve_manual_refund(uuid, integer, text)
-  TO authenticated;
 
-REVOKE ALL ON FUNCTION public.admin_link_manual_refund(uuid, text)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.admin_link_manual_refund(uuid, text)
-  TO authenticated;
+  IF v_refund_id !~ '^rfnd_[A-Za-z0-9]+$'
+     OR char_length(v_refund_id) > 100 THEN
 
-REVOKE ALL ON FUNCTION public.admin_resolve_late_payment_review(uuid, text, integer, text)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.admin_resolve_late_payment_review(uuid, text, integer, text)
-  TO authenticated;
-
-REVOKE ALL ON FUNCTION public.record_late_payment_capture(uuid, text, text, integer, text, jsonb)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.record_late_payment_capture(uuid, text, text, integer, text, jsonb)
-  TO service_role;
-
-REVOKE ALL ON FUNCTION public.reconcile_razorpay_refund(text, text, integer, text, text, jsonb)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.reconcile_razorpay_refund(text, text, integer, text, text, jsonb)
-  TO service_role;
-
--- Service role needs to log provider-side discrepancies; browser roles retain
--- only the existing admin-activity policies and grants.
-GRANT INSERT ON TABLE public.admin_activity_logs TO service_role;
-
-
--- Customer lifetime spend is net of provider-confirmed partial/full refunds.
-create or replace function public.admin_list_customers(p_search text default null)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  v_rows jsonb;
-  v_search text := nullif(lower(btrim(coalesce(p_search, ''))), '');
-begin
-  if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb) into v_rows
-  from (
-    select p.id as user_id, p.email, p.full_name, p.phone, p.created_at,
-      (select count(*)::integer from public.orders o where o.user_id = p.id) as order_count,
-      (select coalesce(sum(greatest(o.total_paise - coalesce(o.refund_amount_paise,0),0)),0)::bigint from public.orders o
-       where o.user_id = p.id and o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')) as total_spent_paise,
-      (select max(o.created_at) from public.orders o where o.user_id = p.id) as last_order_at
-    from public.profiles p
-    where v_search is null or lower(coalesce(p.full_name,'') || ' ' || coalesce(p.email,'') || ' ' || coalesce(p.phone,'')) like '%' || v_search || '%'
-    order by p.created_at desc limit 500
-  ) x;
-  return jsonb_build_object('ok', true, 'customers', v_rows);
-end;
-$function$;
-
-
--- Keep reporting aligned with partial/full refunds. Returned orders are not
--- recognised as sales while a return/refund is being resolved; refund reports
--- sum individual provider-processed ledger entries by their actual processing date.
-create or replace function public.admin_dashboard_stats()
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  v_paid_orders integer := 0;
-  v_revenue bigint := 0;
-  v_refunds bigint := 0;
-  v_orders integer := 0;
-  v_products_published integer := 0;
-  v_products_draft integer := 0;
-  v_products_archived integer := 0;
-  v_customers integer := 0;
-  v_low integer := 0;
-  v_out integer := 0;
-  v_threshold integer := 3;
-  v_status jsonb := '{}'::jsonb;
-  v_recent jsonb := '[]'::jsonb;
-  v_best jsonb := '[]'::jsonb;
-  v_series jsonb := '[]'::jsonb;
-  v_low_rows jsonb := '[]'::jsonb;
-  v_out_rows jsonb := '[]'::jsonb;
-  v_activity jsonb := '[]'::jsonb;
-begin
-  if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
-
-  select count(*)::integer,
-         count(*) filter (where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer,
-         coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter (where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
-         coalesce(sum(refund_amount_paise),0)::bigint
-    into v_orders, v_paid_orders, v_revenue, v_refunds
-  from public.orders;
-  select count(*)::integer into v_products_published from public.products where status='published';
-  select count(*)::integer into v_products_draft from public.products where status='draft';
-  select count(*)::integer into v_products_archived from public.products where status='archived';
-  select count(*)::integer into v_customers from public.profiles;
-  select coalesce(nullif(s.value #>> '{}','')::integer,3) into v_threshold
-    from public.site_settings s where s.key='ops.low_stock_threshold';
-
-  select coalesce(jsonb_object_agg(lower(x.status::text), x.n), '{}'::jsonb)
-    into v_status
-  from (select status, count(*)::integer as n from public.orders group by status) x;
-
-  select count(*)::integer into v_low
-  from public.product_variants v join public.products p on p.id=v.product_id
-  join public.inventory i on i.variant_id=v.id
-  where v.is_active and p.status='published' and i.quantity > 0 and i.quantity <= coalesce(v_threshold,3);
-  select count(*)::integer into v_out
-  from public.product_variants v join public.products p on p.id=v.product_id
-  join public.inventory i on i.variant_id=v.id
-  where v.is_active and p.status='published' and i.quantity <= 0;
-
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc),'[]'::jsonb)
-    into v_recent
-  from (
-    select id, order_number, created_at, customer_name as full_name, customer_email as email,
-           customer_phone as phone, total_paise, lower(status::text) as status, payment_status
-    from public.orders order by created_at desc limit 10
-  ) x;
-
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.units desc),'[]'::jsonb)
-    into v_best
-  from (
-    select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
-    from public.order_items oi join public.orders o on o.id=oi.order_id
-    where o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')
-    group by oi.product_name order by units desc limit 10
-  ) x;
-
-  select coalesce(jsonb_agg(jsonb_build_object('day',d.day,'orders',coalesce(x.orders,0),'paid_orders',coalesce(x.paid_orders,0),'revenue_paise',coalesce(x.revenue_paise,0)) order by d.day),'[]'::jsonb)
-    into v_series
-  from generate_series((now() at time zone 'Asia/Kolkata')::date - 29,
-                       (now() at time zone 'Asia/Kolkata')::date, interval '1 day') d(day)
-  left join (
-    select (created_at at time zone 'Asia/Kolkata')::date as day,
-      count(*)::integer as orders,
-      count(*) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
-      coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
-    from public.orders
-    where (created_at at time zone 'Asia/Kolkata')::date >= (now() at time zone 'Asia/Kolkata')::date - 29
-    group by 1
-  ) x on x.day=d.day;
-
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.stock),'[]'::jsonb) into v_low_rows
-  from (
-    select p.name as product_name, v.sku, v.size, v.color, i.quantity as stock
-    from public.product_variants v join public.products p on p.id=v.product_id
-    join public.inventory i on i.variant_id=v.id
-    where v.is_active and p.status='published' and i.quantity > 0 and i.quantity <= coalesce(v_threshold,3)
-    order by i.quantity limit 20
-  ) x;
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.product_name),'[]'::jsonb) into v_out_rows
-  from (
-    select p.name as product_name, v.sku, v.size, v.color, i.quantity as stock
-    from public.product_variants v join public.products p on p.id=v.product_id
-    join public.inventory i on i.variant_id=v.id
-    where v.is_active and p.status='published' and i.quantity <= 0
-    order by p.name limit 20
-  ) x;
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc),'[]'::jsonb) into v_activity
-  from (
-    select l.* from public.admin_activity_logs l order by l.created_at desc limit 12
-  ) x;
-
-  return jsonb_build_object(
-    'ok',true,
-    'orders_total',v_orders,'paid_orders',v_paid_orders,'revenue_paid_paise',v_revenue,
-    'aov_paise',case when v_paid_orders>0 then floor(v_revenue/v_paid_orders) else 0 end,
-    'refunds_paise',v_refunds,'products_published',v_products_published,
-    'products_draft',v_products_draft,'products_archived',v_products_archived,
-    'customers_total',v_customers,'low_stock_count',v_low,'out_of_stock_count',v_out,
-    'low_stock_threshold',coalesce(v_threshold,3),'status_counts',v_status,
-    'recent_orders',v_recent,'best_sellers',v_best,'sales_series',v_series,
-    'low_stock',v_low_rows,'out_of_stock',v_out_rows,'activity',v_activity
-  );
-end;
-$function$;
-
-create or replace function public.admin_sales_report(p_from date, p_to date, p_granularity text default 'day')
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  v_rows jsonb;
-  v_best jsonb;
-  v_totals jsonb;
-  v_inventory jsonb;
-  v_threshold integer := 3;
-begin
-  if not private.is_staff() then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
-  if p_from is null or p_to is null or p_from > p_to or p_to - p_from > 730 then
-    return jsonb_build_object('ok',false,'error','Choose a valid date range (maximum two years).');
-  end if;
-  if p_granularity not in ('day','week','month') then
-    return jsonb_build_object('ok',false,'error','Granularity must be day, week or month.');
-  end if;
-
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.bucket),'[]'::jsonb) into v_rows
-  from (
-    select case p_granularity
-      when 'month' then date_trunc('month', o.created_at at time zone 'Asia/Kolkata')::date
-      when 'week' then date_trunc('week', o.created_at at time zone 'Asia/Kolkata')::date
-      else (o.created_at at time zone 'Asia/Kolkata')::date
-    end as bucket,
-    count(*)::integer as orders,
-    count(*) filter(where o.payment_status IN ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded'))::integer as paid_orders,
-    coalesce(sum(greatest(o.total_paise - coalesce(o.refund_amount_paise,0),0)) filter(where o.payment_status IN ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')),0)::bigint as revenue_paise
-    from public.orders o
-    where (o.created_at at time zone 'Asia/Kolkata')::date between p_from and p_to
-    group by 1 order by 1
-  ) x;
-
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.units desc),'[]'::jsonb) into v_best
-  from (
-    select oi.product_name, sum(oi.quantity)::bigint as units, sum(oi.line_total_paise)::bigint as revenue_paise
-    from public.order_items oi join public.orders o on o.id=oi.order_id
-    where o.payment_status in ('paid','partially_refunded') and o.status not in ('Cancelled','Returned','Refunded')
-      and (o.created_at at time zone 'Asia/Kolkata')::date between p_from and p_to
-    group by oi.product_name order by units desc limit 50
-  ) x;
-
-  select jsonb_build_object(
-    'orders',count(*)::integer,
-    'paid_orders',count(*) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded'))::integer,
-    'revenue_paise',coalesce(sum(greatest(total_paise - coalesce(refund_amount_paise,0),0)) filter(where payment_status IN ('paid','partially_refunded') and status not in ('Cancelled','Returned','Refunded')),0)::bigint,
-    'refunds_paise',coalesce((select sum(r.amount_paise) from public.order_refunds r where r.status = 'processed' and (r.processed_at at time zone 'Asia/Kolkata')::date between p_from and p_to),0)::bigint
-  ) into v_totals from public.orders
-  where (created_at at time zone 'Asia/Kolkata')::date between p_from and p_to;
-
-  select coalesce(nullif(s.value #>> '{}','')::integer,3) into v_threshold
-  from public.site_settings s where s.key='ops.low_stock_threshold';
-  select jsonb_build_object(
-    'total_units',coalesce(sum(i.quantity),0),
-    'retail_value_paise',coalesce(sum(i.quantity * coalesce(v.price_override_paise,v.price_paise,p.price_paise)),0),
-    'low_stock_count',count(*) filter(where i.quantity <= coalesce(i.low_stock_threshold,v_threshold,3))
-  ) into v_inventory
-  from public.product_variants v join public.products p on p.id=v.product_id
-  join public.inventory i on i.variant_id=v.id
-  where v.is_active and p.status='published';
-
-  return jsonb_build_object('ok',true,'granularity',p_granularity,'from',p_from,'to',p_to,
-    'rows',v_rows,'best_sellers',v_best,'totals',to_jsonb(v_totals),'inventory',v_inventory);
-end;
-$function$;
-
-COMMIT;
- OR char_length(v_refund_id) > 100 THEN
     RETURN jsonb_build_object('ok', false, 'code', 'INVALID_REFUND_ID',
       'error', 'Enter a valid Razorpay refund ID beginning with rfnd_.');
   END IF;
@@ -1171,6 +1090,11 @@ COMMIT;
   );
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION public.admin_link_manual_refund(uuid, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_link_manual_refund(uuid, text)
+  TO authenticated;
 
 REVOKE ALL ON FUNCTION public.admin_approve_manual_refund(uuid, integer, text)
   FROM PUBLIC, anon, authenticated, service_role;
