@@ -321,7 +321,12 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (attemptError) throw new Error(attemptError.message);
 
-        if (attempt?.order_id) {
+        if (attempt?.provider_payment_id && attempt.provider_payment_id !== paymentId) {
+          // A Razorpay order can report an older failed attempt after another
+          // payment ID has already been bound. Never let that stale event
+          // overwrite the newer payment record.
+          result = { stale_payment_attempt_ignored: true };
+        } else if (attempt?.order_id) {
           const { data: order, error: orderError } = await admin.from("orders")
             .select("id, total_paise, payment_status, status, reservation_expires_at")
             .eq("id", attempt.order_id)
