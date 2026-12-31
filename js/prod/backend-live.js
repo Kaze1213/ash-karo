@@ -521,7 +521,17 @@ export async function createBackend(config) {
         must(await sb.from('categories').delete().eq('id', id));
       },
       async listOrders() {
-        return (must(await sb.from('orders').select('*, order_items(*), payments(*), order_notes(*), order_status_history(*), order_refunds(*), late_payment_reviews(*)').order('created_at', { ascending: false }).limit(500)) || []).map(normalizeOrder);
+        let result = await sb.from('orders')
+          .select('*, order_items(*), payments(*), order_notes(*), order_status_history(*), order_refunds(*), late_payment_reviews(*)')
+          .order('created_at', { ascending: false }).limit(500);
+        if (result.error && /order_refunds|late_payment_reviews/i.test(result.error.message || '')) {
+          // Keep the current admin order list usable on an existing Supabase
+          // project until the additive refund migration is applied.
+          result = await sb.from('orders')
+            .select('*, order_items(*), payments(*), order_notes(*), order_status_history(*)')
+            .order('created_at', { ascending: false }).limit(500);
+        }
+        return (must(result) || []).map(normalizeOrder);
       },
       async updateOrderStatus(id, status, opts = {}) {
         const legacyStatus = LEGACY_ORDER_STATUS[normalizeStatus(status)];
