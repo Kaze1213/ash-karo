@@ -42,6 +42,15 @@ export async function renderOverview() {
   try { s = await c.admin().stats(); } catch (err) { if (c.isCurrent(rid)) c.showLoadError(err, renderOverview); return; }
   if (!c.isCurrent(rid)) return;
   if (!s || s.ok === false) { c.showLoadError(new Error((s && s.error) || 'Could not load dashboard statistics.'), renderOverview); return; }
+
+  let latePaymentReviews = [];
+  let latePaymentReviewError = null;
+  try {
+    latePaymentReviews = await c.admin().listLatePaymentReviews();
+  } catch (err) {
+    latePaymentReviewError = c.errMsg(err);
+  }
+  if (!c.isCurrent(rid)) return;
   c.state.stats = s;
   c.applyStatsNav(s);
 
@@ -58,6 +67,15 @@ export async function renderOverview() {
     kpi('Customers', String(s.customers_total || 0), 'Registered accounts', '')
   ].join('');
 
+  const paymentReviewRows = Array.isArray(latePaymentReviews) ? latePaymentReviews : [];
+  const paymentReviewHtml = latePaymentReviewError
+    ? c.notice('warn', '<strong>Late-payment review queue unavailable.</strong> Apply the manual refund reconciliation migration before using late-payment decisions.')
+    : paymentReviewRows.length
+      ? '<section class="adm-card" style="margin:16px 0;border-color:var(--adm-warning,#c18a2b)"><div class="adm-card__head"><div><h2>Late payments requiring your decision</h2><p>Captured after the stock reservation expired. No automatic refund was initiated.</p></div>' + c.badge(String(paymentReviewRows.length) + ' pending', 'warn') + '</div>' +
+        '<div class="adm-table-wrap" style="border:0"><table class="adm-table"><thead><tr><th scope="col">Order</th><th scope="col">Captured</th><th scope="col">Payment ID</th><th scope="col">Detected</th><th scope="col" class="actions">Action</th></tr></thead><tbody>' +
+        paymentReviewRows.map((r) => '<tr><td><strong>' + esc(r.order_number || String(r.order_id || '').slice(0, 8)) + '</strong></td><td class="num">' + money(r.amount_paise || 0) + '</td><td><code>' + esc(r.provider_payment_id || '—') + '</code></td><td>' + esc(formatDateTime(r.created_at)) + '</td><td class="actions"><a class="adm-btn adm-btn--sm adm-btn--primary" href="#/orders/' + attr(r.order_id) + '">REVIEW</a></td></tr>').join('') +
+        '</tbody></table></div></section>'
+      : '';
   const recent = Array.isArray(s.recent_orders) ? s.recent_orders : [];
   const recentHtml = recent.length
     ? '<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Customer</th><th scope="col" class="num">Total</th><th scope="col">Status</th><th scope="col">Payment</th></tr></thead><tbody>' +
@@ -84,6 +102,7 @@ export async function renderOverview() {
   const html = c.sectionHead('Overview', 'Live store performance from real orders, inventory and customers. No placeholder metrics.', '<a class="adm-btn" href="#/reports">OPEN REPORTS</a><a class="adm-btn adm-btn--primary" href="#/products/new">ADD PRODUCT</a>') +
     c.mockNotice() +
     '<div class="adm-kpis">' + kpis + '</div>' +
+    paymentReviewHtml +
     '<div class="adm-grid-2">' +
       '<div class="adm-card"><div class="adm-card__head"><div><h2>Paid revenue — last 30 days</h2><p>Sum of verified paid orders per day. Cancelled and refunded orders are excluded.</p></div><a class="adm-btn adm-btn--sm" href="#/reports">DETAILED REPORT</a></div>' +
         c.barChart(s.sales_series, { valueKey: 'revenue_paise', labelKey: 'day', emptyTitle: 'No paid revenue in the last 30 days', emptyText: 'Verified online payments will be charted here.' }) +
