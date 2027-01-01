@@ -49,10 +49,12 @@ database. This is migration-history drift, not proof that the full files were
 applied exactly.
 
 **Do not run `supabase db push` or `supabase migration repair` against the existing
-project until every statement/effect of versions 4–9 has been checked** (functions,
-triggers, grants, policies, indexes, constraints, settings and cron schedules).
-Only after a complete read-only comparison may the six versions be marked applied
-in migration history. The current audit found versions 10 and 11 genuinely absent:
+project until every statement/effect of versions 4–9 has been checked**. Run the
+read-only report `../EXISTING_PROJECT_MIGRATION_HISTORY_AUDIT.sql` in SQL Editor;
+it checks the migration objects, critical function fingerprints, permissions,
+settings, and cron schedules. Only if all six checks pass and the versions are
+absent from the remote ledger may those six versions be marked applied in
+migration history. The current audit found versions 10 and 11 genuinely absent:
 they add the owner-approved manual refund/reconciliation workflow and
 idempotent Razorpay order creation. Apply those two only after the migration ledger
 has been reconciled, then verify the resulting schema and RPC grants.

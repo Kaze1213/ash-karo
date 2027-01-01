@@ -70,12 +70,14 @@ exist. Function deployment needs the CLI or Dashboard function editor.
    `202612310001` revokes them and installs the owner-only refund workflow.
 4. **Do not run `supabase db push` or `supabase migration repair` yet.** The ledger
    and selected schema effects are out of sync. A normal push could try to re-run the
-   six older files against objects that already exist. First complete a per-migration
-   read-only comparison of their functions, triggers, grants, policies, indexes,
-   constraints, settings and cron jobs. Only if every effect is confirmed should
-   those six versions be marked applied in migration history using the supported
-   CLI repair command (metadata only). Then apply only migrations
-   `202612310001` and `202612310002`, in timestamp order.
+   six older files against objects that already exist. Run the read-only report
+   `supabase/EXISTING_PROJECT_MIGRATION_HISTORY_AUDIT.sql` in the existing project's
+   SQL Editor and inspect every `ok` result. Only if all six migration checks pass
+   and the six versions are absent from the ledger should those six versions be
+   marked applied in migration history using the supported CLI repair command
+   (metadata only). Then apply only migrations `202612310001` and `202612310002`,
+   in timestamp order. If any check fails, stop and reconcile that migration's
+   specific effect before repairing history.
 5. After the two payment migrations are applied, run a postflight check for the
    refund ledger, late-payment review, order-creation claims, owner-only RPC guards,
    function grants and the `partially_refunded` order status. Deploy Edge Functions

@@ -43,6 +43,7 @@ jobs:
           files = [
               Path("supabase/migrations/202612310001_manual_refund_reconciliation.sql"),
               Path("supabase/migrations/202612310002_razorpay_order_creation_idempotency.sql"),
+              Path("supabase/EXISTING_PROJECT_MIGRATION_HISTORY_AUDIT.sql"),
           ]
           for file in files:
               parse_sql(file.read_text(encoding="utf-8"))
