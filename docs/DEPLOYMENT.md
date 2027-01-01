@@ -244,7 +244,8 @@ Strict build fails with a clear message if any of the three vars is missing.
 2. Account & Settings → **Webhooks** → Add New Webhook:
    * URL: `https://<project-ref>.supabase.co/functions/v1/razorpay-webhook`
    * Secret: the same value as `RAZORPAY_WEBHOOK_SECRET`
-   * Active events: `payment.captured`, `payment.failed`, `order.paid`
+   * Active events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, `refund.failed`
+     (refund events are required for ASH to reconcile owner-created refunds).
    * Keep duplicate webhook delivery enabled (the function de-duplicates by event id).
 3. Admin → Settings → Checkout: enable **Online payments**, keep **Test mode**
    checked. The storefront header will show "Payments in test mode".
@@ -259,8 +260,11 @@ Strict build fails with a clear message if any of the three vars is missing.
      cancels it and releases stock + coupon.
    * **Cancel/dismiss:** browser closes; webhook `payment.failed`/expiry handles it.
    * **Replay webhook** from Razorpay dashboard → response `{ ok: true, duplicate: true }`.
-   * **Refund:** Admin → order → Refund → status `refunded`, payment row `refunded`,
-     refund amount/reference stored.
+   * **Refund:** the `super_admin` owner approves the exact full or partial amount in ASH Admin.
+     The owner then creates that same refund manually in the Razorpay Dashboard (Test Mode),
+     links the resulting `rfnd_…` ID in the ASH order, and waits for Razorpay's verified
+     `refund.processed` event. ASH records a refund as processed only after provider
+     confirmation; ASH never calls the Razorpay refund-creation API.
    * **Tampering checks:** change price in browser devtools before checkout → server
      quote/order total unaffected; call admin RPC as a customer → `FORBIDDEN`.
 5. **Live payments — only with explicit owner approval:**

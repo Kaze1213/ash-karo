@@ -305,7 +305,7 @@ DECLARE
   c public.razorpay_order_creation_claims%rowtype;
   v_note text := btrim(coalesce(p_note, ''));
 BEGIN
-  IF v_uid IS NULL OR NOT private.is_admin() THEN
+  IF v_uid IS NULL OR NOT private.is_store_owner() THEN
     RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
   END IF;
 

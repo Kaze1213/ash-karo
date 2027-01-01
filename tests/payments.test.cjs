@@ -301,8 +301,22 @@ test('payment.failed webhooks re-fetch current Razorpay state before failing an 
 });
 
 
-test('manual refund RPC permissions separate owner approval from provider reconciliation', () => {
+test('only the super_admin store owner can approve/link refunds or resolve late captures', () => {
   const migration = read('supabase/migrations/202612310001_manual_refund_reconciliation.sql');
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\\.is_store_owner\\([\\s\\S]*?role::text = 'super_admin'/i);
+  for (const name of ['admin_approve_manual_refund', 'admin_resolve_late_payment_review', 'admin_link_manual_refund']) {
+    const start = migration.indexOf('CREATE OR REPLACE FUNCTION public.' + name + '(');
+    const end = migration.indexOf('$function$;', start);
+    assert.ok(start >= 0 && end > start, name + ' function body must exist');
+    assert.match(migration.slice(start, end), /NOT private\\.is_store_owner\\(\\)/, name + ' must be owner-only');
+  }
+  const creationSql = read('supabase/migrations/202612310002_razorpay_order_creation_idempotency.sql');
+  const resetStart = creationSql.indexOf('CREATE OR REPLACE FUNCTION public.admin_reset_razorpay_order_creation(');
+  const resetEnd = creationSql.indexOf('$function$;', resetStart);
+  assert.ok(resetStart >= 0 && resetEnd > resetStart, 'payment creation reset function must exist');
+  assert.match(creationSql.slice(resetStart, resetEnd), /NOT private\\.is_store_owner\\(\\)/,
+    'ambiguous payment lock reset must be owner-only');
+
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_approve_manual_refund\(uuid, integer, text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_approve_manual_refund\(uuid, integer, text\)[\s\S]*?TO authenticated/i);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_resolve_late_payment_review\(uuid, text, integer, text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i);

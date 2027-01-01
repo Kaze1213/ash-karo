@@ -2,6 +2,26 @@
 -- Additive schema changes only. This migration is NOT applied to Supabase by this commit.
 BEGIN;
 
+-- Owner-only decision gate for money-moving workflows. The store owner is the
+-- account holding the super_admin role; ordinary admins and staff cannot approve
+-- refunds, decide late captures, link refund IDs, or release ambiguous payment locks.
+CREATE OR REPLACE FUNCTION private.is_store_owner()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles
+    WHERE user_id = auth.uid()
+      AND role::text = 'super_admin'
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION private.is_store_owner()
+  FROM PUBLIC, anon, authenticated, service_role;
 -- Razorpay payment.status remains "captured" after a partial refund. The order-level
 -- payment status separately represents the aggregate refund state.
 ALTER TABLE public.orders
@@ -372,7 +392,7 @@ DECLARE
   v_committed bigint;
   v_refund_id uuid;
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.is_admin() THEN
+  IF auth.uid() IS NULL OR NOT private.is_store_owner() THEN
     RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
   END IF;
 
@@ -475,7 +495,7 @@ DECLARE
   v_refund_amount integer;
   v_refund_id uuid;
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.is_admin() THEN
+  IF auth.uid() IS NULL OR NOT private.is_store_owner() THEN
     RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
   END IF;
 
@@ -1055,7 +1075,7 @@ DECLARE
   observed_refund public.order_refunds%rowtype;
   v_refund_id text := btrim(coalesce(p_provider_refund_id, ''));
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.is_admin() THEN
+  IF auth.uid() IS NULL OR NOT private.is_store_owner() THEN
     RAISE EXCEPTION 'FORBIDDEN' USING errcode = '42501';
   END IF;
 
