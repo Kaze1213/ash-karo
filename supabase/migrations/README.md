@@ -52,9 +52,11 @@ applied exactly.
 project until every statement/effect of versions 4–9 has been checked**. Run the
 read-only report `../EXISTING_PROJECT_MIGRATION_HISTORY_AUDIT.sql` in SQL Editor;
 it checks the migration objects, critical function fingerprints, permissions,
-settings, and cron schedules. Only if all six checks pass and the versions are
-absent from the remote ledger may those six versions be marked applied in
-migration history. The current audit found versions 10 and 11 genuinely absent:
+settings, and cron schedules. These are semantic fingerprints, not byte-for-byte
+proof. If all six checks pass and the versions are absent from the remote ledger,
+review the full JSON output before changing migration history. The report does not
+itself authorize migration repair. Reconcile only versions confirmed by that review.
+The current audit found versions 10 and 11 genuinely absent:
 they add the owner-approved manual refund/reconciliation workflow and
 idempotent Razorpay order creation. Apply those two only after the migration ledger
 has been reconciled, then verify the resulting schema and RPC grants.

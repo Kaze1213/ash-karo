@@ -370,7 +370,7 @@ SELECT jsonb_pretty(jsonb_build_object(
     SELECT bool_and(NOT EXISTS (SELECT 1 FROM ledger l WHERE l.version=e.version))
     FROM expected_legacy_versions e
   ),
-  'safe_to_repair_these_six_ledger_entries_only', (
+  'candidate_for_manual_history_reconciliation_review', (
     (SELECT bool_and(ok) FROM checks)
     AND (
       SELECT bool_and(NOT EXISTS (SELECT 1 FROM ledger l WHERE l.version=e.version))
@@ -384,5 +384,5 @@ SELECT jsonb_pretty(jsonb_build_object(
     'legacy_admin_mark_refund_still_callable_by_anon', coalesce(has_function_privilege('anon','public.admin_mark_refund(uuid,integer,text,text)','EXECUTE'), false),
     'legacy_admin_mark_refund_still_callable_by_authenticated', coalesce(has_function_privilege('authenticated','public.admin_mark_refund(uuid,integer,text,text)','EXECUTE'), false)
   ),
-  'warning', 'Read-only semantic fingerprint check only. Do not repair the migration ledger unless every check is true and the result has been reviewed.'
+  'warning', 'Read-only semantic fingerprints only, not byte-for-byte proof. This report never authorizes migration repair by itself; review the complete output before any history change.'
 )) AS ash_migration_history_audit;

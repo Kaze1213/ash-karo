@@ -72,12 +72,13 @@ exist. Function deployment needs the CLI or Dashboard function editor.
    and selected schema effects are out of sync. A normal push could try to re-run the
    six older files against objects that already exist. Run the read-only report
    `supabase/EXISTING_PROJECT_MIGRATION_HISTORY_AUDIT.sql` in the existing project's
-   SQL Editor and inspect every `ok` result. Only if all six migration checks pass
-   and the six versions are absent from the ledger should those six versions be
-   marked applied in migration history using the supported CLI repair command
-   (metadata only). Then apply only migrations `202612310001` and `202612310002`,
-   in timestamp order. If any check fails, stop and reconcile that migration's
-   specific effect before repairing history.
+   SQL Editor and inspect every `ok` result. If all six checks pass and the
+   six versions are absent from the ledger, share the full JSON report for review
+   before any history change. Do not run `migration repair` based only on a green
+   report: these are semantic fingerprints, not byte-for-byte proof. After review,
+   reconcile only confirmed versions, then apply only migrations
+   `202612310001` and `202612310002` in timestamp order. If any check fails, stop
+   and inspect that migration's specific effect.
 5. After the two payment migrations are applied, run a postflight check for the
    refund ledger, late-payment review, order-creation claims, owner-only RPC guards,
    function grants and the `partially_refunded` order status. Deploy Edge Functions
