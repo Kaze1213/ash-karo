@@ -45,42 +45,48 @@ exist. Function deployment needs the CLI or Dashboard function editor.
 
 ---
 
-## 1. Existing Supabase project & database **[PREFLIGHT REQUIRED]**
+## 1. Existing Supabase project & database **[MIGRATION HISTORY DRIFT: DO NOT PUSH YET]**
 
 1. Use the existing ASH Supabase project. Do not create a replacement project and
-   do not overwrite its schema. Its migration history already contains
-   `20261218171105`, `20261218171208`, and `20261218171232`; the old numbered
-   bootstrap files did not come from that history.
-2. Run `supabase/EXISTING_PROJECT_PREFLIGHT.sql` once in SQL Editor and save the
-   single JSON result. It confirms the remaining RPC signatures, enum labels,
-   triggers, constraints, RLS policies and Storage state.
-3. After merging this compatibility branch, link the project and inspect migration
-   status before pushing:
+   do not run the archived `supabase/bootstrap-reference/0001…0007` files.
+   The remote migration history also contains legacy remote-only entries
+   `20261218171105`, `20261218171208`, and `20261218171232`; leave those entries
+   untouched.
+2. The read-only Production audit found the remote ledger contains
+   `202612210001`, `202612210002`, and `202612210003`. Six later local migration
+   versions are absent from that ledger:
+   `202612220001`, `202612270001`, `202612290001`, `202612290002`,
+   `202612290003`, and `202612300001`. Separate inventory queries found selected
+   effects from those six versions already present (settings constraint, department
+   column/index, webhook-claim schema/function, failed-session expiry and cleanup
+   jobs, and the five-minute reservation setting). These selected checks do **not**
+   prove every statement in all six migration files matches Production.
+3. The same audit found the two payment-safety migrations are genuinely missing:
+   `202612310001_manual_refund_reconciliation.sql` and
+   `202612310002_razorpay_order_creation_idempotency.sql`. In particular,
+   `order_refunds`, `late_payment_reviews`, and
+   `razorpay_order_creation_claims` are absent, along with their new RPCs. The old
+   `admin_mark_refund` function also still has broad EXECUTE grants; migration
+   `202612310001` revokes them and installs the owner-only refund workflow.
+4. **Do not run `supabase db push` or `supabase migration repair` yet.** The ledger
+   and selected schema effects are out of sync. A normal push could try to re-run the
+   six older files against objects that already exist. First complete a per-migration
+   read-only comparison of their functions, triggers, grants, policies, indexes,
+   constraints, settings and cron jobs. Only if every effect is confirmed should
+   those six versions be marked applied in migration history using the supported
+   CLI repair command (metadata only). Then apply only migrations
+   `202612310001` and `202612310002`, in timestamp order.
+5. After the two payment migrations are applied, run a postflight check for the
+   refund ledger, late-payment review, order-creation claims, owner-only RPC guards,
+   function grants and the `partially_refunded` order status. Deploy Edge Functions
+   only after the database postflight succeeds. Keep Razorpay in Test Mode.
+6. Compare all reports against the existing project's real table columns, enum
+   labels, RPC signatures, triggers, RLS policies, Storage buckets and cron jobs.
+   A successful Vercel build does not apply SQL or validate live PostgreSQL/RLS/RPC
+   behaviour.
 
-   ```bash
-   supabase login
-   supabase link --project-ref <your-existing-project-ref>
-   supabase migration list
-   ```
-
-   Confirm the pending migrations are the three timestamped existing-project
-   migrations above, in order. If any old `0001`–`0007` bootstrap migration appears,
-   stop: the local checkout is wrong or the archived files have been reintroduced.
-   Then run `supabase db push` after reviewing the CLI plan. These migrations add
-   columns, support tables, triggers and RPCs; stock reconciliation is narrowly
-   limited to untouched zero-quantity inventory rows with a positive legacy variant
-   stock mirror and no order/movement history. They do not drop existing products,
-   customers, roles, orders or storage objects.
-4. Compare the report against the existing project's real table columns,
-   enum labels, RPC signatures, triggers, RLS policies and buckets. Do not expect
-   the greenfield-only 24-table layout or `site-assets` bucket from the archived
-   reference schema.
-5. Only after the preflight has been reviewed and the compatibility branch approved,
-   apply the three ordered additive migrations. Then run Dashboard → Advisors → Security
-   Advisor and Database → Advisors → Performance Advisor.
-
-> If you later change schema: add a new migration file; never edit applied ones or
-> drop production data without explicit owner approval + backup.
+> If you later change schema: add a new migration file; never edit an already-applied
+> migration or drop production data without explicit owner approval and a backup.
 
 ---
 

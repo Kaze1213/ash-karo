@@ -41,12 +41,22 @@ Apply the active migrations in timestamp order after reviewing
     and fails closed when a provider/network outcome is ambiguous; a stale claim can be
     released only by an owner after checking the Razorpay Dashboard.
 
-The first three compatibility migrations were applied to the existing Supabase
-project. The fourth migration is the homepage settings compatibility repair;
-the fifth migration adds product departments; the sixth migration adds atomic
-Razorpay webhook processing; the seventh migration adds failed-session expiry and
-late-payment handling; the eighth migration fixes its inventory-release reason, and the ninth migration
-aligns reservation cleanup frequency with the shortened checkout timeout. Apply any not-yet-applied migration to the
-existing Supabase project in timestamp order. A successful Vercel build does not
-apply SQL migrations or validate live PostgreSQL/RLS/RPC/payment behaviour.
-The tenth and eleventh migrations add manual refund reconciliation and idempotent provider-order creation. Apply any not-yet-applied migration to the existing Supabase project in timestamp order only after review. Keep these changes isolated until the relevant live tests pass.
+The first three compatibility migrations are present in the existing project's
+remote migration ledger. The current read-only Production snapshot also showed
+that versions 4–9 (`202612220001` through `202612300001`) are absent from the
+remote ledger even though selected effects from those files are present in the
+database. This is migration-history drift, not proof that the full files were
+applied exactly.
+
+**Do not run `supabase db push` or `supabase migration repair` against the existing
+project until every statement/effect of versions 4–9 has been checked** (functions,
+triggers, grants, policies, indexes, constraints, settings and cron schedules).
+Only after a complete read-only comparison may the six versions be marked applied
+in migration history. The current audit found versions 10 and 11 genuinely absent:
+they add the owner-approved manual refund/reconciliation workflow and
+idempotent Razorpay order creation. Apply those two only after the migration ledger
+has been reconciled, then verify the resulting schema and RPC grants.
+
+A successful Vercel build does not apply SQL migrations or validate live
+PostgreSQL/RLS/RPC/payment behaviour. Keep Razorpay in Test Mode until the full
+checkout, webhook, manual refund and late-payment review flows pass.
